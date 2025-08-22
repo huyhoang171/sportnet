@@ -68,3 +68,133 @@ export const mockVideos: VideoItem[] = [
 
 // Default export to silence Next.js route warning (no UI component here)
 export default null;
+
+// Thêm định nghĩa comment và mockComments
+export type CommentItem = {
+  id: string;
+  // mới: videoId để biết comment thuộc video nào
+  videoId: string;
+  user: {
+    name: string;
+    avatar: any;
+    verified: boolean;
+  };
+  content: string;
+  likes?: string;
+  timeAgo?: string;
+  // replies giữ nguyên nhưng mẫu phản hồi nhanh (quick-reply) đã bị loại bỏ ở UI
+  replies?: CommentItem[];
+};
+
+export const mockComments: CommentItem[] = [
+  {
+    id: 'c1',
+    videoId: '1',
+    user: {
+      name: 'Fan A',
+      avatar: require('../../../assets/images/ronaldo.jpg'),
+      verified: false,
+    },
+    content: 'Tuyệt vời! Không thể tin được màn trình diễn này.',
+    likes: '1.2K',
+    timeAgo: '2h',
+  },
+  {
+    id: 'c2',
+    videoId: '1',
+    user: {
+      name: 'Fan B',
+      avatar: require('../../../assets/images/pogba.jpg'),
+      verified: false,
+    },
+    content: 'Đỉnh cao kỹ thuật!',
+    likes: '850',
+    timeAgo: '3h',
+    replies: [
+      {
+        id: 'c2r1',
+        videoId: '1',
+        user: {
+          name: 'Moderator',
+          avatar: require('../../../assets/images/neymar.jpg'),
+          verified: true,
+        },
+        content: 'Cảm ơn bạn đã chia sẻ!',
+        likes: '120',
+        timeAgo: '2h',
+      },
+    ],
+  },
+  {
+    id: 'c3',
+    videoId: '1',
+    user: {
+      name: 'Fan C',
+      avatar: require('../../../assets/images/neymar.jpg'),
+      verified: false,
+    },
+    content: 'Ai biết link highlight không?',
+    likes: '90',
+    timeAgo: '1d',
+  },
+  {
+    id: 'c4',
+    videoId: '1',
+    user: {
+      name: 'Fan B',
+      avatar: require('../../../assets/images/pogba.jpg'),
+      verified: false,
+    },
+    content: 'Trả thù ngọt ngào!',
+    likes: '1.2K',
+    timeAgo: '2h',
+  },
+  {
+    id: 'c5',
+    videoId: '1',
+    user: {
+      name: 'Fan B',
+      avatar: require('../../../assets/images/pogba.jpg'),
+      verified: false,
+    },
+    content: 'Trả thù ngọt ngào!',
+    likes: '1.2K',
+    timeAgo: '2h',
+  },
+  {
+    id: 'c6',
+    videoId: '1',
+    user: {
+      name: 'Fan B',
+      avatar: require('../../../assets/images/pogba.jpg'),
+      verified: false,
+    },
+    content: 'Trả thù ngọt ngào!',
+    likes: '1.2K',
+    timeAgo: '2h',
+  },
+  {
+    id: 'c7',
+    videoId: '1',
+    user: {
+      name: 'Fan B',
+      avatar: require('../../../assets/images/pogba.jpg'),
+      verified: false,
+    },
+    content: 'Trả thù ngọt ngào!',
+    likes: '1.2K',
+    timeAgo: '2h',
+  },
+  {
+    id: 'c8',
+    videoId: '1',
+    user: {
+      name: 'Fan B',
+      avatar: require('../../../assets/images/pogba.jpg'),
+      verified: false,
+    },
+    content: 'Trả thù ngọt ngào!',
+    likes: '1.2K',
+    timeAgo: '2h',
+  },
+];

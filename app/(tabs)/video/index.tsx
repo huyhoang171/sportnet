@@ -1,10 +1,12 @@
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Animated,
   Image,
+  Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -12,52 +14,8 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useVideoLogic } from './useVideoLogic';
-
-// Mock data cho video
-const mockVideos = [
-  {
-    id: '1',
-    user: {
-      name: 'Nguyễn Văn A',
-      avatar: 'https://via.placeholder.com/50x50',
-      verified: true,
-    },
-    description: 'Kỹ thuật đá bóng cơ bản #football #soccer #tutorial',
-    likes: '12.5K',
-    comments: '1.2K',
-    shares: '500',
-    videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-    thumbnail: 'https://via.placeholder.com/400x600',
-  },
-  {
-    id: '2',
-    user: {
-      name: 'Trần Thị B',
-      avatar: 'https://via.placeholder.com/50x50',
-      verified: false,
-    },
-    description: 'Highlight trận đấu hôm qua! 🔥⚽ #highlight #football',
-    likes: '8.9K',
-    comments: '856',
-    shares: '234',
-    videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
-    thumbnail: 'https://via.placeholder.com/400x600',
-  },
-  {
-    id: '3',
-    user: {
-      name: 'Lê Văn C',
-      avatar: 'https://via.placeholder.com/50x50',
-      verified: true,
-    },
-    description: 'Hướng dẫn sút penalty chuẩn xác #penalty #football #training',
-    likes: '15.7K',
-    comments: '2.1K',
-    shares: '890',
-    videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-    thumbnail: 'https://via.placeholder.com/400x600',
-  },
-];
+import CommentUI, { Comment } from './CommentUI';
+import { mockComments as rawMockComments } from './data';
 
 export default function VideoScreen() {
   const colorScheme = useColorScheme();
@@ -77,6 +35,107 @@ export default function VideoScreen() {
     getVideoHTML,
     onWebViewMessage,
   } = useVideoLogic();
+
+  const parseCount = (v: any): number => {
+    if (typeof v === 'number') return v;
+    if (typeof v === 'string') {
+      const s = v.trim().toLowerCase();
+      const match = s.match(/^([\d.,]+)\s*([km])?$/);
+      if (match) {
+        const num = parseFloat(match[1].replace(',', '.'));
+        const unit = match[2];
+        if (unit === 'k') return Math.round(num * 1000);
+        if (unit === 'm') return Math.round(num * 1000000);
+        return Math.round(num);
+      }
+      const digits = parseInt(s.replace(/[^0-9]/g, ''), 10);
+      return isNaN(digits) ? 0 : digits;
+    }
+    return 0;
+  };
+
+  const convertComment = (item: any): Comment => ({
+    id: item.id,
+    user: { name: item.user?.name ?? 'Người dùng', avatar: item.user?.avatar },
+    text: item.content ?? '',
+    time: item.timeAgo ?? '1h',
+    likes: parseCount(item.likes),
+    repliesCount: Array.isArray(item.replies) ? item.replies.length : 0,
+    liked: false,
+    replies: Array.isArray(item.replies) ? item.replies.map((r: any) => convertComment(r)) : [],
+  });
+
+  const [commentsVisible, setCommentsVisible] = useState(false);
+  const [commentsList, setCommentsList] = useState<Comment[]>([]);
+  const [shareVisible, setShareVisible] = useState(false);
+  const [moreVisible, setMoreVisible] = useState(false);
+
+  const handleOpenComments = () => {
+    if (rawMockComments && rawMockComments.length > 0 && currentVideo) {
+      const filtered = rawMockComments
+        .filter(c => c.videoId === currentVideo.id)
+        .map(convertComment);
+      setCommentsList(filtered);
+    } else {
+      setCommentsList([]);
+    }
+    setCommentsVisible(true);
+  };
+
+  // helper: add reply to nested comment by id (returns new array)
+  const addReplyById = (list: Comment[], targetId: string, reply: Comment): Comment[] => {
+    return list.map(c => {
+      if (c.id === targetId) {
+        const nextReplies = Array.isArray(c.replies) ? [...c.replies, reply] : [reply];
+        return {
+          ...c,
+          replies: nextReplies,
+          repliesCount: (c.repliesCount ?? 0) + 1,
+        };
+      }
+      if (c.replies && c.replies.length > 0) {
+        return { ...c, replies: addReplyById(c.replies, targetId, reply) };
+      }
+      return c;
+    });
+  };
+
+  // updated: onSubmit may receive replyToId
+  const handleCommentSubmit = (text: string, replyToId?: string) => {
+    const newItem: Comment = {
+      id: Date.now().toString(),
+      user: { name: 'Bạn', avatar: undefined },
+      text,
+      time: 'Vừa xong',
+      likes: 0,
+      repliesCount: 0,
+      liked: false,
+      replies: [],
+    };
+
+    if (replyToId) {
+      setCommentsList(prev => addReplyById(prev, replyToId, newItem));
+    } else {
+      setCommentsList(prev => [newItem, ...prev]);
+    }
+  };
+
+  const handleLikeComment = (id: string) => {
+    setCommentsList(prev =>
+      prev.map(c =>
+        c.id === id
+          ? { ...c, liked: !c.liked, likes: (c.likes ?? 0) + (c.liked ? -1 : 1) }
+          : // also try nested replies
+          (c.replies && c.replies.length > 0)
+            ? { ...c, replies: (function upd(list: Comment[]): Comment[] { return list.map(r => r.id === id ? { ...r, liked: !r.liked, likes: (r.likes ?? 0) + (r.liked ? -1 : 1) } : (r.replies && r.replies.length>0) ? { ...r, replies: upd(r.replies) } : r); })(c.replies) }
+            : c
+      )
+    );
+  };
+
+  const handleReplyComment = (id: string) => {
+    console.log('Reply to comment', id);
+  };
 
   if (!currentVideo) {
     return (
@@ -139,7 +198,6 @@ export default function VideoScreen() {
       <View style={styles.descriptionContainer}>
         <Text style={styles.description}>{currentVideo.description}</Text>
 
-        {/* hiển thị hashtag màu xanh */}
         {currentVideo.hashtag ? (
           <Text style={styles.hashtagText}>{currentVideo.hashtag}</Text>
         ) : null}
@@ -160,21 +218,21 @@ export default function VideoScreen() {
          <Text style={styles.actionButtonText}>{currentVideo.likes}</Text>
        </TouchableOpacity>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => { console.log('Comment tapped'); }}>
+      <TouchableOpacity style={styles.actionButton} onPress={handleOpenComments}>
         <View style={styles.iconCircle}>
           <Ionicons name="chatbubble-outline" size={26} color="white" />
         </View>
         <Text style={styles.actionButtonText}>{currentVideo.comments}</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => { console.log('Share tapped'); }}>
+      <TouchableOpacity style={styles.actionButton} onPress={() => setShareVisible(true)}>
         <View style={styles.iconCircle}>
           <Ionicons name="share-outline" size={24} color="white" />
         </View>
         <Text style={styles.actionButtonText}>{currentVideo.shares}</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => { console.log('More tapped'); }}>
+  <TouchableOpacity style={styles.actionButton} onPress={() => setMoreVisible(true)}>
         <View style={styles.iconCircle}>
           <Ionicons name="ellipsis-vertical" size={20} color="white" />
         </View>
@@ -205,15 +263,52 @@ export default function VideoScreen() {
 
         <View style={styles.topNavigation}>
           <View style={styles.topNavBlur}>
-            <View style={styles.topNavContent}>
-              <Text style={styles.topNavTitle}>Video</Text>
-              <TouchableOpacity style={styles.searchButton}>
-                <Ionicons name="search" size={24} color="white" />
-              </TouchableOpacity>
-            </View>
           </View>
         </View>
       </Animated.View>
+
+      {/* Share modal */}
+      <Modal visible={shareVisible} transparent animationType="fade" onRequestClose={() => setShareVisible(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setShareVisible(false)}>
+          <View style={styles.modalContent}>
+            <Pressable style={styles.modalOption} onPress={() => { console.log('Copy link'); setShareVisible(false); }}>
+              <Text style={styles.modalOptionText}>Sao chép liên kết</Text>
+            </Pressable>
+            <Pressable style={styles.modalOption} onPress={() => { console.log('Share to...'); setShareVisible(false); }}>
+              <Text style={styles.modalOptionText}>Chia sẻ lên...</Text>
+            </Pressable>
+            <Pressable style={[styles.modalOption, styles.modalCancel]} onPress={() => setShareVisible(false)}>
+              <Text style={[styles.modalOptionText, styles.modalCancelText]}>Hủy</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+
+      {/* More modal */}
+      <Modal visible={moreVisible} transparent animationType="fade" onRequestClose={() => setMoreVisible(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setMoreVisible(false)}>
+          <View style={styles.modalContent}>
+            <Pressable style={styles.modalOption} onPress={() => { console.log('Report'); setMoreVisible(false); }}>
+              <Text style={styles.modalOptionText}>Báo cáo</Text>
+            </Pressable>
+            <Pressable style={styles.modalOption} onPress={() => { console.log('Toggle notifications'); setMoreVisible(false); }}>
+              <Text style={styles.modalOptionText}>Bật thông báo</Text>
+            </Pressable>
+            <Pressable style={[styles.modalOption, styles.modalCancel]} onPress={() => setMoreVisible(false)}>
+              <Text style={[styles.modalOptionText, styles.modalCancelText]}>Hủy</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+
+      <CommentUI
+        visible={commentsVisible}
+        comments={commentsList}
+        onClose={() => setCommentsVisible(false)}
+        onSubmit={handleCommentSubmit}
+        onLike={handleLikeComment}
+        onReply={handleReplyComment}
+      />
     </View>
   );
 }
@@ -427,9 +522,40 @@ const styles = StyleSheet.create({
     }),
   },
   hashtagText: {
-    color: '#1E90FF', // màu xanh
+    color: '#1E90FF',
     marginTop: 6,
     fontWeight: '600',
     fontSize: 13,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    margin: 8,
+  },
+  modalOption: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(0,0,0,0.06)',
+  },
+  modalOptionText: {
+    fontSize: 16,
+    color: '#111',
+  },
+  modalCancel: {
+    borderBottomWidth: 0,
+    marginTop: 6,
+  },
+  modalCancelText: {
+    textAlign: 'center',
+    color: '#1E90FF',
+    fontWeight: '600',
   },
 });

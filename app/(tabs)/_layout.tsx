@@ -61,6 +61,14 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="video/CommentUI"
+        options={{
+          headerShown: false,
+          tabBarIcon: () => null,
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="profile/index"
         options={{
           title: 'Hồ sơ',
