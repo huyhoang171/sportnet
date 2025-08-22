@@ -1,27 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-    Animated,
-    Dimensions,
-    Image,
-    Keyboard,
-    KeyboardAvoidingView,
-    Platform,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    TouchableWithoutFeedback,
-    View
+  Animated,
+  Dimensions,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+  View
 } from 'react-native';
 // ...existing code...
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, useFonts } from '@expo-google-fonts/poppins';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 const { width, height } = Dimensions.get('window');
 
 import { useNavigation } from '@react-navigation/native';
@@ -41,6 +40,7 @@ const RegisterScreen = () => {
   const [confirmPasswordFocused, setConfirmPasswordFocused] = useState(false);
   const fadeAnim = useState(new Animated.Value(0))[0];
   const slideAnim = useState(new Animated.Value(30))[0];
+  const [role, setRole] = useState<'user' | 'owner'>('user');
 
   const scrollViewRef = useRef<ScrollView>(null);
   const usernameInputRef = useRef<TextInput>(null);
@@ -113,7 +113,7 @@ const RegisterScreen = () => {
   };
 
   const handleRegister = () => {
-    alert('Bạn vừa bấm Đăng ký tài khoản mới!');
+    alert(`Bạn vừa bấm Đăng ký tài khoản mới!\nRole: ${role === 'owner' ? 'Chủ sân' : 'Người dùng'}`);
   };
 
   const handleLogin = () => {
@@ -224,6 +224,40 @@ const RegisterScreen = () => {
                     console.log('Username input blurred');
                   }}
                 />
+              </View>
+
+              {/* Role selection */}
+              <View style={styles.roleContainer}>
+                <Text style={styles.roleLabel}>Bạn là:</Text>
+                <View style={styles.roleOptionsRow}>
+                  <TouchableOpacity
+                    style={[styles.roleOption, role === 'user' && styles.roleOptionActive]}
+                    onPress={() => setRole('user')}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name="people-outline"
+                      size={18}
+                      color={role === 'user' ? '#fff' : '#666'}
+                      style={{ marginRight: 8 }}
+                    />
+                    <Text style={[styles.roleOptionText, role === 'user' && styles.roleOptionTextActive]}>Người dùng</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.roleOption, role === 'owner' && styles.roleOptionActive]}
+                    onPress={() => setRole('owner')}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name="business-outline"
+                      size={18}
+                      color={role === 'owner' ? '#fff' : '#666'}
+                      style={{ marginRight: 8 }}
+                    />
+                    <Text style={[styles.roleOptionText, role === 'owner' && styles.roleOptionTextActive]}>Chủ sân</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
 
               {/* Email input */}
@@ -513,6 +547,46 @@ const styles = StyleSheet.create({
   },
   eyeIcon: {
     padding: 8,
+  },
+  roleContainer: {
+    marginBottom: 16,
+    paddingHorizontal: 4,
+  },
+  roleLabel: {
+    marginBottom: 8,
+    color: '#666',
+    fontFamily: 'Poppins_500Medium',
+  },
+  roleOptionsRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  roleOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: '#e0e0e0',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: '#fff',
+  },
+  roleOptionActive: {
+    backgroundColor: '#20b584',
+    borderColor: '#20b584',
+    shadowColor: '#20b584',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  roleOptionText: {
+    color: '#333',
+    fontSize: 14,
+    fontFamily: 'Poppins_500Medium',
+  },
+  roleOptionTextActive: {
+    color: '#fff',
   },
   registerButton: {
     borderRadius: 16,
