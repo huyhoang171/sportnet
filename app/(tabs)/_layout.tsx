@@ -1,12 +1,9 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import { HapticTab } from '@/components/HapticTab';
 import { IconSymbol } from '@/components/ui/IconSymbol';
-import TabBarBackground from '@/components/ui/TabBarBackground';
-import { Colors } from '@/constants/Colors';
 import { useColorScheme } from '@/hooks/useColorScheme';
 
 export default function TabLayout() {
@@ -19,6 +16,9 @@ export default function TabLayout() {
         tabBarButton: HapticTab,
         tabBarStyle: {
           backgroundColor: '#4CAF50', // nền xanh lá
+          height: 70, // Tăng chiều cao tab bar
+          paddingBottom: 8, // Thêm padding bottom
+          paddingTop: 8, // Thêm padding top
         },
         tabBarActiveTintColor: 'white',   // icon/text khi chọn
         tabBarInactiveTintColor: '#d0ffd0', // icon/text khi chưa chọn
