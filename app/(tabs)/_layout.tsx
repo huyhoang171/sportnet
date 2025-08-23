@@ -1,16 +1,27 @@
-import { Tabs } from 'expo-router';
-import React from 'react';
-import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Tabs } from 'expo-router';
+import React, { useMemo } from 'react';
 
 import { HapticTab } from '@/components/HapticTab';
 import { IconSymbol } from '@/components/ui/IconSymbol';
-import TabBarBackground from '@/components/ui/TabBarBackground';
-import { Colors } from '@/constants/Colors';
+import { useAppTheme } from '@/contexts/AppThemeContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
+import { LinearGradient } from 'expo-linear-gradient';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const { primaryColor } = useAppTheme();
+
+  const gradient = useMemo(() => {
+    switch (primaryColor) {
+      case 'blue':
+        return ['#4e8cff', '#6aa8ff'] as const;
+      case 'violet':
+        return ['#8c7ae6', '#a698f0'] as const;
+      default:
+        return ['#6bbe92', '#7ed08f'] as const;
+    }
+  }, [primaryColor]);
 
   return (
     <Tabs
@@ -18,10 +29,20 @@ export default function TabLayout() {
         headerShown: false,
         tabBarButton: HapticTab,
         tabBarStyle: {
-          backgroundColor: '#4CAF50', // nền xanh lá
+          backgroundColor: 'transparent',
+          borderTopWidth: 0,
+          elevation: 0,
         },
-        tabBarActiveTintColor: 'white',   // icon/text khi chọn
-        tabBarInactiveTintColor: '#d0ffd0', // icon/text khi chưa chọn
+        tabBarBackground: () => (
+          <LinearGradient
+            colors={gradient as any}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ flex: 1 }}
+          />
+        ),
+        tabBarActiveTintColor: '#ffffff',
+        tabBarInactiveTintColor: 'rgba(255,255,255,0.75)'
       }}
     >
       <Tabs.Screen

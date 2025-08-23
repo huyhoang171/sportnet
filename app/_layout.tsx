@@ -1,14 +1,62 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/hooks/useColorScheme';
+import { AppThemeProvider, useAppTheme } from '@/contexts/AppThemeContext';
+import { cacheService } from '@/services/cache.service';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+function AppStack() {
+  const { resolvedTheme } = useAppTheme();
+  const segments = useSegments();
+  const router = useRouter();
+
+  // Check authentication status and redirect if needed
+  useEffect(() => {
+    const checkAuthStatus = async () => {
+      try {
+        const isLoggedIn = await cacheService.isUserLoggedIn();
+        const inAuthGroup = segments[0] === '(auth)';
+        
+        if (isLoggedIn && inAuthGroup) {
+          // User is logged in but on auth screen, redirect to home
+          router.replace('/(tabs)/home');
+        } else if (!isLoggedIn && !inAuthGroup) {
+          // User is not logged in but on protected screen, redirect to login
+          router.replace('/(auth)/login');
+        }
+      } catch (error) {
+        console.error('Error checking auth status:', error);
+        // On error, redirect to login for safety
+        if (segments[0] !== '(auth)') {
+          router.replace('/(auth)/login');
+        }
+      }
+    };
+
+    checkAuthStatus();
+  }, [segments]);
+
+  return (
+    <>
+      <ThemeProvider value={resolvedTheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <Stack>
+          <Stack.Screen name="(auth)/login" options={{ headerShown: false }} />
+          <Stack.Screen name="(auth)/forgot-password" options={{ headerShown: false }} />
+          <Stack.Screen name="(auth)/register" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="+not-found" options={{ headerShown: false }} />
+        </Stack>
+      </ThemeProvider>
+      <StatusBar style="auto" />
+    </>
+  );
+}
+
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
   const [loaded] = useFonts({
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
   });
@@ -19,31 +67,9 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack>
-          <Stack.Screen
-            name="(auth)/login"
-            options={{ headerShown: false }}
-          />
-          <Stack.Screen
-            name="(auth)/forgot-password"
-            options={{ headerShown: false }}
-          />
-          <Stack.Screen
-            name="(auth)/register"
-            options={{ headerShown: false }}
-          />
-          <Stack.Screen
-            name="(tabs)"
-            options={{ headerShown: false }}
-          />
-          <Stack.Screen
-            name="+not-found"
-            options={{ headerShown: false }}
-          />
-        </Stack>
-        <StatusBar style="auto" />
-      </ThemeProvider>
+      <AppThemeProvider>
+        <AppStack />
+      </AppThemeProvider>
     </SafeAreaProvider>
   );
 }

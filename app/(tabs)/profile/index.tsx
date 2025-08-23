@@ -1,10 +1,1449 @@
-import React from 'react';
-import { Text, View } from "react-native";
+import { useAppTheme } from '@/contexts/AppThemeContext';
+import { updateFullname, updatePassword, updateStory, uploadAvatar } from '@/services/api.service';
+import { cacheService, UserSettings } from '@/services/cache.service';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, Image, Platform, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 
 export default function ProfileScreen() {
-  return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <Text>Hồ sơ</Text>
-      </View>
+  const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
+  const [activeTab, setActiveTab] = useState<'activity' | 'schedule' | 'video'>('activity');
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isAppearanceOpen, setIsAppearanceOpen] = useState(false);
+  const [isLanguageOpen, setIsLanguageOpen] = useState(false);
+  const router = useRouter();
+
+  // Theme context (global)
+  const { appTheme, setAppTheme, primaryColor, setPrimaryColor, resolvedTheme } = useAppTheme();
+
+  // Derived theme values
+  const isDark = resolvedTheme === 'dark';
+  const themePalette = useMemo(() => {
+    switch (primaryColor) {
+      case 'blue':
+        return { hex: '#4e8cff', gradient: ['#4e8cff', '#6aa8ff'] as const };
+      case 'violet':
+        return { hex: '#8c7ae6', gradient: ['#8c7ae6', '#a698f0'] as const };
+      default:
+        return { hex: '#20b584', gradient: ['#6bbe92', '#7ed08f'] as const };
+    }
+  }, [primaryColor]);
+
+  // Helpers: extract and log API error
+  const extractApiErrorMessage = (error: any): string => {
+    try {
+      if (error?.response?.data?.message) return String(error.response.data.message);
+      if (error?.response?.data?.error) return String(error.response.data.error);
+      if (typeof error?.message === 'string') return error.message;
+      return 'Lỗi không xác định';
+    } catch {
+      return 'Lỗi không xác định';
+    }
+  };
+
+  const logApiError = (action: string, error: any) => {
+    const msg = extractApiErrorMessage(error);
+    console.error(`[Profile] ${action} failed:`, msg, error?.response?.data || error);
+    return msg;
+  };
+
+  // Profile state (used by header card)
+  const [profileName, setProfileName] = useState('Đức Quý');
+  const [profileStory, setProfileStory] = useState('Yêu thích bóng đá và tennis ⚽🎾');
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
+
+  // Edit form state
+  const [editFullname, setEditFullname] = useState(profileName);
+  const [editStory, setEditStory] = useState(profileStory);
+  const [editAvatarUri, setEditAvatarUri] = useState<string | null>(avatarUri);
+
+  // Change password state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  // Privacy state
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [hideCounts, setHideCounts] = useState(false);
+  const [allowMessages, setAllowMessages] = useState(true);
+  const [showActivity, setShowActivity] = useState(true);
+
+  // Notifications state
+  const [notifPush, setNotifPush] = useState(true);
+  const [notifEmail, setNotifEmail] = useState(false);
+  const [notifSound, setNotifSound] = useState(true);
+
+  // Language & Display state
+  const [language, setLanguage] = useState<'vi' | 'en'>('vi');
+  const [fontSize, setFontSize] = useState<'small' | 'normal' | 'large'>('normal');
+
+  // Load cached user data and settings on mount
+  useEffect(() => {
+    const loadCachedData = async () => {
+      try {
+        // Load user data
+        const userData = await cacheService.getUserData();
+        if (userData) {
+          setProfileName(userData.fullname || 'Đức Quý');
+          setProfileStory(userData.story || 'Yêu thích bóng đá và tennis ⚽🎾');
+          setAvatarUri(userData.avatar || null);
+        }
+
+        // Load user settings
+        const userSettings = await cacheService.getUserSettings();
+        if (userSettings) {
+          setIsPrivate(userSettings.privacy.isPrivate);
+          setHideCounts(userSettings.privacy.hideCounts);
+          setAllowMessages(userSettings.privacy.allowMessages);
+          setShowActivity(userSettings.privacy.showActivity);
+          
+          setNotifPush(userSettings.notifications.push);
+          setNotifEmail(userSettings.notifications.email);
+          setNotifSound(userSettings.notifications.sound);
+          
+          setLanguage(userSettings.language);
+          setFontSize(userSettings.fontSize);
+        }
+      } catch (error) {
+        console.error('Error loading cached data:', error);
+      }
+    };
+
+    loadCachedData();
+  }, []);
+
+  // Save settings to cache when they change
+  const saveSettingsToCache = async () => {
+    try {
+      const userSettings: UserSettings = {
+        privacy: {
+          isPrivate,
+          hideCounts,
+          allowMessages,
+          showActivity,
+        },
+        notifications: {
+          push: notifPush,
+          email: notifEmail,
+          sound: notifSound,
+        },
+        language,
+        fontSize,
+      };
+      
+      await cacheService.saveUserSettings(userSettings);
+      console.log('User settings saved to cache');
+    } catch (error) {
+      console.error('Error saving settings to cache:', error);
+    }
+  };
+
+  // Update settings and save to cache
+  const updatePrivacySetting = (key: keyof UserSettings['privacy'], value: boolean) => {
+    switch (key) {
+      case 'isPrivate':
+        setIsPrivate(value);
+        break;
+      case 'hideCounts':
+        setHideCounts(value);
+        break;
+      case 'allowMessages':
+        setAllowMessages(value);
+        break;
+      case 'showActivity':
+        setShowActivity(value);
+        break;
+    }
+    // Save to cache after a short delay to avoid excessive writes
+    setTimeout(saveSettingsToCache, 500);
+  };
+
+  const updateNotificationSetting = (key: keyof UserSettings['notifications'], value: boolean) => {
+    switch (key) {
+      case 'push':
+        setNotifPush(value);
+        break;
+      case 'email':
+        setNotifEmail(value);
+        break;
+      case 'sound':
+        setNotifSound(value);
+        break;
+    }
+    setTimeout(saveSettingsToCache, 500);
+  };
+
+  const updateLanguage = (newLanguage: 'vi' | 'en') => {
+    setLanguage(newLanguage);
+    setTimeout(saveSettingsToCache, 500);
+  };
+
+  const updateFontSize = (newFontSize: 'small' | 'normal' | 'large') => {
+    setFontSize(newFontSize);
+    setTimeout(saveSettingsToCache, 500);
+  };
+
+  const tabs = useMemo(() => ([
+    { key: 'activity', label: 'Hoạt động' as const, icon: 'pulse-outline' as const },
+    { key: 'schedule', label: 'Đặt lịch' as const, icon: 'calendar-outline' as const },
+    { key: 'video', label: 'Video' as const, icon: 'play-circle-outline' as const },
+  ]), []);
+
+  const handleLogout = () => {
+    setIsMenuOpen(false);
+    setIsSettingsOpen(false);
+    Alert.alert(
+      'Đăng xuất',
+      'Bạn có chắc muốn đăng xuất?',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Đăng xuất',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              // Clear user data from cache
+              await cacheService.clearUserData();
+              console.log('User data cleared from cache');
+              router.replace('/(auth)/login');
+            } catch (error) {
+              console.error('Error clearing cache:', error);
+              router.replace('/(auth)/login');
+            }
+          },
+        },
+      ]
     );
+  };
+
+  const openEditProfile = () => {
+    setEditFullname(profileName);
+    setEditStory(profileStory);
+    setEditAvatarUri(avatarUri);
+    setIsEditProfileOpen(true);
+  };
+
+  const pickImage = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: 'images',
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+        base64:false,
+      });
+
+      if (!result.canceled && result.assets[0]) {
+        setEditAvatarUri(result.assets[0].uri);
+        console.log('Picked image uri:', result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error('Error picking image:', error);
+      Alert.alert('Lỗi', 'Không thể chọn ảnh. Vui lòng thử lại.');
+    }
+  };
+
+  const saveEditProfile = async () => {
+    const newName = editFullname.trim() || profileName;
+    const newStory = editStory.trim();
+    setProfileName(newName);
+    setProfileStory(newStory);
+    setAvatarUri(editAvatarUri || avatarUri);
+    setIsEditProfileOpen(false);
+
+    // Persist to API and cache
+    try {
+      const userData = await cacheService.getUserData();
+      const userId = (userData?.id ?? (userData as any)?.userid) as number | undefined;
+      if (!userId) {
+        Alert.alert('Lỗi', 'Không xác định được người dùng. Vui lòng đăng nhập lại.');
+        return;
+      }
+
+      const tasks: Array<Promise<any>> = [];
+      const actions: string[] = [];
+      const didChangeName = newName !== (userData?.fullname ?? '');
+      const didChangeStory = newStory !== (userData?.story ?? '');
+      const newAvatarValue = editAvatarUri || avatarUri || '';
+      const didChangeAvatar = newAvatarValue !== (userData?.avatar ?? '');
+
+      if (didChangeName) { tasks.push(updateFullname(userId, newName)); actions.push('Cập nhật họ tên'); }
+      if (didChangeStory) { tasks.push(updateStory(userId, newStory)); actions.push('Cập nhật giới thiệu'); }
+      if (didChangeAvatar && newAvatarValue) {
+        // Nếu là file local (bắt đầu bằng file:// hoặc có dạng uri), upload lên server
+        if (newAvatarValue.startsWith('file://') || newAvatarValue.startsWith('content://') || newAvatarValue.match(/^\/.*\.(jpg|jpeg|png)$/i)) {
+          tasks.push(uploadAvatar(userId, newAvatarValue));
+          actions.push('Cập nhật ảnh đại diện');
+        } else {
+          // Nếu là url đã có sẵn, không upload lại
+          // tasks.push(Promise.resolve({ success: true }));
+        }
+      }
+
+      if (tasks.length > 0) {
+        const results = await Promise.allSettled(tasks);
+        let avatarUrlFromServer = undefined;
+        // Nếu uploadAvatar thành công, lấy url mới
+        results.forEach((r, idx) => {
+          if (actions[idx] === 'Cập nhật ảnh đại diện' && r.status === 'fulfilled' && r.value?.success && r.value?.avatarUrl) {
+            avatarUrlFromServer = r.value.avatarUrl;
+          }
+        });
+        const anyRejected = results.some(r => r.status === 'rejected' || (r.status === 'fulfilled' && r.value && r.value.success === false));
+        if (anyRejected) {
+          results.forEach((r, idx) => {
+            const action = actions[idx] ?? 'Cập nhật hồ sơ';
+            if (r.status === 'rejected') {
+              logApiError(action, (r as PromiseRejectedResult).reason);
+            } else if (r.value && r.value.success === false) {
+              console.error(`[Profile] ${action} failed:`, r.value?.message || r.value);
+            }
+          });
+          const firstFulfilledFail = results.find(r => r.status === 'fulfilled' && (r as any).value?.success === false) as any;
+          const errorMsg = firstFulfilledFail?.value?.message || 'Cập nhật hồ sơ thất bại.';
+          Alert.alert('Lỗi', errorMsg);
+        } else {
+          await cacheService.updateUserData({ fullname: newName, story: newStory, avatar: avatarUrlFromServer || newAvatarValue });
+          Alert.alert('Thành công', 'Thông tin đã được cập nhật.');
+        }
+      } else {
+        // Nothing changed; still ensure cache reflects local state
+        await cacheService.updateUserData({ fullname: newName, story: newStory, avatar: newAvatarValue });
+      }
+    } catch (error) {
+      console.error('Error updating profile:', error);
+      Alert.alert('Lỗi', 'Không thể cập nhật hồ sơ. Vui lòng thử lại.');
+    }
+  };
+
+  const openChangePassword = () => {
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setIsChangePasswordOpen(true);
+  };
+
+  const saveChangePassword = async () => {
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      Alert.alert('Thiếu thông tin', 'Vui lòng điền đủ các trường.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      Alert.alert('Mật khẩu không khớp', 'Vui lòng kiểm tra lại.');
+      return;
+    }
+    try {
+      const userData = await cacheService.getUserData();
+      const userId = (userData?.id ?? (userData as any)?.userid) as number | undefined;
+      if (!userId) {
+        Alert.alert('Lỗi', 'Không xác định được người dùng. Vui lòng đăng nhập lại.');
+        return;
+      }
+
+      const res = await updatePassword(userId, currentPassword, newPassword);
+      if (res?.success) {
+        Alert.alert('Thành công', 'Mật khẩu đã được cập nhật.');
+        setIsChangePasswordOpen(false);
+      } else {
+        Alert.alert('Lỗi', res?.message || 'Không thể đổi mật khẩu.');
+      }
+    } catch (error) {
+      console.error('Error changing password:', error);
+      Alert.alert('Lỗi', 'Không thể đổi mật khẩu. Vui lòng thử lại.');
+    }
+  };
+
+  return (
+    <View style={[styles.container, { paddingTop: topInset + 4, backgroundColor: isDark ? '#101214' : '#f4f7f5' }] }>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Top bar */}
+        <View style={styles.topBar}>
+          <View style={styles.brandWrap}>
+            <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.brandBadgeGradient}>
+              <Text style={styles.brandBadgeText}>SN</Text>
+            </LinearGradient>
+            <Text style={styles.brandText}>SportNet</Text>
+          </View>
+          <View style={styles.topBarActions}>
+            <Ionicons name="notifications-outline" size={20} color="#1f2d2a" style={{ marginRight: 14 }} />
+            <TouchableOpacity onPress={() => setIsMenuOpen(true)}>
+              <Ionicons name="menu-outline" size={22} color="#1f2d2a" />
+            </TouchableOpacity>
+          </View>
+        </View>
+        {/* Header card */}
+        <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.headerCard}>
+          <View style={styles.headerRow}>
+            <View style={styles.avatarWrap}>
+              {avatarUri ? (
+                <Image source={{ uri: avatarUri }} style={styles.avatar} resizeMode="cover" />
+              ) : (
+                <Image source={require('../../../assets/images/icon.png')} style={styles.avatar} resizeMode="cover" />
+              )}
+            </View>
+            <View style={styles.headerInfo}>
+              <Text style={styles.displayName}>{profileName}</Text>
+              <View style={styles.statsRow}>
+                <View style={styles.statItem}>
+                  <Text style={styles.statNumber}>1.2K</Text>
+                  <Text style={styles.statLabel}>Người theo dõi</Text>
+                </View>
+                <View style={styles.divider} />
+                <View style={styles.statItem}>
+                  <Text style={styles.statNumber}>892</Text>
+                  <Text style={styles.statLabel}>Đang theo dõi</Text>
+                </View>
+              </View>
+            </View>
+            {/* three-dots button removed */}
+          </View>
+          <View style={styles.bioRow}>
+            <Ionicons name="tennisball-outline" size={16} color="#2c5647" style={{ marginRight: 6 }} />
+            <Text style={styles.bioText}>{profileStory}</Text>
+          </View>
+          <View style={styles.metaRow}>
+            <Ionicons name="briefcase-outline" size={15} color="#2c5647" style={{ marginRight: 6 }} />
+            <Text style={styles.metaText}>HCM City • tham gia từ 2023</Text>
+          </View>
+        </LinearGradient>
+
+        {/* Segmented control */}
+        <View style={styles.tabsContainer}>
+          {tabs.map(t => (
+            <TouchableOpacity key={t.key} style={styles.tabBtn} onPress={() => setActiveTab(t.key as 'activity' | 'schedule' | 'video')}>
+              <View style={styles.tabInner}>
+                <Ionicons
+                  name={t.icon as any}
+                  size={16}
+                  color={activeTab === t.key ? '#1a1c1e' : '#7b7b7b'}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={[styles.tabText, activeTab === t.key && styles.tabTextActive]}>{t.label}</Text>
+              </View>
+              {activeTab === t.key && <View style={[styles.tabUnderline, { backgroundColor: themePalette.hex }]} />}
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Feed cards (sample) */}
+        {activeTab === 'activity' && (
+          <View style={styles.feedWrap}>
+            {[1, 2].map((i) => (
+              <View key={i} style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <View style={styles.cardHeaderLeft}>
+                    <Ionicons name="chatbox-ellipses-outline" size={16} color="#6a6a6a" style={{ marginRight: 6 }} />
+                    <Text style={styles.cardHeaderText}>Tìm 2 người chơi tennis buổi tối</Text>
+                  </View>
+                  <TouchableOpacity style={styles.cardMenu}>
+                    <Ionicons name="ellipsis-horizontal" size={18} color="#7f7f7f" />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.cardSubText}>Ai muốn chơi sân này không? Sân Landmark 81, 19h30. Sẵn sàng cho một trận đấu bùng nổ!</Text>
+                <View style={styles.cardImage}>
+                  <Image source={require('../../../assets/images/react-logo.png')} style={{ width: '100%', height: '100%', borderRadius: 14 }} resizeMode="cover" />
+                </View>
+                <View style={styles.cardMetaRow}>
+                  <View style={styles.metaItemRow}>
+                    <Ionicons name="location-outline" size={15} color="#7f7f7f" style={{ marginRight: 4 }} />
+                    <Text style={styles.metaItemText}>Sân Tennis Landmark 81</Text>
+                  </View>
+                  <Text style={styles.metaTime}>2 giờ trước</Text>
+                </View>
+                <View style={styles.cardActionsRow}>
+                  <View style={styles.actionsLeft}>
+                    <View style={styles.iconWithText}>
+                      <Ionicons name="heart-outline" size={18} color="#777" style={{ marginRight: 4 }} />
+                      <Text style={styles.actionText}>15</Text>
+                    </View>
+                    <View style={styles.iconWithText}>
+                      <Ionicons name="chatbubble-ellipses-outline" size={18} color="#777" style={{ marginRight: 4 }} />
+                      <Text style={styles.actionText}>3</Text>
+                    </View>
+                    <View style={styles.iconWithText}>
+                      <Ionicons name="arrow-redo-outline" size={18} color="#777" style={{ marginRight: 4 }} />
+                      <Text style={styles.actionText}>Chia sẻ</Text>
+                    </View>
+                  </View>
+                  <TouchableOpacity>
+                    <Ionicons name="bookmark-outline" size={20} color="#6a6a6a" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {activeTab === 'schedule' && (
+          <View style={{ paddingHorizontal: 16 }}>
+            <Text style={{ color: '#6a6a6a' }}>Bạn chưa có lịch đặt nào.</Text>
+          </View>
+        )}
+
+        {activeTab === 'video' && (
+          <View style={{ paddingHorizontal: 16 }}>
+            <Text style={{ color: '#6a6a6a' }}>Chưa có video nào.</Text>
+          </View>
+        )}
+      </ScrollView>
+      {isMenuOpen && (
+        <View style={styles.menuOverlay}>
+          <TouchableWithoutFeedback onPress={() => setIsMenuOpen(false)}>
+            <View style={styles.overlayTouchable} />
+          </TouchableWithoutFeedback>
+          <View style={[styles.sideMenu, { paddingTop: topInset + 20 }]}>
+            <View style={styles.sideMenuHeader}>
+              <Text style={styles.sideMenuTitle}>Menu</Text>
+              <TouchableOpacity onPress={() => setIsMenuOpen(false)}>
+                <Ionicons name="close" size={22} color="#6a6a6a" />
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity style={styles.menuItem} onPress={() => { setIsMenuOpen(false); setIsSettingsOpen(true); }}>
+              <View style={[styles.menuIconCircle, { backgroundColor: 'rgba(44,160,111,0.15)' }]}>
+                <Ionicons name="settings-outline" size={18} color="#2ca06f" />
+              </View>
+              <Text style={styles.menuItemText}>Cài đặt</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.menuItem}>
+              <View style={[styles.menuIconCircle, { backgroundColor: 'rgba(99,145,255,0.15)' }]}>
+                <Ionicons name="chatbubbles-outline" size={18} color="#5b7cff" />
+              </View>
+              <Text style={styles.menuItemText}>Hỗ trợ</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.menuItem} onPress={handleLogout}>
+              <View style={[styles.menuIconCircle, { backgroundColor: 'rgba(255,105,97,0.15)' }]}>
+                <Ionicons name="log-out-outline" size={18} color="#ff6b61" />
+              </View>
+              <Text style={styles.menuItemText}>Đăng xuất</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+      {isSettingsOpen && (
+        <View style={styles.settingsOverlay}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+            <TouchableOpacity onPress={() => setIsSettingsOpen(false)} style={styles.settingsBackBtn}>
+              <Ionicons name="arrow-back" size={20} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.settingsTitle}>Cài đặt</Text>
+            <View style={{ width: 32 }} />
+          </LinearGradient>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+            <View style={styles.settingsSection}>
+              <Text style={styles.sectionTitle}>Cài đặt tài khoản</Text>
+              <Text style={styles.sectionSub}>Quản lý thông tin cá nhân và bảo mật</Text>
+            </View>
+            {[
+              { icon: 'person-circle-outline', color: '#20b584', bg: 'rgba(32,181,132,0.12)', title: 'Cập nhật thông tin', sub: 'Chỉnh sửa thông tin cá nhân, ảnh đại diện', onPress: openEditProfile },
+              { icon: 'lock-closed-outline', color: '#5b7cff', bg: 'rgba(91,124,255,0.12)', title: 'Mật khẩu', sub: 'Đổi mật khẩu', onPress: openChangePassword },
+              { icon: 'shield-checkmark-outline', color: '#ff9f40', bg: 'rgba(255,159,64,0.12)', title: 'Quyền riêng tư', sub: 'Kiểm soát ai có thể xem hồ sơ của bạn', onPress: () => setIsPrivacyOpen(true) },
+              { icon: 'notifications-outline', color: '#6ac49d', bg: 'rgba(106,196,157,0.12)', title: 'Thông báo', sub: 'Cài đặt thông báo push, email', onPress: () => setIsNotificationsOpen(true) },
+              { icon: 'color-palette-outline', color: '#e17055', bg: 'rgba(225,112,85,0.12)', title: 'Giao diện', sub: 'Chế độ sáng/tối, màu sắc', onPress: () => setIsAppearanceOpen(true) },
+              { icon: 'language-outline', color: '#8c7ae6', bg: 'rgba(140,122,230,0.12)', title: 'Ngôn ngữ và hiển thị', sub: 'Thay đổi ngôn ngữ, kích cỡ chữ', onPress: () => setIsLanguageOpen(true) },
+            ].map((item, idx) => (
+              <TouchableOpacity key={idx} style={styles.settingItem} onPress={item.onPress as any}>
+                <View style={[styles.settingIcon, { backgroundColor: item.bg }]}>
+                  <Ionicons name={item.icon as any} size={20} color={item.color} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.settingTitle}>{item.title}</Text>
+                  <Text style={styles.sectionSub}>{item.sub}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#9aa0a6" />
+              </TouchableOpacity>
+            ))}
+
+            <View style={[styles.settingsSection, { marginTop: 10 }]}>
+              <Text style={styles.sectionTitle}>Hệ thống</Text>
+              <Text style={styles.sectionSub}>Phần mềm ứng dụng và hỗ trợ</Text>
+            </View>
+            <TouchableOpacity style={styles.settingItem}>
+              <View style={[styles.settingIcon, { backgroundColor: 'rgba(32,181,132,0.12)' }]}>
+                <Ionicons name="information-circle-outline" size={20} color="#20b584" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingTitle}>Thông tin ứng dụng</Text>
+                <Text style={styles.settingSub}>Phiên bản, điều khoản, chính sách</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#9aa0a6" />
+            </TouchableOpacity>
+
+            {/* App item with update info */}
+            <View style={styles.appUpdateItem}>
+              <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.settingIcon}>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>SN</Text>
+              </LinearGradient>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingTitle}>SportNet</Text>
+                <Text style={styles.settingSub}>Phiên bản 1.2.0</Text>
+              </View>
+              <Text style={styles.updateDate}>Cập nhật mới nhất{"\n"}01/09/2025</Text>
+            </View>
+
+            {/* Stats card */}
+            <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.statsCard}>
+              <Text style={styles.statsHeaderAlt}>Thống kê hoạt động</Text>
+              <View style={styles.statsGrid}>
+                <View style={styles.statCell}>
+                  <Text style={styles.statCellNumberAlt}>24</Text>
+                  <Text style={styles.statCellLabelAlt}>Bài đăng</Text>
+                </View>
+                <View style={styles.statDividerAlt} />
+                <View style={styles.statCell}>
+                  <Text style={styles.statCellNumberAlt}>8</Text>
+                  <Text style={styles.statCellLabelAlt}>Lịch đặt</Text>
+                </View>
+                <View style={styles.statDividerAlt} />
+                <View style={styles.statCell}>
+                  <Text style={styles.statCellNumberAlt}>12</Text>
+                  <Text style={styles.statCellLabelAlt}>Video</Text>
+                </View>
+              </View>
+            </LinearGradient>
+
+            {/* Danger zone */}
+            <View style={styles.dangerWrap}>
+              <Text style={styles.dangerHeader}>Vùng nguy hiểm</Text>
+              <Text style={styles.dangerNote}>Các hành động này không thể hoàn tác</Text>
+              <TouchableOpacity style={styles.dangerItem}>
+                <View style={[styles.settingIcon, { backgroundColor: 'rgba(255,105,97,0.12)' }]}>
+                  <Ionicons name="trash-outline" size={20} color="#ff6b61" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.dangerTitle}>Xóa tài khoản</Text>
+                  <Text style={styles.dangerSub}>Xóa vĩnh viễn tài khoản và tất cả dữ liệu</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#ff6b61" />
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Edit Profile overlay */}
+      {isEditProfileOpen && (
+        <View style={styles.settingsOverlay}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+            <TouchableOpacity onPress={() => setIsEditProfileOpen(false)} style={styles.settingsBackBtn}>
+              <Ionicons name="arrow-back" size={20} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.settingsTitle}>Cập nhật thông tin</Text>
+            <TouchableOpacity onPress={saveEditProfile} style={styles.saveBtn}>
+              <Text style={styles.saveBtnText}>Lưu</Text>
+            </TouchableOpacity>
+          </LinearGradient>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+            <View style={styles.editAvatarRow}>
+              <View style={styles.editAvatarWrap}>
+                {editAvatarUri ? (
+                  <Image source={{ uri: editAvatarUri }} style={styles.editAvatarImg} />
+                ) : (
+                  <Ionicons name="person-circle-outline" size={80} color="#b3d9c7" />
+                )}
+              </View>
+              <TouchableOpacity style={styles.changePhotoBtn} onPress={pickImage}>
+                <Ionicons name="image-outline" size={16} color="#1a1c1e" style={{ marginRight: 6 }} />
+                <Text style={styles.changePhotoText}>Chọn ảnh</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.inputBlock}>
+              <Text style={styles.inputLabel}>Họ và tên</Text>
+              <TextInput
+                value={editFullname}
+                onChangeText={setEditFullname}
+                placeholder="Nhập họ và tên"
+                placeholderTextColor="#999"
+                style={styles.textField}
+              />
+            </View>
+
+            <View style={styles.inputBlock}>
+              <Text style={styles.inputLabel}>Giới thiệu</Text>
+              <TextInput
+                value={editStory}
+                onChangeText={setEditStory}
+                placeholder="Viết đôi dòng về bạn..."
+                placeholderTextColor="#999"
+                style={[styles.textField, { height: 110, textAlignVertical: 'top' }]}
+                multiline
+                numberOfLines={5}
+              />
+            </View>
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Change Password overlay */}
+      {isChangePasswordOpen && (
+        <View style={styles.settingsOverlay}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+            <TouchableOpacity onPress={() => setIsChangePasswordOpen(false)} style={styles.settingsBackBtn}>
+              <Ionicons name="arrow-back" size={20} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.settingsTitle}>Đổi mật khẩu</Text>
+            <TouchableOpacity onPress={saveChangePassword} style={styles.saveBtn}>
+              <Text style={styles.saveBtnText}>Lưu</Text>
+            </TouchableOpacity>
+          </LinearGradient>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+            <View style={styles.inputBlock}>
+              <Text style={styles.inputLabel}>Mật khẩu hiện tại</Text>
+              <TextInput
+                value={currentPassword}
+                onChangeText={setCurrentPassword}
+                placeholder="Nhập mật khẩu hiện tại"
+                placeholderTextColor="#999"
+                style={styles.textField}
+                secureTextEntry
+              />
+            </View>
+            <View style={styles.inputBlock}>
+              <Text style={styles.inputLabel}>Mật khẩu mới</Text>
+              <TextInput
+                value={newPassword}
+                onChangeText={setNewPassword}
+                placeholder="Nhập mật khẩu mới"
+                placeholderTextColor="#999"
+                style={styles.textField}
+                secureTextEntry
+              />
+            </View>
+            <View style={styles.inputBlock}>
+              <Text style={styles.inputLabel}>Xác nhận mật khẩu mới</Text>
+              <TextInput
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                placeholder="Nhập lại mật khẩu mới"
+                placeholderTextColor="#999"
+                style={styles.textField}
+                secureTextEntry
+              />
+            </View>
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Privacy overlay */}
+      {isPrivacyOpen && (
+        <View style={styles.settingsOverlay}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+            <TouchableOpacity onPress={() => setIsPrivacyOpen(false)} style={styles.settingsBackBtn}>
+              <Ionicons name="arrow-back" size={20} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.settingsTitle}>Quyền riêng tư</Text>
+            <TouchableOpacity onPress={() => setIsPrivacyOpen(false)} style={styles.saveBtn}>
+              <Text style={styles.saveBtnText}>Xong</Text>
+            </TouchableOpacity>
+          </LinearGradient>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+            <View style={styles.settingsSection}>
+              <Text style={styles.sectionTitle}>Hiển thị hồ sơ</Text>
+              <Text style={styles.sectionSub}>Kiểm soát quyền xem và thông tin hiển thị</Text>
+            </View>
+
+            <View style={styles.privacyRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingTitle}>Hồ sơ riêng tư</Text>
+                <Text style={styles.settingSub}>Chỉ người theo dõi mới xem được hồ sơ của bạn</Text>
+              </View>
+              <Switch value={isPrivate} onValueChange={(value) => updatePrivacySetting('isPrivate', value)} trackColor={{ true: themePalette.hex }} />
+            </View>
+
+            <View style={styles.privacyRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingTitle}>Ẩn số người theo dõi</Text>
+                <Text style={styles.settingSub}>Không hiển thị đếm người theo dõi/đang theo dõi</Text>
+              </View>
+              <Switch value={hideCounts} onValueChange={(value) => updatePrivacySetting('hideCounts', value)} trackColor={{ true: themePalette.hex }} />
+            </View>
+
+            <View style={styles.privacyRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingTitle}>Tin nhắn từ người lạ</Text>
+                <Text style={styles.settingSub}>Cho phép nhận tin nhắn từ người không theo dõi</Text>
+              </View>
+              <Switch value={allowMessages} onValueChange={(value) => updatePrivacySetting('allowMessages', value)} trackColor={{ true: themePalette.hex }} />
+            </View>
+
+            <View style={styles.privacyRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingTitle}>Trạng thái hoạt động</Text>
+                <Text style={styles.settingSub}>Hiển thị khi bạn đang hoạt động</Text>
+              </View>
+              <Switch value={showActivity} onValueChange={(value) => updatePrivacySetting('showActivity', value)} trackColor={{ true: themePalette.hex }} />
+            </View>
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Notifications overlay */}
+      {isNotificationsOpen && (
+        <View style={styles.settingsOverlay}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+            <TouchableOpacity onPress={() => setIsNotificationsOpen(false)} style={styles.settingsBackBtn}>
+              <Ionicons name="arrow-back" size={20} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.settingsTitle}>Thông báo</Text>
+            <TouchableOpacity onPress={() => setIsNotificationsOpen(false)} style={styles.saveBtn}>
+              <Text style={styles.saveBtnText}>Xong</Text>
+            </TouchableOpacity>
+          </LinearGradient>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+            <View style={styles.privacyRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingTitle}>Thông báo đẩy</Text>
+                <Text style={styles.settingSub}>Nhận thông báo khi có hoạt động mới</Text>
+              </View>
+              <Switch value={notifPush} onValueChange={(value) => updateNotificationSetting('push', value)} trackColor={{ true: themePalette.hex }} />
+            </View>
+            <View style={styles.privacyRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingTitle}>Email</Text>
+                <Text style={styles.settingSub}>Nhận tổng hợp cập nhật qua email</Text>
+              </View>
+              <Switch value={notifEmail} onValueChange={(value) => updateNotificationSetting('email', value)} trackColor={{ true: themePalette.hex }} />
+            </View>
+            <View style={styles.privacyRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.settingTitle}>Âm thanh</Text>
+                <Text style={styles.settingSub}>Phát âm thanh khi có thông báo</Text>
+              </View>
+              <Switch value={notifSound} onValueChange={(value) => updateNotificationSetting('sound', value)} trackColor={{ true: themePalette.hex }} />
+            </View>
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Appearance overlay */}
+      {isAppearanceOpen && (
+        <View style={styles.settingsOverlay}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+            <TouchableOpacity onPress={() => setIsAppearanceOpen(false)} style={styles.settingsBackBtn}>
+              <Ionicons name="arrow-back" size={20} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.settingsTitle}>Giao diện</Text>
+            <TouchableOpacity onPress={() => setIsAppearanceOpen(false)} style={styles.saveBtn}>
+              <Text style={styles.saveBtnText}>Xong</Text>
+            </TouchableOpacity>
+          </LinearGradient>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+            <Text style={styles.sectionTitle}>Chủ đề</Text>
+            <View style={styles.optionRow}>
+              {(['system','light','dark'] as Array<'system'|'light'|'dark'>).map(t => (
+                <TouchableOpacity key={t} style={[styles.optionChip, appTheme===t && styles.optionChipActive]} onPress={() => setAppTheme(t)}>
+                  <Text style={[styles.optionChipText, appTheme===t && styles.optionChipTextActive]}>
+                    {t==='system' ? 'Theo hệ thống' : t==='light' ? 'Sáng' : 'Tối'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.sectionTitle, { marginTop: 12 }]}>Màu chủ đạo</Text>
+            <View style={styles.colorRow}>
+              {([
+                { k: 'green', c: '#20b584' },
+                { k: 'blue', c: '#4e8cff' },
+                { k: 'violet', c: '#8c7ae6' },
+              ] as Array<{ k: 'green' | 'blue' | 'violet'; c: string }>).map(({ k, c }) => (
+                <TouchableOpacity
+                  key={k}
+                  style={[styles.colorSwatch, { backgroundColor: c, borderWidth: primaryColor === k ? 2 : 0, borderColor: primaryColor === k ? '#1a1c1e' : 'transparent' }]}
+                  onPress={() => setPrimaryColor(k as 'green' | 'blue' | 'violet')}
+                />
+              ))}
+            </View>
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Language & Display overlay */}
+      {isLanguageOpen && (
+        <View style={styles.settingsOverlay}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+            <TouchableOpacity onPress={() => setIsLanguageOpen(false)} style={styles.settingsBackBtn}>
+              <Ionicons name="arrow-back" size={20} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.settingsTitle}>Ngôn ngữ & hiển thị</Text>
+            <TouchableOpacity onPress={() => setIsLanguageOpen(false)} style={styles.saveBtn}>
+              <Text style={styles.saveBtnText}>Xong</Text>
+            </TouchableOpacity>
+          </LinearGradient>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+            <Text style={styles.sectionTitle}>Ngôn ngữ</Text>
+            <View style={styles.optionRow}>
+              {(['vi','en'] as ('vi'|'en')[]).map(l => (
+                <TouchableOpacity key={l} style={[styles.optionChip, language===l && styles.optionChipActive]} onPress={() => updateLanguage(l)}>
+                  <Text style={[styles.optionChipText, language===l && styles.optionChipTextActive]}>
+                    {l==='vi' ? 'Tiếng Việt' : 'English'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.sectionTitle, { marginTop: 12 }]}>Kích cỡ chữ</Text>
+            <View style={styles.optionRow}>
+              {(['small','normal','large'] as ('small'|'normal'|'large')[]).map(s => (
+                <TouchableOpacity key={s} style={[styles.optionChip, fontSize===s && styles.optionChipActive]} onPress={() => updateFontSize(s)}>
+                  <Text style={[styles.optionChipText, fontSize===s && styles.optionChipTextActive]}>
+                    {s==='small' ? 'Nhỏ' : s==='normal' ? 'Vừa' : 'Lớn'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
+        </View>
+      )}
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f4f7f5',
+  },
+  scrollContent: {
+    paddingBottom: 24,
+  },
+  topBar: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: '#eaeaea',
+    backgroundColor: '#fff',
+  },
+  brandWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  brandBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#2ca06f',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  brandBadgeGradient: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  brandBadgeText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  brandText: {
+    color: '#1f2d2a',
+    fontWeight: '700',
+  },
+  topBarActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerCard: {
+    margin: 16,
+    padding: 16,
+    borderRadius: 16,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  avatarWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.7)',
+    marginRight: 12,
+  },
+  avatar: {
+    width: '100%',
+    height: '100%',
+  },
+  headerInfo: {
+    flex: 1,
+  },
+  displayName: {
+    color: '#1f2d2a',
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statItem: {
+    alignItems: 'center',
+  },
+  statNumber: {
+    color: '#1f2d2a',
+    fontWeight: '700',
+  },
+  statLabel: {
+    color: '#2c5647',
+    fontSize: 12,
+  },
+  divider: {
+    width: 1,
+    height: 26,
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    marginHorizontal: 14,
+  },
+  menuBtn: {
+    padding: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  bioRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  bioText: {
+    color: '#224e40',
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  metaText: {
+    color: '#224e40',
+    fontSize: 12,
+  },
+  tabsContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  tabBtn: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  tabInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  tabText: {
+    color: '#7b7b7b',
+  },
+  tabTextActive: {
+    color: '#1a1c1e',
+    fontWeight: '700',
+  },
+  tabUnderline: {
+    marginTop: 6,
+    height: 3,
+    width: 60,
+    backgroundColor: '#6ac49d',
+    borderRadius: 999,
+  },
+  feedWrap: {
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  card: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 1,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cardMenu: {
+    padding: 6,
+    borderRadius: 999,
+  },
+  cardHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    paddingRight: 8,
+  },
+  cardHeaderText: {
+    color: '#1a1c1e',
+    fontWeight: '700',
+  },
+  cardSubText: {
+    color: '#6a6a6a',
+    marginTop: 6,
+    marginBottom: 10,
+  },
+  cardImage: {
+    height: 140,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: '#e9f5ef',
+  },
+  cardMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  metaItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  metaItemText: {
+    color: '#7f7f7f',
+    fontSize: 12,
+  },
+  metaTime: {
+    color: '#9a9a9a',
+    fontSize: 12,
+  },
+  cardActionsRow: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  actionsLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  iconWithText: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  actionText: {
+    color: '#6a6a6a',
+  },
+  menuOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    flexDirection: 'row',
+  },
+  overlayTouchable: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.15)',
+  },
+  sideMenu: {
+    width: 260,
+    backgroundColor: '#fff',
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 20,
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  sideMenuHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  sideMenuTitle: {
+    color: '#1a1c1e',
+    fontWeight: '700',
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  menuIconCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  menuItemText: {
+    color: '#1a1c1e',
+  },
+  settingsOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#f7faf8',
+  },
+  settingsHeader: {
+    backgroundColor: '#6ac49d',
+    paddingHorizontal: 12,
+    paddingBottom: 10,
+    borderBottomLeftRadius: 14,
+    borderBottomRightRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  settingsBackBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.25)'
+  },
+  settingsTitle: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  settingsSection: {
+    backgroundColor: '#fff',
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  sectionTitle: {
+    color: '#1a1c1e',
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  sectionSub: {
+    color: '#6a6a6a',
+    fontSize: 12,
+  },
+  settingItem: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  settingIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  settingTitle: {
+    color: '#1a1c1e',
+    marginBottom: 2,
+    fontWeight: '700',
+  },
+  settingSub: {
+    color: '#7a7a7a',
+    fontSize: 12,
+  },
+  appUpdateItem: {
+    backgroundColor: '#fff',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  updateDate: {
+    color: '#7a7a7a',
+    textAlign: 'right',
+    fontSize: 12,
+  },
+  statsCard: {
+    borderRadius: 14,
+    padding: 14,
+    marginTop: 6,
+    marginBottom: 12,
+  },
+  statsHeaderAlt: {
+    color: 'rgba(255,255,255,0.9)',
+    fontWeight: '700',
+    marginBottom: 10,
+    fontSize: 12,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statCell: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  statCellNumberAlt: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 16,
+  },
+  statCellLabelAlt: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 12,
+  },
+  statDividerAlt: {
+    width: 1,
+    height: 30,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+  },
+  dangerWrap: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  dangerHeader: {
+    color: '#e2584a',
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  dangerNote: {
+    color: '#c76b66',
+    fontSize: 12,
+    marginBottom: 10,
+  },
+  dangerItem: {
+    backgroundColor: 'rgba(255,105,97,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,105,97,0.35)',
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  dangerTitle: {
+    color: '#bf3e35',
+    marginBottom: 2,
+    fontWeight: '700',
+  },
+  dangerSub: {
+    color: '#bf3e35',
+    fontSize: 12,
+  },
+  saveBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    borderRadius: 10,
+  },
+  saveBtnText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  editAvatarRow: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  editAvatarWrap: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: '#e9f5ef',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  editAvatarImg: {
+    width: '100%',
+    height: '100%',
+  },
+  changePhotoBtn: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  changePhotoText: {
+    color: '#1a1c1e',
+  },
+  inputBlock: {
+    marginBottom: 14,
+  },
+  inputLabel: {
+    color: '#1a1c1e',
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  textField: {
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    color: '#1a1c1e',
+  },
+  privacyRow: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  optionChip: {
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  optionChipActive: {
+    borderColor: '#20b584',
+    backgroundColor: 'rgba(32,181,132,0.1)',
+  },
+  optionChipText: { color: '#1a1c1e' },
+  optionChipTextActive: { color: '#1a1c1e', fontWeight: '700' },
+  colorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
+  colorSwatch: { width: 28, height: 28, borderRadius: 14, borderColor: '#1a1c1e' },
+});
