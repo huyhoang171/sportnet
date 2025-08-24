@@ -101,6 +101,8 @@ export function useVideoLogic() {
     }, 1000);
   };
 
+  const [videoFrameUri, setVideoFrameUri] = React.useState<string | null>(null);
+
   const onWebViewMessage = (event: any) => {
     const data = String(event.nativeEvent.data || '');
     if (data === 'playing') {
@@ -115,6 +117,9 @@ export function useVideoLogic() {
       webViewReadyRef.current = true;
     } else if (data === 'no-video') {
       isTogglingRef.current = false;
+    } else if (data.startsWith('frame:')) {
+      const frameData = data.slice(6); // Remove 'frame:' prefix
+      setVideoFrameUri(frameData);
     } else if (data.startsWith('error:')) {
       console.warn('WebView video error:', data);
       isTogglingRef.current = false;
@@ -154,7 +159,12 @@ export function useVideoLogic() {
       </head>
       <body>
         <div class="video-container">
-          <video id="videoPlayer" src="${uri}" autoplay muted playsinline webkit-playsinline loop onplay="window.ReactNativeWebView.postMessage('playing')" onpause="window.ReactNativeWebView.postMessage('paused')" ontimeupdate="updateProgress()" onloadedmetadata="updateProgress()">Your browser does not support the video tag.</video>
+          <video id="videoPlayer" src="${uri}" autoplay muted playsinline webkit-playsinline loop 
+            onplay="window.ReactNativeWebView.postMessage('playing')" 
+            onpause="window.ReactNativeWebView.postMessage('paused')" 
+            ontimeupdate="updateProgress()" 
+            onloadedmetadata="captureFrame()"
+            >Your browser does not support the video tag.</video>
           <div class="play-pause-btn" onclick="togglePlayPause()" aria-label="PlayPause">
             <svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
           </div>
@@ -185,6 +195,20 @@ export function useVideoLogic() {
           var fallbackInterval = setInterval(function(){ updateProgress(); }, 250);
           function seekVideo(event){ if(!video || !video.duration) return; const progressBar = event.currentTarget; const rect = progressBar.getBoundingClientRect(); const clickX = (event.touches && event.touches[0]) ? event.touches[0].clientX - rect.left : event.clientX - rect.left; const progressBarWidth = rect.width || 1; const seekTime = (clickX / progressBarWidth) * video.duration; video.currentTime = Math.max(0, Math.min(video.duration, seekTime)); updateProgress(); showControls(); }
           function togglePlayPause(){ if(!video) return; showControls(); if(video.paused){ try{ video.muted=false; video.volume=1.0; }catch(e){} video.play(); } else { video.pause(); } }
+          function captureFrame() {
+            try {
+              if (!video) return;
+              const canvas = document.createElement('canvas');
+              canvas.width = video.videoWidth;
+              canvas.height = video.videoHeight;
+              canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+              const frameData = canvas.toDataURL('image/jpeg', 0.8);
+              window.ReactNativeWebView.postMessage('frame:' + frameData);
+            } catch(e) {
+              console.error('Frame capture error:', e);
+            }
+          }
+
           window.ReactNativeWebView && window.ReactNativeWebView.postMessage('ready');
           setTimeout(function(){ try{ if(video && !video.paused){ hideControlsTimeout = setTimeout(hideControls, HIDE_DELAY); } }catch(e){} }, 800);
           window.addEventListener('unload', function(){ clearInterval(fallbackInterval); if(hideControlsTimeout) clearTimeout(hideControlsTimeout); });
@@ -210,6 +234,7 @@ export function useVideoLogic() {
     getVideoHTML,
     onWebViewMessage,
     setCurrentVideoIndex,
+    videoFrameUri,
   };
 }
 

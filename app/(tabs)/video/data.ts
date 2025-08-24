@@ -31,8 +31,8 @@ export const mockVideos: VideoItem[] = [
     likes: '12.5K',
     comments: '1.2K',
     shares: '500',
-    videoUrl: require("../../../assets/videos/Ronaldo’s Revenge.mp4"),
-    thumbnail: 'https://via.placeholder.com/400x600',
+  videoUrl: require("../../../assets/videos/Ronaldo’s Revenge.mp4"),
+  thumbnail: require('../../../assets/images/ronaldo.jpg'),
   },
   {
     id: '2',
@@ -46,8 +46,8 @@ export const mockVideos: VideoItem[] = [
     likes: '8.9K',
     comments: '856',
     shares: '234',
-    videoUrl: require('../../../assets/videos/Pogba Might Hate Maguire.mp4'),
-    thumbnail: 'https://via.placeholder.com/400x600',
+  videoUrl: require('../../../assets/videos/Pogba Might Hate Maguire.mp4'),
+  thumbnail: require('../../../assets/images/ronaldo.jpg'),
   },
   {
     id: '3',
@@ -62,7 +62,7 @@ export const mockVideos: VideoItem[] = [
     comments: '2.1K',
     shares: '890',
     videoUrl: require('../../../assets/videos/Prime Neymar Skills.mp4'),
-    thumbnail: 'https://via.placeholder.com/400x600',
+    thumbnail:require('../../../assets/images/ronaldo.jpg') ,
   },
 ];
 

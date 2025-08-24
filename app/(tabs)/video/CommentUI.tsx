@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     modalContainer: {
         flex: 1,
         justifyContent: 'flex-end',
-        backgroundColor: 'rgba(0,0,0,0.45)',
+        backgroundColor: 'transparent',
     },
     sheet: {
         maxHeight: '80%',

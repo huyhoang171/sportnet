@@ -7,15 +7,16 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View
 } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { useVideoLogic } from './useVideoLogic';
 import CommentUI, { Comment } from './CommentUI';
 import { mockComments as rawMockComments } from './data';
+import { useVideoLogic } from './useVideoLogic';
 
 export default function VideoScreen() {
   const colorScheme = useColorScheme();
@@ -69,6 +70,16 @@ export default function VideoScreen() {
   const [commentsList, setCommentsList] = useState<Comment[]>([]);
   const [shareVisible, setShareVisible] = useState(false);
   const [moreVisible, setMoreVisible] = useState(false);
+  const [thumbError, setThumbError] = useState(false);
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+
+  const shareUsers = [
+    { id: 'NVA', name: 'Nguyễn Văn A', status: 'Đang hoạt động', avatar: 'NY' },
+    { id: 'TTB', name: 'Trần Thị B', status: 'Hoạt động 2h trước', avatar: 'TT' },
+    { id: 'LMC', name: 'Lê Minh C', status: 'Đang hoạt động', avatar: 'LM' },
+    { id: 'PDD', name: 'Phan Đức D', status: 'Hoạt động 2h trước', avatar: 'PD' },
+    { id: 'HME', name: 'Hoàng Mai E', status: 'Đang hoạt động', avatar: 'HM' },
+  ];
 
   const handleOpenComments = () => {
     if (rawMockComments && rawMockComments.length > 0 && currentVideo) {
@@ -146,6 +157,13 @@ export default function VideoScreen() {
   }
 
   const videoHTML = getVideoHTML(currentVideo);
+
+  // compute thumbnail source with fallback when missing or when load fails
+  const thumbnailSource = thumbError
+    ? require('../../../assets/images/partial-react-logo.png')
+    : (currentVideo.thumbnail
+        ? (typeof currentVideo.thumbnail === 'string' ? { uri: currentVideo.thumbnail } : currentVideo.thumbnail)
+        : require('../../../assets/images/partial-react-logo.png'));
 
   const renderVideoPlayer = () => (
     <View style={styles.videoContainer}>
@@ -268,20 +286,62 @@ export default function VideoScreen() {
       </Animated.View>
 
       {/* Share modal */}
-      <Modal visible={shareVisible} transparent animationType="fade" onRequestClose={() => setShareVisible(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setShareVisible(false)}>
-          <View style={styles.modalContent}>
-            <Pressable style={styles.modalOption} onPress={() => { console.log('Copy link'); setShareVisible(false); }}>
-              <Text style={styles.modalOptionText}>Sao chép liên kết</Text>
-            </Pressable>
-            <Pressable style={styles.modalOption} onPress={() => { console.log('Share to...'); setShareVisible(false); }}>
-              <Text style={styles.modalOptionText}>Chia sẻ lên...</Text>
-            </Pressable>
-            <Pressable style={[styles.modalOption, styles.modalCancel]} onPress={() => setShareVisible(false)}>
-              <Text style={[styles.modalOptionText, styles.modalCancelText]}>Hủy</Text>
-            </Pressable>
+      <Modal visible={shareVisible} transparent animationType="slide" onRequestClose={() => setShareVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.shareModalContent}>
+            <View style={styles.shareHeader}>
+              <Text style={styles.shareTitle}>Chia sẻ video</Text>
+              <Pressable onPress={() => setShareVisible(false)} style={styles.closeButton}>
+                <Ionicons name="close" size={24} color="#000" />
+              </Pressable>
+            </View>
+
+            <View style={styles.videoPreviewContainer}>
+              <Image 
+                source={thumbnailSource}
+                style={styles.videoThumbnail}
+                resizeMode="cover"
+                onError={() => setThumbError(true)}
+              />
+              <View style={styles.videoInfo}>
+                <Text style={styles.videoTitle} numberOfLines={2}>{currentVideo.description}</Text>
+                <Text style={styles.videoAuthor}>{currentVideo.user.name}</Text>
+              </View>
+            </View>
+
+            <View style={styles.shareSection}>
+              <Text style={styles.sectionTitle}>Gửi tin nhắn riêng</Text>
+              <ScrollView style={styles.usersList}>
+                {shareUsers.map(user => {
+                  const selected = selectedUsers.includes(user.id);
+                  return (
+                    <Pressable
+                      key={user.id}
+                      style={styles.userItem}
+                      onPress={() => {
+                        setSelectedUsers(prev => prev.includes(user.id) ? prev.filter(id => id !== user.id) : [...prev, user.id]);
+                      }}
+                    >
+                      <View style={[styles.shareUserAvatar, selected && styles.shareUserAvatarSelected]}>
+                        <Text style={styles.userAvatarText}>{user.avatar}</Text>
+                      </View>
+                      <View style={styles.userInfo}>
+                        <Text style={styles.shareUserName}>{user.name}</Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            <View style={styles.shareActions}>
+              <TouchableOpacity style={styles.addUserButton}>
+                <Ionicons name="add" size={24} color="#4CAF50" />
+                <Text style={styles.addUserText}>Thêm tin nhắn</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </Pressable>
+        </View>
       </Modal>
 
       {/* More modal */}
@@ -317,6 +377,124 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'black',
+  },
+  shareModalContent: {
+  backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    height: '90%',
+    width: '100%',
+    position: 'absolute',
+    bottom: 0,
+  },
+  shareHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(0,0,0,0.06)',
+  },
+  shareTitle: {
+    color: '#111',
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  closeButton: {
+    padding: 4,
+  },
+  videoPreviewContainer: {
+    flexDirection: 'row',
+    padding: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.1)',
+  },
+  videoThumbnail: {
+    width: 120,
+    height: 160,
+    borderRadius: 8,
+    backgroundColor: '#f0f0f0',
+  },
+  videoInfo: {
+    flex: 1,
+    marginLeft: 12,
+    justifyContent: 'center',
+  },
+  videoTitle: {
+    color: '#111',
+    fontSize: 16,
+    fontWeight: '500',
+    marginBottom: 8,
+  },
+  videoAuthor: {
+    color: '#666',
+    fontSize: 14,
+  },
+  shareSection: {
+    padding: 16,
+  },
+  sectionTitle: {
+    color: '#111',
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  usersList: {
+    maxHeight: 240,
+  },
+  userItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  shareUserAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#4CAF50',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  shareUserAvatarSelected: {
+    borderWidth: 2,
+    borderColor: '#1E90FF',
+  },
+  userAvatarText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  userInfo: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  shareUserName: {
+  color: '#111',
+    fontSize: 15,
+    fontWeight: '500',
+    marginBottom: 4,
+  },
+  
+  shareActions: {
+    padding: 16,
+  },
+  addUserButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: 'rgba(76,175,80,0.08)',
+    marginBottom: 24,
+  },
+  addUserText: {
+    color: '#4CAF50',
+    fontSize: 15,
+    fontWeight: '600',
+    marginLeft: 8,
   },
   videoWrapper: {
     flex: 1,
