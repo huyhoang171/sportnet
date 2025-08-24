@@ -17,6 +17,7 @@ import {
 // ...existing code...
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, useFonts } from '@expo-google-fonts/poppins';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -138,6 +139,7 @@ const RegisterScreen = () => {
       alert(err?.response?.data?.message || 'Đăng ký thất bại.');
     } finally {
       setLoading(false);
+
     }
   };
 

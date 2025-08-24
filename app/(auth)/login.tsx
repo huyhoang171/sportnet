@@ -1,5 +1,6 @@
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, useFonts } from '@expo-google-fonts/poppins';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -102,6 +103,13 @@ const LoginScreen = () => {
       console.log('Login response:', response);
       
       if (response.success) {
+        // Lưu trạng thái đăng nhập vào AsyncStorage
+        await AsyncStorage.setItem('isAuthenticated', 'true');
+        await AsyncStorage.setItem('userToken', 'user_token');
+        await AsyncStorage.setItem('username', response.username || username);
+        if (response.email) {
+          await AsyncStorage.setItem('userEmail', response.email);
+        }
         router.push('/(tabs)/home');
       } else {
         alert(response.message || 'Đăng nhập thất bại');
