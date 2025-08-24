@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
   Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -139,7 +140,7 @@ export default function HomeScreen() {
     setSelectedPost({
       id: post.id,
       author: post.userName,
-      avatar: post.userAvatar || `https://i.pravatar.cc/150?img=${post.id}`,
+      avatar: post.userAvatar || "https://i.pravatar.cc/150?img=5",
       timeAgo: post.postTime,
       title: post.postTitle,
       content: post.postContent || post.postTitle,
@@ -162,7 +163,7 @@ export default function HomeScreen() {
       <StatusBar backgroundColor="#4CAF50" barStyle="light-content" />
       
       {/* Header */}
-      <View style={styles.header}>
+  <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 }]}> 
         <View style={styles.headerTop}>
           <Text style={styles.logo}>$ SPORTNET</Text>
           <View style={styles.headerIcons}>
@@ -290,4 +291,3 @@ export default function HomeScreen() {
     </SafeAreaView>
   );
 }
-
