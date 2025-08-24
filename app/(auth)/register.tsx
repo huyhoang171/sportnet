@@ -22,6 +22,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { registerUser } from '../../services/api.service';
 const { width, height } = Dimensions.get('window');
 
 import { useNavigation } from '@react-navigation/native';
@@ -113,32 +114,32 @@ const RegisterScreen = () => {
     }, 300); // đợi bàn phím hiện ra
   };
 
-  const handleRegister = async () => {
-    // Kiểm tra validation cơ bản
-    if (!username || !email || !password || !confirmPassword) {
-      alert('Vui lòng điền đầy đủ thông tin');
-      return;
-    }
-    
-    if (password !== confirmPassword) {
-      alert('Mật khẩu xác nhận không khớp');
-      return;
-    }
+  const [loading, setLoading] = useState(false);
 
+  const handleRegister = async () => {
+    if (!username || !email || !password || !confirmPassword) {
+      alert('Vui lòng điền đầy đủ thông tin.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      alert('Mật khẩu nhập lại không khớp.');
+      return;
+    }
+    setLoading(true);
     try {
-      // Giả lập đăng ký thành công
-      await AsyncStorage.setItem('isAuthenticated', 'true');
-      await AsyncStorage.setItem('userToken', 'registered_user_token');
-      await AsyncStorage.setItem('username', username);
-      await AsyncStorage.setItem('userEmail', email);
-      
-      alert(`Đăng ký thành công!\nRole: ${role === 'owner' ? 'Chủ sân' : 'Người dùng'}`);
-      
-      // Redirect về trang home sau khi đăng ký thành công
-      router.push('/(tabs)/home');
-    } catch (error) {
-      console.error('Registration error:', error);
-      alert('Có lỗi xảy ra khi đăng ký');
+      console.log('Registering user:', { username, email, password, role });
+      const res = await registerUser({ username, email, password, role });
+      if (res.success) {
+        alert('Đăng ký thành công! Vui lòng đăng nhập.');
+        router.push('/(auth)/login');
+      } else {
+        alert(res.message || 'Đăng ký thất bại.');
+      }
+    } catch (err: any) {
+      alert(err?.response?.data?.message || 'Đăng ký thất bại.');
+    } finally {
+      setLoading(false);
+
     }
   };
 
@@ -196,12 +197,12 @@ const RegisterScreen = () => {
             >
               <View style={styles.logoContainer}>
                 <LinearGradient
-                  colors={['#3ce6a4', '#20b584']}
+                  colors={['#6bbe92', '#7ed08f']}
                   style={styles.logoBackground}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                 >
-                  
+                  <Text style={styles.logoText}>SN</Text>
                 </LinearGradient>
               </View>
               <Text style={styles.welcomeText}>Tạo tài khoản mới</Text>
@@ -261,13 +262,17 @@ const RegisterScreen = () => {
                     onPress={() => setRole('user')}
                     activeOpacity={0.8}
                   >
-                    <Ionicons
-                      name="people-outline"
-                      size={18}
-                      color={role === 'user' ? '#fff' : '#666'}
-                      style={{ marginRight: 8 }}
-                    />
-                    <Text style={[styles.roleOptionText, role === 'user' && styles.roleOptionTextActive]}>Người dùng</Text>
+                    {role === 'user' ? (
+                      <LinearGradient colors={['#6bbe92', '#7ed08f']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.roleGradientInner}>
+                        <Ionicons name="people-outline" size={18} color={'#fff'} style={{ marginRight: 8 }} />
+                        <Text style={[styles.roleOptionText, styles.roleOptionTextActive]}>Người dùng</Text>
+                      </LinearGradient>
+                    ) : (
+                      <>
+                        <Ionicons name="people-outline" size={18} color={'#666'} style={{ marginRight: 8 }} />
+                        <Text style={styles.roleOptionText}>Người dùng</Text>
+                      </>
+                    )}
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -275,13 +280,17 @@ const RegisterScreen = () => {
                     onPress={() => setRole('owner')}
                     activeOpacity={0.8}
                   >
-                    <Ionicons
-                      name="business-outline"
-                      size={18}
-                      color={role === 'owner' ? '#fff' : '#666'}
-                      style={{ marginRight: 8 }}
-                    />
-                    <Text style={[styles.roleOptionText, role === 'owner' && styles.roleOptionTextActive]}>Chủ sân</Text>
+                    {role === 'owner' ? (
+                      <LinearGradient colors={['#6bbe92', '#7ed08f']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.roleGradientInner}>
+                        <Ionicons name="business-outline" size={18} color={'#fff'} style={{ marginRight: 8 }} />
+                        <Text style={[styles.roleOptionText, styles.roleOptionTextActive]}>Chủ sân</Text>
+                      </LinearGradient>
+                    ) : (
+                      <>
+                        <Ionicons name="business-outline" size={18} color={'#666'} style={{ marginRight: 8 }} />
+                        <Text style={styles.roleOptionText}>Chủ sân</Text>
+                      </>
+                    )}
                   </TouchableOpacity>
                 </View>
               </View>
@@ -414,6 +423,7 @@ const RegisterScreen = () => {
                 style={styles.registerButton}
                 onPress={handleRegister}
                 activeOpacity={0.8}
+                disabled={loading}
               >
                 <LinearGradient
                   colors={['#6bbe92', '#7ed08f']}
@@ -421,7 +431,9 @@ const RegisterScreen = () => {
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                 >
-                  <Text style={styles.registerButtonText}>Đăng ký tài khoản mới</Text>
+                  <Text style={styles.registerButtonText}>
+                    {loading ? 'Đang đăng ký...' : 'Đăng ký tài khoản mới'}
+                  </Text>
                 </LinearGradient>
               </TouchableOpacity>
 
@@ -528,6 +540,11 @@ const styles = StyleSheet.create({
     height: 76,
     borderRadius: 18,
   },
+  logoText: {
+    fontSize: 24,
+    fontFamily: 'Poppins_700Bold',
+    color: '#fff',
+  },
   welcomeText: {
     fontSize: 16,
     fontFamily: 'Poppins_400Regular',
@@ -598,13 +615,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
   },
   roleOptionActive: {
-    backgroundColor: '#20b584',
     borderColor: '#20b584',
     shadowColor: '#20b584',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 2,
+  },
+  roleGradientInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
   },
   roleOptionText: {
     color: '#333',

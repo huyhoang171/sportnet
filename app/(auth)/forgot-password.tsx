@@ -2,24 +2,25 @@ import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'expo-router';
 import {
-    Animated,
-    Dimensions,
-    Keyboard,
-    KeyboardAvoidingView,
-    Platform,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    TouchableWithoutFeedback,
-    View
+  Animated,
+  Dimensions,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+  View
 } from 'react-native';
+import { forgotPassword } from '../../services/api.service';
 
 const { width, height } = Dimensions.get('window');
 
@@ -92,8 +93,24 @@ const ForgotPasswordScreen = () => {
     }, 300);
   };
 
-  const handleResetPassword = () => {
-    alert('Bạn vừa bấm Gửi lại mật khẩu!');
+  const handleResetPassword = async () => {
+    if (!email) {
+      alert('Vui lòng nhập email.');
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const res = await forgotPassword(email);
+      if (res.success) {
+        alert('Mật khẩu mới đã được gửi về email của bạn!');
+      } else {
+        alert(res.message || 'Gửi lại mật khẩu thất bại.');
+      }
+    } catch (err: any) {
+      alert(err?.response?.data?.message || 'Có lỗi xảy ra, vui lòng thử lại.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleBackToLogin = () => {
@@ -202,9 +219,10 @@ const ForgotPasswordScreen = () => {
 
               {/* Reset button */}
               <TouchableOpacity
-                style={styles.resetButton}
+                style={[styles.resetButton, isLoading && styles.disabledButton]}
                 onPress={handleResetPassword}
                 activeOpacity={0.8}
+                disabled={isLoading}
               >
                 <LinearGradient
                   colors={['#6bbe92', '#7ed08f']}
@@ -212,7 +230,7 @@ const ForgotPasswordScreen = () => {
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                 >
-                  <Text style={styles.resetButtonText}>Gửi lại mật khẩu</Text>
+                  <Text style={styles.resetButtonText}>{isLoading ? 'Đang gửi...' : 'Gửi lại mật khẩu'}</Text>
                 </LinearGradient>
               </TouchableOpacity>
 

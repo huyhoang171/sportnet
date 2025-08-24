@@ -22,6 +22,7 @@ import {
   View
 } from 'react-native';
 import { checkLogin } from '../../services/api.service';
+import { cacheService } from '../../services/cache.service';
 
 const { width, height } = Dimensions.get('window');
 
@@ -101,16 +102,6 @@ const LoginScreen = () => {
       const response = await checkLogin(username, password);
       console.log('Login response:', response);
       
-      // Kiểm tra đăng nhập test case đầu tiên
-      if(username == "user" && password == "123456") {
-        // Lưu trạng thái đăng nhập
-        await AsyncStorage.setItem('isAuthenticated', 'true');
-        await AsyncStorage.setItem('userToken', 'test_token');
-        await AsyncStorage.setItem('username', username);
-        router.push('/(tabs)/home');
-        return;
-      }
-      
       if (response.success) {
         // Lưu trạng thái đăng nhập vào AsyncStorage
         await AsyncStorage.setItem('isAuthenticated', 'true');
@@ -188,12 +179,12 @@ const LoginScreen = () => {
             >
               <View style={styles.logoContainer}>
                 <LinearGradient
-                  colors={['#3ce6a4', '#20b584']}
+                  colors={['#6bbe92', '#7ed08f']}
                   style={styles.logoBackground}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                 >
-                  
+                  <Text style={styles.logoText}>SN</Text>
                 </LinearGradient>
               </View>
               <Text style={styles.welcomeText}>Chào mừng</Text>
@@ -406,6 +397,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 2,
+  },
+  logoText: {
+    color: '#fff',
+    fontSize: 28,
+    fontFamily: 'Poppins_700Bold',
   },
   logo: {
     width: 76,
