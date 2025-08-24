@@ -1,7 +1,8 @@
 
 import axios from 'axios';
+import { cacheService } from './cache.service';
 
-const API_BASE_URL = 'https://729eeed366aa.ngrok-free.app:3000'; // For Android emulator
+const API_BASE_URL = 'https://729eeed366aa.ngrok-free.app'; // For Android emulator
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
@@ -18,15 +19,38 @@ export interface LoginResponse {
   userid?: number; 
   fullname?: string;
   role?: string; 
+  story?:string;
+  avatar?: string;
 }
 
 export const checkLogin = async (username: string, password: string): Promise<LoginResponse> => {
-    const response = await api.post('/auth/login', { username, password });
-    return response.data;
+  const response = await api.post('/auth/login', { username, password });
+  const data: LoginResponse = response.data;
+  console.log('Login response data:', data);
+  data.avatar = API_BASE_URL + data.avatar;
+  if (data.success) {
+    await cacheService.saveUserData({
+      id: data.userid ?? undefined,
+      username: data.username || '',
+      email: data.email || '',
+      fullname: data.fullname || '',
+      role: data.role || '',
+      avatar: data.avatar || '',
+      story: data.story || '',
+      isLoggedIn: true,
+    });
+
+  }
+  return data;
 };
 
 export const registerUser = async (data: { username: string; email: string; password: string ;role:string}): Promise<{ success: boolean; message: string }> => {
   const response = await api.post('/auth/register', data);
+  return response.data;
+};
+
+export const forgotPassword = async (email: string): Promise<{ success: boolean; message: string }> => {
+  const response = await api.post('/auth/forgot-password', { email });
   return response.data;
 };
 

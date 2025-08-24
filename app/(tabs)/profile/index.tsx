@@ -361,6 +361,8 @@ export default function ProfileScreen() {
     }
   };
 
+  // Log avatarUri để debug
+  console.log('avatarUri:', avatarUri);
   return (
     <View style={[styles.container, { paddingTop: topInset + 4, backgroundColor: isDark ? '#101214' : '#f4f7f5' }] }>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -409,10 +411,7 @@ export default function ProfileScreen() {
             <Ionicons name="tennisball-outline" size={16} color="#2c5647" style={{ marginRight: 6 }} />
             <Text style={styles.bioText}>{profileStory}</Text>
           </View>
-          <View style={styles.metaRow}>
-            <Ionicons name="briefcase-outline" size={15} color="#2c5647" style={{ marginRight: 6 }} />
-            <Text style={styles.metaText}>HCM City • tham gia từ 2023</Text>
-          </View>
+  
         </LinearGradient>
 
         {/* Segmented control */}

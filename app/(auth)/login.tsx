@@ -102,20 +102,6 @@ const LoginScreen = () => {
       console.log('Login response:', response);
       
       if (response.success) {
-        // Save user data to cache
-        const userData = {
-          id: response.userid,
-          username: response.username || username,
-          email: response.email,
-          fullname: response.fullname,
-          role: response.role,
-          isLoggedIn: true,
-          lastLogin: new Date().toISOString(),
-        };
-        
-        await cacheService.saveUserData(userData);
-        console.log('User data saved to cache');
-        
         router.push('/(tabs)/home');
       } else {
         alert(response.message || 'Đăng nhập thất bại');

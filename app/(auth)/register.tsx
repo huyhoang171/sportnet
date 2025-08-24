@@ -126,6 +126,7 @@ const RegisterScreen = () => {
     }
     setLoading(true);
     try {
+      console.log('Registering user:', { username, email, password, role });
       const res = await registerUser({ username, email, password, role });
       if (res.success) {
         alert('Đăng ký thành công! Vui lòng đăng nhập.');

@@ -53,6 +53,8 @@ class CacheService {
     try {
       await AsyncStorage.setItem(CACHE_KEYS.USER_DATA, JSON.stringify(userData));
       console.log('User data saved to cache');
+      const cachedUser = await this.getUserData();
+      console.log('User data in cache:', cachedUser);
     } catch (error) {
       console.error('Error saving user data:', error);
     }
