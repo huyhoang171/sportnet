@@ -1,8 +1,10 @@
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, useFonts } from '@expo-google-fonts/poppins';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -21,7 +23,6 @@ import {
   View
 } from 'react-native';
 import { checkLogin } from '../../services/api.service';
-import * as SecureStore from 'expo-secure-store';
 
 const { width, height } = Dimensions.get('window');
 
@@ -121,20 +122,15 @@ const LoginScreen = () => {
       console.log('Attempting login with:', { username, password });
       const response = await checkLogin(username, password);
       console.log('Login response:', response);
-
-      // consider the hardcoded dev account as successful too
-      const isSuccess = response?.success || (username === 'user' && password === '123456');
-
-      if (isSuccess) {
-        // Save credentials securely on device. Password is stored in SecureStore.
-        // If SecureStore fails for some reason, we still proceed to navigate.
-        try {
-          await SecureStore.setItemAsync('username', username);
-          await SecureStore.setItemAsync('password', password);
-        } catch (storeErr) {
-          console.warn('SecureStore error:', storeErr);
+      
+      if (response.success) {
+        // Lưu trạng thái đăng nhập vào AsyncStorage
+        await AsyncStorage.setItem('isAuthenticated', 'true');
+        await AsyncStorage.setItem('userToken', 'user_token');
+        await AsyncStorage.setItem('username', response.username || username);
+        if (response.email) {
+          await AsyncStorage.setItem('userEmail', response.email);
         }
-
         router.push('/(tabs)/home');
       } else {
         alert(response?.message || 'Đăng nhập thất bại');
@@ -204,12 +200,12 @@ const LoginScreen = () => {
             >
               <View style={styles.logoContainer}>
                 <LinearGradient
-                  colors={['#3ce6a4', '#20b584']}
+                  colors={['#6bbe92', '#7ed08f']}
                   style={styles.logoBackground}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                 >
-                  
+                  <Text style={styles.logoText}>SN</Text>
                 </LinearGradient>
               </View>
               <Text style={styles.welcomeText}>Chào mừng</Text>
@@ -422,6 +418,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 2,
+  },
+  logoText: {
+    color: '#fff',
+    fontSize: 28,
+    fontFamily: 'Poppins_700Bold',
   },
   logo: {
     width: 76,
