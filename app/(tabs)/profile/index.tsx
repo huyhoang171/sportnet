@@ -1,6 +1,6 @@
 
 import { useAppTheme } from '@/contexts/AppThemeContext';
-import { updateFullname, updatePassword, updateStory, uploadAvatar } from '@/services/api.service';
+import { updateFullname, updatePassword, updateStory, uploadAvatar , getnumberfollow} from '@/services/api.service';
 import { cacheService, UserSettings } from '@/services/cache.service';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -21,6 +21,15 @@ export default function ProfileScreen() {
   const [isAppearanceOpen, setIsAppearanceOpen] = useState(false);
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   const router = useRouter();
+  const [followersCount, setFollowersCount] = useState<number>(0);
+  const [followingCount, setFollowingCount] = useState<number>(0);
+
+  const formatCount = (n: number) => {
+     if (!n && n !== 0) return '';
+     if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+     if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '')}K`;
+     return String(n);
+   };
 
   // Theme context (global)
   const { appTheme, setAppTheme, primaryColor, setPrimaryColor, resolvedTheme } = useAppTheme();
@@ -117,8 +126,22 @@ export default function ProfileScreen() {
         console.error('Error loading cached data:', error);
       }
     };
-
+    const loadFollowingData = async () => {
+      try {
+        const userData = await cacheService.getUserData();
+        const userId = (userData?.id ?? (userData as any)?.userid);
+        const userIdNum = typeof userId === 'string' ? parseInt(userId, 10) : userId;
+        if (userIdNum && !isNaN(userIdNum)) {
+          const followData = await getnumberfollow(userData?.id ?? (userData as any)?.userid);
+          setFollowersCount(followData.numberfollower || 0);
+          setFollowingCount(followData.numberfollowing || 0);
+        }
+      } catch (error) {
+        console.error('Error loading following data:', error);
+      }
+    };
     loadCachedData();
+    loadFollowingData();
   }, []);
 
   // Save settings to cache when they change
@@ -244,7 +267,6 @@ export default function ProfileScreen() {
 
       if (!result.canceled && result.assets[0]) {
         setEditAvatarUri(result.assets[0].uri);
-        console.log('Picked image uri:', result.assets[0].uri);
       }
     } catch (error) {
       console.error('Error picking image:', error);
@@ -362,8 +384,6 @@ export default function ProfileScreen() {
     }
   };
 
-  // Log avatarUri để debug
-  console.log('avatarUri:', avatarUri);
   return (
     <View style={[styles.container, { paddingTop: topInset + 4, backgroundColor: isDark ? '#101214' : '#f4f7f5' }] }>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -396,12 +416,12 @@ export default function ProfileScreen() {
               <Text style={styles.displayName}>{profileName}</Text>
               <View style={styles.statsRow}>
                 <View style={styles.statItem}>
-                  <Text style={styles.statNumber}>1.2K</Text>
+                  <Text style={styles.statNumber}>{formatCount(followersCount)}</Text>
                   <Text style={styles.statLabel}>Người theo dõi</Text>
                 </View>
                 <View style={styles.divider} />
                 <View style={styles.statItem}>
-                  <Text style={styles.statNumber}>892</Text>
+                  <Text style={styles.statNumber}>{formatCount(followingCount)}</Text>
                   <Text style={styles.statLabel}>Đang theo dõi</Text>
                 </View>
               </View>
