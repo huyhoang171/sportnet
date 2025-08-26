@@ -22,6 +22,23 @@ export const styles = StyleSheet.create({
     position: 'relative',
     marginBottom: 16,
   },
+  imageCountOverlay: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  imageCountText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
   viewDetailButton: {
     position: 'absolute',
     bottom: 12,
@@ -57,11 +74,16 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
+    overflow: 'hidden',
   },
   smallAvatarText: {
     color: 'white',
     fontWeight: 'bold',
     fontSize: 14,
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
   },
   postUserName: {
     fontSize: 16,
@@ -83,20 +105,20 @@ export const styles = StyleSheet.create({
   postTags: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginBottom: 16,
+    marginBottom: 14,
     gap: 8,
   },
   tag: {
     backgroundColor: '#e8f5e8',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 15,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
   tagText: {
-    fontSize: 12,
+    fontSize: 10,
     color: '#4CAF50',
     fontWeight: '500',
   },
@@ -146,5 +168,76 @@ export const styles = StyleSheet.create({
   },
   saveButton: {
     padding: 4,
+  },
+  // Grid Layout Styles
+  twoImageGrid: {
+    flexDirection: 'row',
+    gap: 2,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  halfImageContainer: {
+    flex: 1,
+  },
+  halfImage: {
+    width: '100%',
+    height: 120,
+  },
+  threeImageGrid: {
+    flexDirection: 'row',
+    gap: 2,
+    height: 120,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  mainImageContainer: {
+    flex: 2,
+  },
+  mainImage: {
+    width: '100%',
+    height: '100%',
+  },
+  sideImagesContainer: {
+    flex: 1,
+    gap: 2,
+  },
+  sideImageContainer: {
+    flex: 1,
+  },
+  sideImage: {
+    width: '100%',
+    height: '100%',
+  },
+  fourImageGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 2,
+    height: 200,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  quarterImageContainer: {
+    width: '49.5%',
+    height: '49.5%',
+    position: 'relative',
+  },
+  quarterImage: {
+    width: '100%',
+    height: '100%',
+  },
+  moreImagesOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  moreImagesText: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: 'bold',
   },
 });

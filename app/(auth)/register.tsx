@@ -127,16 +127,45 @@ const RegisterScreen = () => {
     }
     setLoading(true);
     try {
-      console.log('Registering user:', { username, email, password, role });
-      const res = await registerUser({ username, email, password, role });
-      if (res.success) {
-        alert('Đăng ký thành công! Vui lòng đăng nhập.');
-        router.push('/(auth)/login');
-      } else {
-        alert(res.message || 'Đăng ký thất bại.');
-      }
+        console.log('Registering user:', { username, email, password, role });
+        const res = await registerUser({ username, email, password, role });
+        if (res.success) {
+          alert('Đăng ký thành công! Vui lòng đăng nhập.');
+          router.push('/(auth)/login');
+        } else {
+          alert(res.message || 'Đăng ký thất bại.');
+        }
     } catch (err: any) {
-      alert(err?.response?.data?.message || 'Đăng ký thất bại.');
+        // Hiển thị lỗi rõ ràng từ server hoặc lỗi mạng
+        if (err?.response?.data) {
+          const data = err.response.data;
+          let detail = '';
+          if (typeof data === 'string') {
+            // Nếu trả về HTML (bắt đầu bằng <!DOCTYPE html>), chỉ alert ngắn gọn
+            if (data.trim().startsWith('<!DOCTYPE html>')) {
+              console.error('Đăng ký thất bại, server trả về HTML:', data);
+              alert('Đăng ký thất bại: Lỗi kết nối server hoặc cấu hình ngrok. Xem chi tiết ở console.');
+            } else {
+              detail = data;
+              console.error('Đăng ký thất bại:', detail);
+              alert(`Đăng ký thất bại: ${detail}`);
+            }
+          } else if (data.message) {
+            detail = data.message;
+            console.error('Đăng ký thất bại:', detail);
+            alert(`Đăng ký thất bại: ${detail}`);
+          } else {
+            detail = JSON.stringify(data);
+            console.error('Đăng ký thất bại:', detail);
+            alert(`Đăng ký thất bại: ${detail}`);
+          }
+        } else if (err?.message) {
+          console.error('Đăng ký thất bại:', err.message);
+          alert(`Đăng ký thất bại: ${err.message}`);
+        } else {
+          console.error('Đăng ký thất bại. Đã xảy ra lỗi không xác định.', err);
+          alert('Đăng ký thất bại. Đã xảy ra lỗi không xác định.');
+        }
     } finally {
       setLoading(false);
 

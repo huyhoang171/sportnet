@@ -70,6 +70,11 @@ class CacheService {
     }
   }
 
+  // Alias for getUserData - for consistency with API calls
+  async getCurrentUser(): Promise<UserData | null> {
+    return this.getUserData();
+  }
+
   async updateUserData(updates: Partial<UserData>): Promise<void> {
     try {
       const currentData = await this.getUserData();
