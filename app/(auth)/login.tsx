@@ -103,13 +103,6 @@ const LoginScreen = () => {
       console.log('Login response:', response);
       
       if (response.success) {
-        // Lưu trạng thái đăng nhập vào AsyncStorage
-        await AsyncStorage.setItem('isAuthenticated', 'true');
-        await AsyncStorage.setItem('userToken', 'user_token');
-        await AsyncStorage.setItem('username', response.username || username);
-        if (response.email) {
-          await AsyncStorage.setItem('userEmail', response.email);
-        }
         router.push('/(tabs)/home');
       } else {
         alert(response.message || 'Đăng nhập thất bại');

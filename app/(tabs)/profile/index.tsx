@@ -57,8 +57,8 @@ export default function ProfileScreen() {
   };
 
   // Profile state (used by header card)
-  const [profileName, setProfileName] = useState('Đức Quý');
-  const [profileStory, setProfileStory] = useState('Yêu thích bóng đá và tennis ⚽🎾');
+  const [profileName, setProfileName] = useState('');
+  const [profileStory, setProfileStory] = useState('');
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
 
   // Edit form state
@@ -93,8 +93,8 @@ export default function ProfileScreen() {
         // Load user data
         const userData = await cacheService.getUserData();
         if (userData) {
-          setProfileName(userData.fullname || 'Đức Quý');
-          setProfileStory(userData.story || 'Yêu thích bóng đá và tennis ⚽🎾');
+          setProfileName(userData.fullname || '');
+          setProfileStory(userData.story || '');
           setAvatarUri(userData.avatar || null);
         }
 

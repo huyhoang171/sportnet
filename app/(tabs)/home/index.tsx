@@ -217,7 +217,7 @@ export default function HomeScreen() {
     setSelectedPost({
       id: post.id,
       author: post.userName,
-      avatar: post.userAvatar || `https://i.pravatar.cc/150?img=${post.id}`,
+      avatar: post.userAvatar || "https://i.pravatar.cc/150?img=5",
       timeAgo: post.postTime,
       title: post.postTitle,
       content: post.postContent || post.postTitle,
@@ -397,4 +397,3 @@ export default function HomeScreen() {
     </SafeAreaView>
   );
 }
-
