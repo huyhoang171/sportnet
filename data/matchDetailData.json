@@ -1,0 +1,39 @@
+{
+  "league": "V.League 1",
+  "round": "Vòng 15",
+  "dateLabel": "Thứ Năm, 01/08/2025 | 19:00",
+  "stadium": "Sân vận động PVF, Đà Nẵng",
+  "home": { "name": "Hà Nội FC", "logo": "" },
+  "away": { "name": "Viettel", "logo": "" },
+  "score": "1 - 0",
+  "status": "Đã kết thúc",
+  "channel": "FPT Play",
+  "liveUpdates": [
+    "Phút 60: [Hà Nội] Ghi bàn - Nguyễn Văn A"
+  ],
+  "referee": "Nguyễn Văn B",
+  "weather": "Nắng nhẹ",
+  "attendance": "15,000 người",
+  "stadiumInfo": "Sân vận động PVF, địa chỉ: Đà Nẵng",
+  "stats": {
+    "possession": "55% - 45%",
+    "shotsOnTarget": "7 / 12 - 5 / 9"
+  },
+  "events": [
+    "Phút 5: [HÀNỘI] Ghi bàn - Nguyễn Văn A",
+    "Phút 20: [VIETTEL] Thẻ vàng - Trần Văn B"
+  ],
+  "lineups": {
+    "home": [
+      "1. Nguyễn Văn A (GK)",
+      "2. Trần Văn B (DF)"
+    ],
+    "away": [
+      "1. Lê Văn C (GK)",
+      "2. Phạm Văn D (DF)"
+    ]
+  },
+  "comments": [
+    "Người dùng A: Trận đấu rất căng"
+  ]
+}

@@ -47,6 +47,9 @@ function AppStack() {
           <Stack.Screen name="(auth)/login" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)/forgot-password" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)/register" options={{ headerShown: false }} />
+          {/* Explicitly hide header for match detail route to avoid default white title bar */}
+          <Stack.Screen name="match/[id]" options={{ headerShown: false }} />
+          {/* Also handle the case when route is mounted under the (tabs) group */}
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="+not-found" options={{ headerShown: false }} />
         </Stack>
