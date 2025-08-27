@@ -26,6 +26,7 @@ import {
     checkUserLikedComment
 } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
+import { getAvatarUrl } from '../utils/urlHelper';
 import ImageViewer from './ImageViewer';
 import SharePostModal from './SharePostModal';
 
@@ -535,21 +536,6 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
     const cancelReply = () => {
         setReplyingTo(null);
         setCommentText('');
-    };
-
-    const getAvatarUrl = (avatarPath: string | null | undefined): string => {
-        if (!avatarPath) {
-            return 'https://i.pravatar.cc/150?img=1'; // Default avatar
-        }
-        
-        // If already a full URL, return as is
-        if (avatarPath.startsWith('http://') || avatarPath.startsWith('https://')) {
-            return avatarPath;
-        }
-        
-        // If relative path, prepend base URL
-        const baseUrl = 'https://01e8539de0ed.ngrok-free.app'; // Replace with your actual backend URL
-        return `${baseUrl}${avatarPath}`;
     };
 
     const renderComment = (comment: CommentResponse, isReply: boolean = false) => {

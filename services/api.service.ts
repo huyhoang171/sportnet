@@ -4,7 +4,8 @@ import { cacheService } from './cache.service';
 import * as FileSystem from 'expo-file-system';
 import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý assets
 
-const API_BASE_URL = 'https://729eeed366aa.ngrok-free.app'; // For Android emulator
+// const API_BASE_URL = 'https://c7ac0946d710.ngrok-free.app'; // For Android emulator - HẾT BANDWIDTH
+const API_BASE_URL = 'http://172.22.127.209:3000'; // For Android emulator (localhost mapping)
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
@@ -13,6 +14,10 @@ const api = axios.create({
   timeout: 30000, // ✅ Tăng timeout lên 30s cho upload ảnh lớn
   maxContentLength: 50 * 1024 * 1024, // ✅ Cho phép upload file tối đa 50MB
   maxBodyLength: 50 * 1024 * 1024, // ✅ Cho phép body request tối đa 50MB
+  headers: {
+    'ngrok-skip-browser-warning': 'true', // ✅ Skip ngrok warning page
+    'Content-Type': 'application/json',
+  }
 });
 
 // Request interceptor để log tất cả requests
