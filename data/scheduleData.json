@@ -736,6 +736,335 @@
           "id": "match-3009-pl-1"
         }
       ]
+    },
+    {
+      "date": "2025-09-10",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "10:00", "home": { "name": "Người A", "logo": "" }, "away": { "name": "Người B", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Nhà thi đấu QK7", "channel": "VTV6", "id": "match-1009-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-10",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "19:00", "home": { "name": "Saigon Heat", "logo": "" }, "away": { "name": "Hanoi Buffaloes", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Nhà thi đấu QK7", "channel": "VTVCab", "id": "match-1009-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-11",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "11:00", "home": { "name": "Người C", "logo": "" }, "away": { "name": "Người D", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Hòa Xuân", "channel": "VTV6", "id": "match-1109-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-11",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "20:00", "home": { "name": "Hue Dragons", "logo": "" }, "away": { "name": "Cantho Catfish", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Hòa Xuân", "channel": "VTVCab", "id": "match-1109-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-12",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "10:30", "home": { "name": "Người E", "logo": "" }, "away": { "name": "Người F", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Pleiku", "channel": "VTV6", "id": "match-1209-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-12",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "19:30", "home": { "name": "Binh Dinh Fighters", "logo": "" }, "away": { "name": "Hanoi Buffaloes", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Pleiku", "channel": "VTVCab", "id": "match-1209-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-13",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "09:30", "home": { "name": "Người G", "logo": "" }, "away": { "name": "Người H", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Hàng Đẫy", "channel": "VTV6", "id": "match-1309-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-13",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "20:00", "home": { "name": "Danang Dragons", "logo": "" }, "away": { "name": "Saigon Heat", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Hàng Đẫy", "channel": "VTVCab", "id": "match-1309-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-14",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "14:00", "home": { "name": "Người I", "logo": "" }, "away": { "name": "Người J", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Nhà thi đấu Quân khu 7", "channel": "VTV6", "id": "match-1409-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-14",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "19:30", "home": { "name": "Saigon Heat", "logo": "" }, "away": { "name": "Hanoi Buffaloes", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Nhà thi đấu Quân khu 7", "channel": "VTVCab", "id": "match-1409-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-15",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "12:00", "home": { "name": "Người K", "logo": "" }, "away": { "name": "Người L", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Hàng Đẫy", "channel": "VTV6", "id": "match-1509-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-15",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "20:00", "home": { "name": "Hanoi Buffaloes", "logo": "" }, "away": { "name": "Cantho Catfish", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Old Trafford", "channel": "VTVCab", "id": "match-1509-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-16",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "10:15", "home": { "name": "Người M", "logo": "" }, "away": { "name": "Người N", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Quy Nhơn", "channel": "VTV6", "id": "match-1609-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-16",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "19:30", "home": { "name": "Saigon Heat", "logo": "" }, "away": { "name": "Hanoi Buffaloes", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Quy Nhơn", "channel": "VTVCab", "id": "match-1609-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-17",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "09:00", "home": { "name": "Người O", "logo": "" }, "away": { "name": "Người P", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân PVF", "channel": "VTV6", "id": "match-1709-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-17",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "20:00", "home": { "name": "West Heat", "logo": "" }, "away": { "name": "East Buffaloes", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "London Stadium", "channel": "VTVCab", "id": "match-1709-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-18",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "11:00", "home": { "name": "Người Q", "logo": "" }, "away": { "name": "Người R", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Thiên Trường", "channel": "VTV6", "id": "match-1809-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-18",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "19:00", "home": { "name": "Chelsea Hoops", "logo": "" }, "away": { "name": "Man United Hoops", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Stamford Bridge", "channel": "VTVCab", "id": "match-1809-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-19",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "10:00", "home": { "name": "Người S", "logo": "" }, "away": { "name": "Người T", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Gò Đậu", "channel": "VTV6", "id": "match-1909-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-19",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "20:30", "home": { "name": "Binh Duong Ballers", "logo": "" }, "away": { "name": "Dong A Stars", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Gò Đậu", "channel": "VTVCab", "id": "match-1909-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-20",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "09:30", "home": { "name": "Người U", "logo": "" }, "away": { "name": "Người V", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Hàng Đẫy", "channel": "VTV6", "id": "match-2009-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-20",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "19:00", "home": { "name": "Viettel Rockets", "logo": "" }, "away": { "name": "Cong An Stars", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Hàng Đẫy", "channel": "VTVCab", "id": "match-2009-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-21",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "10:00", "home": { "name": "Người W", "logo": "" }, "away": { "name": "Người X", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Vinh", "channel": "VTV6", "id": "match-2109-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-21",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "20:30", "home": { "name": "RB Leipzig Hoops", "logo": "" }, "away": { "name": "Leverkusen Ballers", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Red Bull Arena", "channel": "VTVCab", "id": "match-2109-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-22",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "11:30", "home": { "name": "Người Y", "logo": "" }, "away": { "name": "Người Z", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Thanh Hóa", "channel": "VTV6", "id": "match-2209-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-22",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "19:00", "home": { "name": "Tottenham Hoops", "logo": "" }, "away": { "name": "Arsenal Hoops", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Tottenham Hotspur Stadium", "channel": "VTVCab", "id": "match-2209-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-23",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "10:45", "home": { "name": "Người AA", "logo": "" }, "away": { "name": "Người BB", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Hàng Đẫy", "channel": "VTV6", "id": "match-2309-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-23",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "20:00", "home": { "name": "Viettel Rockets", "logo": "" }, "away": { "name": "Hà Nội Buffaloes", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Hàng Đẫy", "channel": "VTVCab", "id": "match-2309-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-24",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "09:00", "home": { "name": "Người CC", "logo": "" }, "away": { "name": "Người DD", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Thiên Trường", "channel": "VTV6", "id": "match-2409-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-24",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "19:00", "home": { "name": "Lazio Hoops", "logo": "" }, "away": { "name": "AS Roma Hoops", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Stadio Olimpico", "channel": "VTVCab", "id": "match-2409-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-25",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "10:30", "home": { "name": "Người EE", "logo": "" }, "away": { "name": "Người FF", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Thống Nhất", "channel": "VTV6", "id": "match-2509-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-25",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "20:30", "home": { "name": "Borussia Ballers", "logo": "" }, "away": { "name": "Bayern Hoops", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Signal Iduna Park", "channel": "VTVCab", "id": "match-2509-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-26",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "11:00", "home": { "name": "Người GG", "logo": "" }, "away": { "name": "Người HH", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Hàng Đẫy", "channel": "VTV6", "id": "match-2609-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-26",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "19:30", "home": { "name": "Man City Hoops", "logo": "" }, "away": { "name": "Liverpool Hoops", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Etihad Stadium", "channel": "VTVCab", "id": "match-2609-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-27",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "09:30", "home": { "name": "Người II", "logo": "" }, "away": { "name": "Người JJ", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Pleiku", "channel": "VTV6", "id": "match-2709-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-27",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "20:00", "home": { "name": "Barcelona Hoops", "logo": "" }, "away": { "name": "Real Madrid Hoops", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Camp Nou", "channel": "VTVCab", "id": "match-2709-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-28",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "10:00", "home": { "name": "Người KK", "logo": "" }, "away": { "name": "Người LL", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Hàng Đẫy", "channel": "VTV6", "id": "match-2809-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-28",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "19:30", "home": { "name": "Inter Milan Hoops", "logo": "" }, "away": { "name": "Juventus Hoops", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "San Siro", "channel": "VTVCab", "id": "match-2809-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-29",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "11:15", "home": { "name": "Người MM", "logo": "" }, "away": { "name": "Người NN", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Sân Lạch Tray", "channel": "VTV6", "id": "match-2909-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-29",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "20:30", "home": { "name": "Bayern Hoops", "logo": "" }, "away": { "name": "VfB Ballers", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Allianz Arena", "channel": "VTVCab", "id": "match-2909-basket-1" }
+      ]
+    },
+    {
+      "date": "2025-09-30",
+      "type": "Cầu lông",
+      "matches": [
+        { "league": "Giải Cầu lông Quốc gia", "time": "10:00", "home": { "name": "Người OO", "logo": "" }, "away": { "name": "Người PP", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Emirates Stadium", "channel": "VTV6", "id": "match-3009-badminton-1" }
+      ]
+    },
+    {
+      "date": "2025-09-30",
+      "type": "Bóng rổ",
+      "matches": [
+        { "league": "VBA", "time": "19:00", "home": { "name": "Arsenal Hoops", "logo": "" }, "away": { "name": "Chelsea Hoops", "logo": "" }, "score": "VS", "status": "Sắp diễn ra", "stadium": "Emirates Stadium", "channel": "VTVCab", "id": "match-3009-basket-1" }
+      ]
+    }
+    ,
+    {
+      "date": "2025-09-14",
+      "type": "Cầu lông",
+      "matches": [
+        {
+          "league": "Giải Vô địch Cầu lông Quốc gia",
+          "time": "14:00",
+          "home": { "name": "Nguyễn Tiến Minh", "logo": "" },
+          "away": { "name": "Vũ Thị Trang", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Nhà thi đấu Quân khu 7",
+          "channel": "VTV6",
+          "id": "match-1409-badminton-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-16",
+      "type": "Bóng rổ",
+      "matches": [
+        {
+          "league": "VBA",
+          "time": "19:30",
+          "home": { "name": "Saigon Heat", "logo": "" },
+          "away": { "name": "Hanoi Buffaloes", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Nhà thi đấu Phú Thọ",
+          "channel": "VTVCab",
+          "id": "match-1609-vba-1"
+        }
+      ]
     }
   ]
 }

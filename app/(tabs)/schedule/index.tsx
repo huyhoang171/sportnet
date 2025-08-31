@@ -102,7 +102,7 @@ export default function ScheduleScreen() {
                 key={m.league + m.time + idx}
                 style={styles.matchCard}
                 activeOpacity={0.85}
-                onPress={() => router.push({ pathname: '/match/[id]', params: { data: JSON.stringify(m) } })}
+                onPress={() => router.push({ pathname: '/match/[id]', params: { id: m.id, data: JSON.stringify(m) } })}
               >
                 <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
                   <Text style={styles.leagueName}>{m.league}</Text>

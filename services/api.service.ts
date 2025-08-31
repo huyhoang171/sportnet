@@ -2,7 +2,7 @@
 import axios from 'axios';
 import { cacheService } from './cache.service';
 
-export const API_BASE_URL = 'https://fed9638e8003.ngrok-free.app'; // For Android emulator
+export const API_BASE_URL = 'http://192.168.1.2:3000'; // For Android emulator
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
