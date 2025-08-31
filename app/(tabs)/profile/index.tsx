@@ -8,6 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Image, Platform, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import NotificationModal from '@/components/NotificationModal';
+import { NotificationBadge } from '@/components/NotificationBadge';
 
 export default function ProfileScreen() {
   const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
@@ -18,6 +20,7 @@ export default function ProfileScreen() {
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
   const [isAppearanceOpen, setIsAppearanceOpen] = useState(false);
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   const router = useRouter();
@@ -396,7 +399,22 @@ export default function ProfileScreen() {
             <Text style={styles.brandText}>SportNet</Text>
           </View>
           <View style={styles.topBarActions}>
-            <Ionicons name="notifications-outline" size={20} color="#1f2d2a" style={{ marginRight: 14 }} />
+            <TouchableOpacity 
+              onPress={() => setIsNotificationModalOpen(true)}
+              style={{ position: 'relative', marginRight: 14 }}
+            >
+              <Ionicons name="notifications-outline" size={20} color="#1f2d2a" />
+              <NotificationBadge 
+                style={{ 
+                  position: 'absolute', 
+                  top: -6, 
+                  right: -6,
+                  minWidth: 16,
+                  height: 16,
+                }} 
+                textStyle={{ fontSize: 10 }}
+              />
+            </TouchableOpacity>
             <TouchableOpacity onPress={() => setIsMenuOpen(true)}>
               <Ionicons name="menu-outline" size={22} color="#1f2d2a" />
             </TouchableOpacity>
@@ -922,6 +940,12 @@ export default function ProfileScreen() {
           </ScrollView>
         </View>
       )}
+
+      {/* Notification Modal */}
+      <NotificationModal 
+        visible={isNotificationModalOpen}
+        onClose={() => setIsNotificationModalOpen(false)}
+      />
     </View>
   );
 }

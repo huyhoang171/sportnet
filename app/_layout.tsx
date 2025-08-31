@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import 'react-native-reanimated';
 
 import { AppThemeProvider, useAppTheme } from '@/contexts/AppThemeContext';
+import { NotificationProvider } from '@/contexts/NotificationContext';
 import { cacheService } from '@/services/cache.service';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -71,7 +72,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppThemeProvider>
-        <AppStack />
+        <NotificationProvider>
+          <AppStack />
+        </NotificationProvider>
       </AppThemeProvider>
     </SafeAreaProvider>
   );

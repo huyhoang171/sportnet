@@ -5,12 +5,14 @@ import React, { useMemo } from 'react';
 import { HapticTab } from '@/components/HapticTab';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { useAppTheme } from '@/contexts/AppThemeContext';
+import { TabRefreshProvider, useTabRefresh } from '@/contexts/TabRefreshContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { LinearGradient } from 'expo-linear-gradient';
 
-export default function TabLayout() {
+function TabLayoutContent() {
   const colorScheme = useColorScheme();
   const { primaryColor } = useAppTheme();
+  const { homeTabRefreshRef } = useTabRefresh();
 
   const gradient = useMemo(() => {
     switch (primaryColor) {
@@ -53,6 +55,15 @@ export default function TabLayout() {
             <IconSymbol size={28} name="house.fill" color={color} />
           ),
         }}
+        listeners={{
+          tabPress: (e) => {
+            // Trigger refresh when home tab is pressed
+            console.log('🏠 Home tab pressed - Triggering refresh...');
+            if (homeTabRefreshRef.current) {
+              homeTabRefreshRef.current();
+            }
+          },
+        }}
       />
       <Tabs.Screen
         name="schedule/index"
@@ -91,5 +102,13 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+  );
+}
+
+export default function TabLayout() {
+  return (
+    <TabRefreshProvider>
+      <TabLayoutContent />
+    </TabRefreshProvider>
   );
 }

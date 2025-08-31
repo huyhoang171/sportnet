@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import {
     Alert,
-    Image,
     SafeAreaView,
     ScrollView,
     StatusBar,
@@ -11,7 +10,70 @@ import {
     TextInput,
     TouchableOpacity,
     View,
+    ActivityIndicator,
+    // FlatList, // ✅ Removed để tránh nested VirtualizedList warning
 } from 'react-native';
+import { Image } from 'expo-image'; // ✅ Sử dụng expo-image cho hiệu suất tốt hơn
+import * as ImagePicker from 'expo-image-picker';
+import { MediaTypeOptions } from 'expo-image-picker'; // ✅ Import MediaTypeOptions riêng
+import * as ImageManipulator from 'expo-image-manipulator'; // ✅ Để resize ảnh
+import { createPost, uploadPostImagesBase64, addImagesToPost, uploadSampleImagesToPost } from '../services/api.service';
+import { cacheService } from '../services/cache.service';
+import { optimizeImageForMultipleUse, OptimizedImage } from '../utils/imageOptimizer'; // ✅ Import image optimizer
+
+// ✅ 4. Component con tối ưu để render device image với expo-image
+const DeviceImageItem = memo(({ 
+  image, 
+  isSelected, 
+  onToggle, 
+  onRemove 
+}: {
+  image: DeviceImage;
+  isSelected: boolean;
+  onToggle: () => void;
+  onRemove: () => void;
+}) => {
+  return (
+    <TouchableOpacity
+      style={[
+        styles.imageItem,
+        isSelected && styles.selectedImage
+      ]}
+      onPress={onToggle}
+      activeOpacity={0.8}
+    >
+      {image.isLoading ? (
+        <View style={styles.imageLoadingContainer}>
+          <ActivityIndicator size="small" color="#4CAF50" />
+          <Text style={styles.loadingText}>Đang xử lý...</Text>
+        </View>
+      ) : (
+        <Image 
+          source={{ uri: image.optimized?.thumbnail || image.uri }} 
+          style={styles.image}
+          contentFit="cover"
+          transition={200} // ✅ Smooth transition
+          placeholder={{ uri: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==' }}
+          recyclingKey={image.id} // ✅ Để recycle memory hiệu quả
+        />
+      )}
+      
+      {isSelected && (
+        <View style={styles.selectedOverlay}>
+          <Ionicons name="checkmark-circle" size={24} color="white" />
+        </View>
+      )}
+      
+      <TouchableOpacity
+        style={styles.removeImageButton}
+        onPress={onRemove}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      >
+        <Ionicons name="close-circle" size={20} color="#ff4444" />
+      </TouchableOpacity>
+    </TouchableOpacity>
+  );
+});
 
 interface CreateTextPostScreenProps {
   onClose: () => void;
@@ -26,20 +88,142 @@ interface CreateTextPostScreenProps {
   }) => void;
 }
 
+interface DeviceImage {
+  id: string;
+  uri: string;
+  type: 'device';
+  optimized?: OptimizedImage; // ✅ Sử dụng OptimizedImage thay vì các field riêng lẻ
+  isLoading?: boolean; // ✅ Loading state
+}
+
+interface SampleImage {
+  id: string;
+  source: any;
+  path: string;
+  type: 'sample';
+}
+
 export default function CreateTextPostScreen({ 
   onClose, 
   onPublish 
 }: CreateTextPostScreenProps) {
+  // ✅ Constants cho tối ưu hóa
+  const MAX_IMAGES = 5; // Giới hạn số ảnh
+  const THUMBNAIL_WIDTH = 500; // Chiều rộng thumbnail
+  const THUMBNAIL_QUALITY = 0.7; // Chất lượng thumbnail
+  const PREVIEW_QUALITY = 0.3; // Chất lượng preview
+  const UPLOAD_WIDTH = 800; // Chiều rộng tối ưu cho upload (giảm từ 1080)
+  const UPLOAD_QUALITY = 0.6; // Chất lượng upload tối ưu (giảm từ 0.8)
+
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [location, setLocation] = useState('');
   const [isPublic, setIsPublic] = useState(true);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedTopic, setSelectedTopic] = useState('');
-  const [selectedImages, setSelectedImages] = useState<string[]>([
-    'https://images.unsplash.com/photo-1574629810360-7efbbe195018?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
-    'https://images.unsplash.com/photo-1551698618-1dfe5d97d256?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80'
-  ]);
+  const [selectedImages, setSelectedImages] = useState<string[]>([]);
+  const [deviceImages, setDeviceImages] = useState<DeviceImage[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [userData, setUserData] = useState<any>(null);
+  const [isProcessingImages, setIsProcessingImages] = useState(false); // ✅ Loading state cho image processing
+
+  useEffect(() => {
+    // Lấy thông tin user từ cache
+    const loadUserData = async () => {
+      try {
+        const user = await cacheService.getUserData();
+        setUserData(user);
+      } catch (error) {
+        console.error('Error loading user data:', error);
+      }
+    };
+    loadUserData();
+  }, []);
+
+  // ✅ 1. Function tối ưu hóa ảnh sử dụng utility mới
+  const optimizeImageWithProgress = useCallback(async (uri: string, imageId: string): Promise<OptimizedImage> => {
+    try {
+      console.log(`Optimizing image ${imageId}...`);
+      const optimized = await optimizeImageForMultipleUse(uri, {
+        thumbnailWidth: THUMBNAIL_WIDTH,
+        uploadWidth: UPLOAD_WIDTH,
+        thumbnailQuality: THUMBNAIL_QUALITY,
+        uploadQuality: UPLOAD_QUALITY,
+      });
+      
+      console.log(`Image ${imageId} optimized:`, {
+        originalSize: 'unknown',
+        optimizedSize: `${optimized.fileSizeKB}KB`,
+        dimensions: `${optimized.width}x${optimized.height}`
+      });
+      
+      return optimized;
+    } catch (error) {
+      console.error(`Error optimizing image ${imageId}:`, error);
+      // Fallback to basic optimization
+      return {
+        thumbnail: uri,
+        preview: uri,
+        upload: uri,
+        original: uri,
+        width: 0,
+        height: 0,
+        fileSizeKB: 0,
+      };
+    }
+  }, [THUMBNAIL_WIDTH, THUMBNAIL_QUALITY, UPLOAD_WIDTH, UPLOAD_QUALITY]);
+
+  // ✅ Memoize sample images để tránh tính toán lại
+  const sampleImages = useMemo(() => [
+    { 
+      id: 'bongban',
+      source: require('../assets/images/bongban.jpg'),
+      path: 'bongban.jpg',
+      type: 'sample' as const
+    },
+    { 
+      id: 'bongda',
+      source: require('../assets/images/bongda.jpg'),
+      path: 'bongda.jpg',
+      type: 'sample' as const
+    },
+    { 
+      id: 'bongchuyen',
+      source: require('../assets/images/bongchuyen.jpg'),
+      path: 'bongchuyen.jpg',
+      type: 'sample' as const
+    },
+    { 
+      id: 'bongro',
+      source: require('../assets/images/bongro.jpg'),
+      path: 'bongro.jpg',
+      type: 'sample' as const
+    },
+    { 
+      id: 'caulong',
+      source: require('../assets/images/caulong.jpg'),
+      path: 'caulong.jpg',
+      type: 'sample' as const
+    },
+    { 
+      id: 'bongro2',
+      source: require('../assets/images/bongro2.jpg'),
+      path: 'bongro2.jpg',
+      type: 'sample' as const
+    },
+    { 
+      id: 'tennis',
+      source: require('../assets/images/tennis.jpg'),
+      path: 'tennis.jpg',
+      type: 'sample' as const
+    },
+    { 
+      id: 'pickleball',
+      source: require('../assets/images/pickleball.jpg'),
+      path: 'pickleball.jpg',
+      type: 'sample' as const
+    }
+  ], []);
 
   const topicOptions = [
     { id: 'find-friends', label: 'Tìm bạn', icon: 'people-outline' },
@@ -52,44 +236,281 @@ export default function CreateTextPostScreen({
     'Pickleball', 'Bóng chuyền', 'Bóng bàn'
   ];
 
-  const sampleImages = [
-    'https://images.unsplash.com/photo-1574629810360-7efbbe195018?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
-    'https://images.unsplash.com/photo-1551698618-1dfe5d97d256?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
-    'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
-    'https://images.unsplash.com/photo-1593786481097-1c9b1e6b6a6c?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80'
-  ];
+  // ✅ Optimized toggle functions với useCallback
+  const toggleTag = useCallback((tag: string) => {
+    setSelectedTags(prev => 
+      prev.includes(tag) 
+        ? prev.filter(t => t !== tag)
+        : [...prev, tag]
+    );
+  }, []);
 
-  const toggleTag = (tag: string) => {
-    if (selectedTags.includes(tag)) {
-      setSelectedTags(selectedTags.filter(t => t !== tag));
-    } else {
-      setSelectedTags([...selectedTags, tag]);
+  const toggleImage = useCallback((imageId: string) => {
+    setSelectedImages(prev => 
+      prev.includes(imageId) 
+        ? prev.filter(img => img !== imageId)
+        : [...prev, imageId]
+    );
+  }, []);
+
+  const removeDeviceImage = useCallback((imageId: string) => {
+    setDeviceImages(prev => prev.filter(img => img.id !== imageId));
+    setSelectedImages(prev => prev.filter(id => id !== imageId));
+  }, []);
+
+  // ✅ 5. Memoize deviceImages để tránh re-render không cần thiết
+  const memoizedDeviceImages = useMemo(() => deviceImages, [deviceImages]);
+  
+  // ✅ Memoize selected images count
+  const selectedDeviceImagesCount = useMemo(() => 
+    deviceImages.filter(img => selectedImages.includes(img.id)).length, 
+    [deviceImages, selectedImages]
+  );
+
+  const requestPermissions = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Lỗi', 'Cần cấp quyền truy cập thư viện ảnh để sử dụng tính năng này!');
+      return false;
+    }
+    return true;
+  };
+
+  // ✅ 2. Function chọn ảnh với resize và nén tự động
+  const pickImageFromDevice = useCallback(async () => {
+    // Kiểm tra giới hạn số ảnh trước khi chọn
+    if (deviceImages.length >= MAX_IMAGES) {
+      Alert.alert('Giới hạn ảnh', `Bạn chỉ có thể chọn tối đa ${MAX_IMAGES} ảnh`);
+      return;
+    }
+
+    const hasPermission = await requestPermissions();
+    if (!hasPermission) return;
+
+    setIsProcessingImages(true); // ✅ Hiển thị loading state
+
+    try {
+      const remainingSlots = MAX_IMAGES - deviceImages.length;
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: 'images', // ✅ Sử dụng lowercase string
+        allowsMultipleSelection: true,
+        quality: 0.2, // ✅ Giảm chất lượng picker xuống 0.2 để tăng tốc
+        selectionLimit: remainingSlots, // Giới hạn theo slots còn lại
+        allowsEditing: false,
+        exif: false, // Không cần metadata
+      });
+
+      if (!result.canceled && result.assets) {
+        // ✅ Tạo images với loading state trước
+        const tempImages: DeviceImage[] = result.assets.map((asset, index) => ({
+          id: `device_${Date.now()}_${index}`,
+          uri: asset.uri,
+          type: 'device',
+          isLoading: true, // Đánh dấu đang xử lý
+        }));
+
+        // ✅ Hiển thị ngay với loading state
+        setDeviceImages(prev => [...prev, ...tempImages]);
+        const newImageIds = tempImages.map(img => img.id);
+        setSelectedImages(prev => [...prev, ...newImageIds]);
+
+        // ✅ Xử lý resize và nén trong background song song
+        const processedImages = await Promise.all(
+          tempImages.map(async (img) => {
+            try {
+              const optimized = await optimizeImageWithProgress(img.uri, img.id);
+              return {
+                ...img,
+                optimized,
+                isLoading: false,
+              };
+            } catch (error) {
+              console.warn('Error processing image:', error);
+              return {
+                ...img,
+                optimized: {
+                  thumbnail: img.uri,
+                  preview: img.uri,
+                  upload: img.uri,
+                  original: img.uri,
+                  width: 0,
+                  height: 0,
+                  fileSizeKB: 0,
+                },
+                isLoading: false,
+              };
+            }
+          })
+        );
+
+        // ✅ Update với ảnh đã xử lý
+        setDeviceImages(prev => 
+          prev.map(img => {
+            const processed = processedImages.find(p => p.id === img.id);
+            return processed || img;
+          })
+        );
+      }
+    } catch (error) {
+      console.error('Error picking images:', error);
+      Alert.alert('Lỗi', 'Không thể chọn ảnh từ thiết bị');
+    } finally {
+      setIsProcessingImages(false);
+    }
+  }, [deviceImages.length, MAX_IMAGES, optimizeImageWithProgress]);
+
+  const takePhoto = async () => {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Lỗi', 'Cần cấp quyền truy cập camera để sử dụng tính năng này!');
+      return;
+    }
+
+    try {
+      const result = await ImagePicker.launchCameraAsync({
+        quality: 0.2, // ✅ Giảm từ 0.3 xuống 0.2 để tăng tốc và giảm dung lượng
+        allowsEditing: true,
+        aspect: [1, 1],
+      });
+
+      if (!result.canceled && result.assets?.[0]) {
+        const newImage: DeviceImage = {
+          id: `camera_${Date.now()}`,
+          uri: result.assets[0].uri,
+          type: 'device'
+        };
+
+        setDeviceImages(prev => [...prev, newImage]);
+        setSelectedImages(prev => [...prev, newImage.id]);
+      }
+    } catch (error) {
+      console.error('Error taking photo:', error);
+      Alert.alert('Lỗi', 'Không thể chụp ảnh');
     }
   };
 
-  const toggleImage = (image: string) => {
-    if (selectedImages.includes(image)) {
-      setSelectedImages(selectedImages.filter(img => img !== image));
-    } else {
-      setSelectedImages([...selectedImages, image]);
+  // ✅ Hàm upload ảnh trong background để không block UI
+  const uploadImagesInBackground = async (postId: number) => {
+    try {
+      console.log('Starting background image upload for post:', postId);
+      
+      // Phân tách ảnh từ thiết bị và ảnh mẫu
+      const deviceImageUris: string[] = [];
+      const sampleImagePaths: string[] = [];
+      
+      selectedImages.forEach(imageId => {
+        const deviceImage = deviceImages.find(img => img.id === imageId);
+        if (deviceImage) {
+          // ✅ SỬ DỤNG ẢNH ĐÃ NÉN từ optimized object
+          const optimizedUri = deviceImage.optimized?.upload || deviceImage.uri;
+          deviceImageUris.push(optimizedUri);
+          console.log(`Using optimized image: ${deviceImage.optimized?.fileSizeKB || 'unknown'}KB`);
+        } else {
+          const sampleImage = sampleImages.find(img => img.id === imageId);
+          if (sampleImage) {
+            // ✅ THAY ĐỔI: Lưu đường dẫn assets để upload lên server
+            sampleImagePaths.push(`assets/images/${sampleImage.path}`);
+          }
+        }
+      });
+      
+      // ✅ Upload song song thay vì tuần tự
+      const uploadPromises = [];
+      
+      // Upload ảnh từ thiết bị (đã được nén)
+      if (deviceImageUris.length > 0) {
+        console.log('Uploading compressed device images in background:', deviceImageUris);
+        uploadPromises.push(uploadPostImagesBase64(postId, deviceImageUris));
+      }
+      
+      // ✅ THAY ĐỔI: Upload ảnh mẫu lên server thay vì chỉ lưu đường dẫn
+      if (sampleImagePaths.length > 0) {
+        console.log('Uploading sample images to server in background:', sampleImagePaths);
+        uploadPromises.push(uploadSampleImagesToPost(postId, sampleImagePaths));
+      }
+      
+      // Đợi tất cả upload hoàn thành
+      if (uploadPromises.length > 0) {
+        await Promise.all(uploadPromises);
+        console.log('Background image upload completed successfully');
+      }
+    } catch (error) {
+      console.warn('Background image upload failed:', error);
+      // Không hiển thị error cho user vì đã đăng bài thành công
     }
   };
 
-  const handlePublish = () => {
+  const handlePublish = async () => {
     if (!title.trim()) {
       Alert.alert('Lỗi', 'Vui lòng nhập tiêu đề bài viết');
       return;
     }
 
-    onPublish({
-      title: title.trim(),
-      content: content.trim(),
-      location: location.trim(),
-      isPublic,
-      tags: selectedTags,
-      images: selectedImages,
-      topic: selectedTopic
-    });
+    if (!userData?.id) {
+      Alert.alert('Lỗi', 'Không tìm thấy thông tin người dùng');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      // Tạo bài viết
+      const postData = {
+        userId: userData.id,
+        type: selectedImages.length > 0 ? 'image' : 'text',
+        title: title.trim(),
+        content: content.trim() || title.trim(),
+        mode: isPublic ? 'public' : 'private',
+        address: location.trim(),
+        sports: selectedTags.length > 0 ? selectedTags[0] : undefined,
+        topic: selectedTopic
+      };
+
+      console.log('Creating post with data:', postData);
+      const response = await createPost(postData);
+
+      if (response.success) {
+        // ✅ TĂNG TỐC: Hiển thị thông báo thành công ngay lập tức
+        // Upload ảnh sẽ chạy ngầm
+        Alert.alert('Thành công', 'Đăng bài viết thành công!', [
+          {
+            text: 'OK',
+            onPress: () => {
+              const imagePaths = selectedImages.map(imageId => {
+                const deviceImage = deviceImages.find(img => img.id === imageId);
+                if (deviceImage) {
+                  return deviceImage.uri;
+                }
+                const sampleImage = sampleImages.find(img => img.id === imageId);
+                return sampleImage ? sampleImage.path : imageId;
+              });
+              
+              onPublish({
+                title: title.trim(),
+                content: content.trim(),
+                location: location.trim(),
+                isPublic,
+                tags: selectedTags,
+                images: imagePaths,
+                topic: selectedTopic
+              });
+            }
+          }
+        ]);
+
+        // ✅ Upload ảnh trong background (không blocking UI)
+        if (selectedImages.length > 0 && response.data?.Id) {
+          // Không await - chạy background
+          uploadImagesInBackground(response.data.Id);
+        }
+      } else {
+        Alert.alert('Lỗi', response.message || 'Không thể đăng bài viết');
+      }
+    } catch (error: any) {
+      console.error('Error creating post:', error);
+      Alert.alert('Lỗi', error.message || 'Có lỗi xảy ra khi đăng bài viết');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -172,24 +593,72 @@ export default function CreateTextPostScreen({
             <Ionicons name="image-outline" size={20} color="#4CAF50" />
             <Text style={styles.sectionTitle}>Thêm hình ảnh</Text>
           </View>
-          <View style={styles.imageGrid}>
-            {sampleImages.map((image, index) => (
-              <TouchableOpacity
-                key={index}
-                style={[
-                  styles.imageItem,
-                  selectedImages.includes(image) && styles.selectedImage
-                ]}
-                onPress={() => toggleImage(image)}
-              >
-                <Image source={{ uri: image }} style={styles.image} />
-                {selectedImages.includes(image) && (
-                  <View style={styles.selectedOverlay}>
-                    <Ionicons name="checkmark-circle" size={24} color="white" />
+          
+          {/* Image Source Options */}
+          <View style={styles.imageSourceContainer}>
+            <TouchableOpacity style={styles.imageSourceButton} onPress={pickImageFromDevice}>
+              <Ionicons name="images-outline" size={24} color="#4CAF50" />
+              <Text style={styles.imageSourceText}>Chọn từ thiết bị</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity style={styles.imageSourceButton} onPress={takePhoto}>
+              <Ionicons name="camera-outline" size={24} color="#4CAF50" />
+              <Text style={styles.imageSourceText}>Chụp ảnh</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Device Images */}
+          {deviceImages.length > 0 && (
+            <View style={styles.deviceImagesSection}>
+              <View style={styles.imageHeaderContainer}>
+                <Text style={styles.subSectionTitle}>
+                  Ảnh từ thiết bị ({deviceImages.length}/{MAX_IMAGES})
+                </Text>
+                {isProcessingImages && (
+                  <View style={styles.processingIndicator}>
+                    <ActivityIndicator size="small" color="#4CAF50" />
+                    <Text style={styles.processingText}>Đang xử lý...</Text>
                   </View>
                 )}
-              </TouchableOpacity>
-            ))}
+              </View>
+              
+              {/* ✅ 3. Thay FlatList bằng View + map để tránh nested VirtualizedList */}
+              <View style={styles.imageGrid}>
+                {memoizedDeviceImages.map((item) => (
+                  <DeviceImageItem
+                    key={item.id}
+                    image={item}
+                    isSelected={selectedImages.includes(item.id)}
+                    onToggle={() => toggleImage(item.id)}
+                    onRemove={() => removeDeviceImage(item.id)}
+                  />
+                ))}
+              </View>
+            </View>
+          )}
+
+          {/* Sample Images */}
+          <View style={styles.sampleImagesSection}>
+            <Text style={styles.subSectionTitle}>Ảnh mẫu</Text>
+            <View style={styles.imageGrid}>
+              {sampleImages.map((image, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.imageItem,
+                    selectedImages.includes(image.id) && styles.selectedImage
+                  ]}
+                  onPress={() => toggleImage(image.id)}
+                >
+                  <Image source={image.source} style={styles.image} />
+                  {selectedImages.includes(image.id) && (
+                    <View style={styles.selectedOverlay}>
+                      <Ionicons name="checkmark-circle" size={24} color="white" />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
         </View>
 
@@ -278,8 +747,14 @@ export default function CreateTextPostScreen({
 
       {/* Publish Button */}
       <View style={styles.publishContainer}>
-        <TouchableOpacity style={styles.publishButton} onPress={handlePublish}>
-          <Text style={styles.publishButtonText}>Đăng</Text>
+        <TouchableOpacity 
+          style={[styles.publishButton, isLoading && styles.publishButtonDisabled]} 
+          onPress={handlePublish}
+          disabled={isLoading}
+        >
+          <Text style={styles.publishButtonText}>
+            {isLoading ? 'Đang đăng...' : 'Đăng'}
+          </Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -471,6 +946,9 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: 'white',
   },
+  publishButtonDisabled: {
+    backgroundColor: '#cccccc',
+  },
   TitleContent: {
     fontSize: 16,
     fontWeight: 'bold',
@@ -507,4 +985,88 @@ const styles = StyleSheet.create({
   selectedTopicText: {
     color: 'white',
   },
+  imageSourceContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  imageSourceButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderWidth: 2,
+    borderColor: '#4CAF50',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  imageSourceText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#4CAF50',
+    marginLeft: 8,
+  },
+  deviceImagesSection: {
+    marginBottom: 16,
+  },
+  sampleImagesSection: {
+    marginTop: 8,
+  },
+  subSectionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#666',
+    marginBottom: 12,
+  },
+  removeImageButton: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    backgroundColor: 'white',
+    borderRadius: 10,
+  },
+  // ✅ Styles cho loading states và tối ưu hóa
+  imageLoadingContainer: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f8f8f8',
+    borderRadius: 8,
+  },
+  loadingText: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  imageHeaderContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  processingIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  processingText: {
+    fontSize: 12,
+    color: '#4CAF50',
+    marginLeft: 4,
+  },
+  // flatListRow: { // ✅ Removed vì không còn dùng FlatList
+  //   justifyContent: 'space-between',
+  //   paddingHorizontal: 4,
+  // },
 });

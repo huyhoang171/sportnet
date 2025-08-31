@@ -1,4 +1,4 @@
-import { ChatMessage, getConversation, getUserInfo ,updateMessageStatus} from '@/services/api.service';
+import { ChatMessage, getConversation, getUserInfo ,updateMessageStatus, getPostById, API_BASE_URL } from '@/services/api.service';
 import { cacheService } from '@/services/cache.service';
 import { websocketService } from '@/services/websocket.service';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,12 +15,28 @@ import {
     TextInput,
     TouchableOpacity,
     View,
+    Modal,
 } from 'react-native';
+import SharedPostItem from './SharedPostItem';
+import PostDetailScreen from './PostDetailScreen';
 
 interface ChatThreadProps {
   partnerId: number;
   onClose: () => void;
 }
+
+// Helper function to create full URL for images
+const getFullImageUrl = (relativePath: string): string => {
+  if (!relativePath) return '';
+  
+  // If it's already a full URL, return as is
+  if (relativePath.startsWith('http://') || relativePath.startsWith('https://')) {
+    return relativePath;
+  }
+  
+  // Add base URL for relative paths
+  return `${API_BASE_URL}${relativePath.startsWith('/') ? '' : '/'}${relativePath}`;
+};
 
 export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -29,6 +45,9 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [meId, setMeId] = useState<number | null>(null);
+  // ✅ Add post detail modal state
+  const [showPostDetail, setShowPostDetail] = useState(false);
+  const [selectedPost, setSelectedPost] = useState<any>(null);
   const flatListRef = useRef<FlatList>(null);
   const messageIdCounter = useRef(0);
   const tempIdCounter = useRef(0);
@@ -188,9 +207,71 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
     }
   };
 
+  // ✅ Handle shared post click
+  const handleSharedPostClick = async (postId: number) => {
+    try {
+      console.log('Loading shared post:', postId);
+      const response = await getPostById(postId);
+      
+      if (response.success && response.data) {
+        const post = response.data;
+        
+        // Transform post data to match PostDetailScreen format
+        const transformedPost = {
+          id: post.Id.toString(),
+          author: post.account?.Fullname || post.account?.User_name || 'Unknown User',
+          avatar: post.account?.Avatar || 'https://i.pravatar.cc/150?img=1',
+          timeAgo: formatTimeAgo(post.Time),
+          title: post.Title,
+          content: post.Content,
+          image: post.Image || '',
+          images: post.images || [],
+          likes: post.Heart_count || 0,
+          comments: 0, // Will be loaded by PostDetailScreen
+          sport: post.Sports || 'Thể thao',
+          topic: post.Topic || 'Khác',
+          location: post.Address || 'Không xác định',
+          isLiked: false, // Will be checked by PostDetailScreen
+        };
+        
+        setSelectedPost(transformedPost);
+        setShowPostDetail(true);
+      }
+    } catch (error) {
+      console.error('Error loading shared post:', error);
+    }
+  };
+
+  const formatTimeAgo = (dateString: string) => {
+    const now = new Date();
+    const postTime = new Date(dateString);
+    const diffMs = now.getTime() - postTime.getTime();
+    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffDays > 0) {
+      return `${diffDays} ngày trước`;
+    } else if (diffHours > 0) {
+      return `${diffHours} giờ trước`;
+    } else {
+      return 'Vừa xong';
+    }
+  };
+
   const renderMessage = ({ item }: { item: ChatMessage }) => {
     try {
       const isMyMessage = item.senderId === meId;
+      
+      // Debug avatar data
+      if (!isMyMessage) {
+        console.log('💬 Message avatar debug:', {
+          senderId: item.senderId,
+          senderAvatar: item.sender?.Avatar,
+          senderName: item.sender?.User_name,
+          partnerAvatar: partnerInfo?.Avatar,
+          partnerName: partnerInfo?.User_name
+        });
+      }
       
       return (
       <View style={{
@@ -210,13 +291,41 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
             marginRight: 8,
             overflow: 'hidden',
           }}>
-            {partnerInfo?.Avatar ? (
-              <Image source={{ uri: partnerInfo.Avatar }} style={{ width: 32, height: 32 }} />
-            ) : (
-              <Text style={{ color: '#6bbe92', fontWeight: '600', fontSize: 12 }}>
-                {partnerInfo?.User_name?.charAt(0)?.toUpperCase() || 'U'}
-              </Text>
-            )}
+            {/* Use sender's avatar from message, fallback to partnerInfo */}
+            {(() => {
+              const rawAvatarUrl = item.sender?.Avatar || partnerInfo?.Avatar;
+              const avatarUrl = rawAvatarUrl ? getFullImageUrl(rawAvatarUrl) : '';
+              const displayName = item.sender?.User_name || partnerInfo?.User_name || 'User';
+              
+              console.log('🖼️ Avatar processing:', {
+                raw: rawAvatarUrl,
+                full: avatarUrl,
+                name: displayName
+              });
+              
+              if (avatarUrl && avatarUrl.trim() !== '') {
+                return (
+                  <Image 
+                    source={{ uri: avatarUrl }} 
+                    style={{ width: 32, height: 32, borderRadius: 16 }} 
+                    resizeMode="cover"
+                    onError={(error) => {
+                      console.log('❌ Avatar load error:', error.nativeEvent.error);
+                      console.log('❌ Failed avatar URL:', avatarUrl);
+                    }}
+                    onLoad={() => {
+                      console.log('✅ Avatar loaded successfully:', avatarUrl);
+                    }}
+                  />
+                );
+              } else {
+                return (
+                  <Text style={{ color: '#6bbe92', fontWeight: '600', fontSize: 12 }}>
+                    {displayName.charAt(0)?.toUpperCase() || 'U'}
+                  </Text>
+                );
+              }
+            })()}
           </View>
         )}
         
@@ -224,22 +333,53 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
           maxWidth: '70%',
           backgroundColor: isMyMessage ? '#0084ff' : '#f0f0f0',
           borderRadius: 18,
-          paddingHorizontal: 16,
-          paddingVertical: 10,
+          paddingHorizontal: item.sharedPost ? 0 : 16, // No padding for shared posts
+          paddingVertical: item.sharedPost ? 0 : 10,
           marginLeft: isMyMessage ? 0 : 8,
+          overflow: 'hidden',
         }}>
-          <Text style={{
-            color: isMyMessage ? 'white' : '#000',
-            fontSize: 16,
-            lineHeight: 20,
-          }}>
-            {item.content}
-          </Text>
+          {/* ✅ Render shared post if available */}
+          {item.sharedPost ? (
+            <View>
+              <SharedPostItem 
+                sharedPost={{
+                  id: String(item.sharedPost.id),
+                  title: item.sharedPost.title,
+                  author: item.sharedPost.author,
+                  avatar: item.sharedPost.avatar || `https://i.pravatar.cc/150?u=${item.sharedPost.author}`,
+                  image: item.sharedPost.image,
+                  images: item.sharedPost.images || []
+                }}
+                onPress={() => handleSharedPostClick(item.sharedPost!.id)}
+              />
+              {item.content && (
+                <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+                  <Text style={{
+                    color: isMyMessage ? 'white' : '#000',
+                    fontSize: 14,
+                    lineHeight: 18,
+                  }}>
+                    {item.content}
+                  </Text>
+                </View>
+              )}
+            </View>
+          ) : (
+            <Text style={{
+              color: isMyMessage ? 'white' : '#000',
+              fontSize: 16,
+              lineHeight: 20,
+            }}>
+              {item.content}
+            </Text>
+          )}
           <Text style={{
             color: isMyMessage ? 'rgba(255,255,255,0.7)' : '#999',
             fontSize: 11,
             marginTop: 4,
             alignSelf: 'flex-end',
+            paddingHorizontal: item.sharedPost ? 16 : 0,
+            paddingBottom: item.sharedPost ? 8 : 0,
           }}>
             {item.createdAt ? (() => {
               try {
@@ -297,13 +437,39 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
           marginRight: 12,
           overflow: 'hidden',
         }}>
-          {partnerInfo?.Avatar ? (
-            <Image source={{ uri: partnerInfo.Avatar }} style={{ width: 40, height: 40 }} />
-          ) : (
-            <Text style={{ color: '#6bbe92', fontWeight: '600', fontSize: 16 }}>
-              {partnerInfo?.User_name?.charAt(0)?.toUpperCase() || 'U'}
-            </Text>
-          )}
+          {(() => {
+            const rawAvatarUrl = partnerInfo?.Avatar;
+            const avatarUrl = rawAvatarUrl ? getFullImageUrl(rawAvatarUrl) : '';
+            
+            console.log('🔧 Header avatar processing:', {
+              raw: rawAvatarUrl,
+              full: avatarUrl,
+              partnerName: partnerInfo?.User_name
+            });
+            
+            if (avatarUrl && avatarUrl.trim() !== '') {
+              return (
+                <Image 
+                  source={{ uri: avatarUrl }} 
+                  style={{ width: 40, height: 40 }} 
+                  resizeMode="cover"
+                  onError={(error) => {
+                    console.log('❌ Header avatar load error:', error.nativeEvent.error);
+                    console.log('❌ Failed header avatar URL:', avatarUrl);
+                  }}
+                  onLoad={() => {
+                    console.log('✅ Header avatar loaded successfully:', avatarUrl);
+                  }}
+                />
+              );
+            } else {
+              return (
+                <Text style={{ color: '#6bbe92', fontWeight: '600', fontSize: 16 }}>
+                  {partnerInfo?.User_name?.charAt(0)?.toUpperCase() || 'U'}
+                </Text>
+              );
+            }
+          })()}
         </View>
         
         <View style={{ flex: 1 }}>
@@ -389,6 +555,18 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
           )}
         </View>
       </KeyboardAvoidingView>
+      
+      {/* ✅ Post Detail Modal */}
+      {selectedPost && (
+        <PostDetailScreen
+          visible={showPostDetail}
+          onClose={() => {
+            setShowPostDetail(false);
+            setSelectedPost(null);
+          }}
+          post={selectedPost}
+        />
+      )}
     </SafeAreaView>
   );
 }
