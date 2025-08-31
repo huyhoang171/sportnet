@@ -1,15 +1,26 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, Platform } from "react-native";
 export const styles = StyleSheet.create({
-    postCard: {
+  postCard: {
     backgroundColor: 'white',
-    borderRadius: 12,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    ...Platform.select({
+      ios: {
+        borderRadius: 12,
+        marginBottom: 16,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+      },
+      android: {
+        borderRadius: 12,
+        marginBottom: 12,
+        elevation: 4, // tăng nhẹ độ nổi để nhìn rõ bóng hơn
+        shadowColor: '#000', // chỉ dùng để đảm bảo đồng bộ
+        marginHorizontal: -6,
+      },
+    }),
   },
+
   postImage: {
     width: '100%',
     height: 200,
@@ -61,10 +72,13 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
+    paddingRight: 4, // Thêm padding để tránh tràn
   },
   postUserInfo: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    marginRight: 8, // Đảm bảo khoảng cách với phần bên phải
   },
   smallAvatar: {
     width: 40,
@@ -86,7 +100,7 @@ export const styles = StyleSheet.create({
     height: '100%',
   },
   postUserName: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: 'bold',
     color: '#333',
   },

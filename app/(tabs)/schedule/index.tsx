@@ -1,10 +1,481 @@
-import React from 'react';
-import { View, Text } from "react-native";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from 'expo-router';
+import React, { useState } from "react";
+import {
+  FlatList,
+  Modal,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import scheduleData from '../../../data/scheduleData.json';
+
+const { DATES, MATCHES } = scheduleData;
+
+const SANS_SERIF = Platform.OS === "ios" ? "Inter" : "Roboto";
 
 export default function ScheduleScreen() {
-    return (
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-            <Text>Đặt sân</Text>
+  const router = useRouter();
+  const [search, setSearch] = useState("");
+  const [selectedDate, setSelectedDate] = useState(DATES[0].value);
+  const [showFilter, setShowFilter] = useState(false);
+
+  // Lọc match theo ngày
+  const matchesToday = MATCHES.filter((g) => g.date === selectedDate);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: "#f7f8fc" }}>
+      {/* Header */}
+      <LinearGradient
+       colors={['#6bbe92', '#7ed08f']}
+               start={{ x: 0, y: 0 }}
+               end={{ x: 1, y: 0 }}
+               style={{
+                 paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+                 paddingHorizontal: 25,
+                 height: 104,
+                 flexDirection: 'row',
+                 alignItems: 'center',
+                 justifyContent: 'space-between',
+               }}
+      >
+        <Text style={styles.headerTitle}>Lịch Thi Đấu / Sự Kiện</Text>
+        <TouchableOpacity style={styles.headerIcon} onPress={() => setShowFilter(true)}>
+          <MaterialCommunityIcons name="filter-variant" size={24} color="#fff" />
+        </TouchableOpacity>
+      </LinearGradient>
+
+      {/* Search & Date tags */}
+      <View style={styles.searchBarWrap}>
+        <View style={styles.searchBar}>
+          <Ionicons name="search" size={18} color="#6bbe92" style={{ marginRight: 8 }} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Tìm kiếm giải đấu, đội, cầu thủ..."
+            placeholderTextColor="#999"
+            value={search}
+            onChangeText={setSearch}
+          />
         </View>
-    );
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
+          {DATES.map((d, idx) => (
+            <TouchableOpacity
+              key={d.value}
+              style={[
+                styles.dateTag,
+                selectedDate === d.value && styles.dateTagActive,
+              ]}
+              onPress={() => setSelectedDate(d.value)}
+            >
+              <Text
+                style={[
+                  styles.dateTagText,
+                  selectedDate === d.value && styles.dateTagTextActive,
+                ]}
+              >
+                {d.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
+      {/* Main Content */}
+      <FlatList
+        data={matchesToday}
+        keyExtractor={(item) => item.date + item.type}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+        renderItem={({ item }) => (
+          <View>
+            <Text style={styles.dayTitle}>
+              {DATES.find((d) => d.value === item.date)?.label || item.date}
+            </Text>
+            <Text style={styles.typeTitle}>{item.type}</Text>
+            {item.matches.map((m, idx) => (
+              <TouchableOpacity
+                key={m.league + m.time + idx}
+                style={styles.matchCard}
+                activeOpacity={0.85}
+                onPress={() => router.push({ pathname: '/match/[id]', params: { id: idx.toString(), data: JSON.stringify(m) } })}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
+                  <Text style={styles.leagueName}>{m.league}</Text>
+                  <View style={styles.dot} />
+                  <Text style={styles.matchTime}>{m.time}</Text>
+                  <View style={{ flex: 1 }} />
+                  <Text style={[
+                    styles.status,
+                    m.status === "Đang diễn ra"
+                      ? styles.statusLive
+                      : m.status === "Sắp diễn ra"
+                      ? styles.statusUpcoming
+                      : styles.statusFinished,
+                  ]}>
+                    {m.status}
+                  </Text>
+                </View>
+                <View style={styles.teamsRow}>
+                  <View style={styles.teamInfo}>
+                    <View style={styles.teamLogo}>
+                      <Ionicons name="football" size={20} color="#6bbe92" />
+                    </View>
+                    <Text style={styles.teamName}>{m.home.name}</Text>
+                  </View>
+                  <Text style={styles.score}>{m.score}</Text>
+                  <View style={styles.teamInfo}>
+                    <View style={styles.teamLogo}>
+                      <Ionicons name="football" size={20} color="#7ed08f" />
+                    </View>
+                    <Text style={styles.teamName}>{m.away.name}</Text>
+                  </View>
+                </View>
+                <View style={styles.matchMeta}>
+                  <Text style={styles.stadium}>{m.stadium}</Text>
+                  {m.channel ? (
+                    <View style={styles.channelBox}>
+                      <Ionicons name="tv-outline" size={14} color="#6bbe92" />
+                      <Text style={styles.channelText}>{m.channel}</Text>
+                    </View>
+                  ) : null}
+                  <View style={{ flex: 1 }} />
+                  <TouchableOpacity>
+                    <Ionicons name="notifications-outline" size={18} color="#6bbe92" />
+                  </TouchableOpacity>
+                  <TouchableOpacity style={{ marginLeft: 12 }}>
+                    <Ionicons name="share-social-outline" size={18} color="#6bbe92" />
+                  </TouchableOpacity>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+        ListEmptyComponent={
+          <View style={{ alignItems: "center", marginTop: 40 }}>
+            <Text style={{ color: "#999", fontSize: 16 }}>Không có trận đấu nào cho ngày này.</Text>
+          </View>
+        }
+      />
+
+      {/* Filter Panel */}
+      <Modal visible={showFilter} animationType="slide" transparent>
+        <View style={styles.filterOverlay}>
+          <View style={styles.filterPanel}>
+            <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 16 }}>
+              <TouchableOpacity onPress={() => setShowFilter(false)} style={{ marginRight: 12 }}>
+                <Ionicons name="arrow-back" size={24} color="#6bbe92" />
+              </TouchableOpacity>
+              <Text style={styles.filterTitle}>Bộ Lọc Nâng Cao</Text>
+            </View>
+            {/* Các nhóm lọc demo */}
+            <Text style={styles.filterGroupTitle}>MỐC THỜI GIAN</Text>
+            <View style={styles.filterGroupRow}>
+              <TouchableOpacity style={styles.filterChip}><Text>Hôm Nay</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.filterChip}><Text>Ngày Mai</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.filterChip}><Text>Tuần Này</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.filterChip}><Text>Lịch Tùy Chọn</Text></TouchableOpacity>
+            </View>
+            <Text style={styles.filterGroupTitle}>MÔN THỂ THAO</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+              {["Tất cả", "Bóng đá", "Cầu lông", "Bóng rổ", "Tennis", "Bóng chuyền", "Điền kinh", "Khác"].map((s) => (
+                <TouchableOpacity key={s} style={styles.filterChip}><Text>{s}</Text></TouchableOpacity>
+              ))}
+            </ScrollView>
+            <Text style={styles.filterGroupTitle}>LOẠI GIẢI ĐẤU</Text>
+            <View style={styles.filterGroupRow}>
+              <TouchableOpacity style={styles.filterChip}><Text>Tất cả</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.filterChip}><Text>Trong nước</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.filterChip}><Text>Quốc tế</Text></TouchableOpacity>
+            </View>
+            <Text style={styles.filterGroupTitle}>GIẢI ĐẤU CỤ THỂ</Text>
+            <TextInput style={styles.filterInput} placeholder="Tìm giải đấu..." />
+            <Text style={styles.filterGroupTitle}>ĐỊA ĐIỂM/KHU VỰC</Text>
+            <TextInput style={styles.filterInput} placeholder="Chọn khu vực..." />
+            <View style={{ flexDirection: "row", marginTop: 24 }}>
+              <TouchableOpacity style={styles.applyBtn}>
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 16 }}>Áp dụng</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.resetBtn}>
+                <Text style={{ color: "#6bbe92", fontWeight: "700", fontSize: 16 }}>Đặt lại</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  header: {
+    paddingTop: Platform.OS === "android" ? 36 : 48,
+    paddingBottom: 16,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
+    elevation: 4,
+    shadowColor: "#6bbe92",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+  },
+  headerIcon: {
+    padding: 6,
+  },
+  headerTitle: {
+    color: "#fff",
+    fontSize: 20,
+    fontWeight: "700",
+    fontFamily: SANS_SERIF,
+  flex: 1,
+  textAlign: "left",
+  marginLeft: 2,
+  },
+  searchBarWrap: {
+    backgroundColor: "#fff",
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: "#e6f2ec",
+  },
+  searchBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#f3f7f5",
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: SANS_SERIF,
+    color: "#222",
+  },
+  dateTag: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    backgroundColor: "#f3f7f5",
+    borderRadius: 16,
+    marginRight: 8,
+    marginBottom: 4,
+  },
+  dateTagActive: {
+    backgroundColor: "#6bbe92",
+  },
+  dateTagText: {
+    color: "#222",
+    fontWeight: "500",
+    fontFamily: SANS_SERIF,
+    fontSize: 13,
+  },
+  dateTagTextActive: {
+    color: "#fff",
+    fontWeight: "700",
+  },
+  dayTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#222",
+    marginTop: 18,
+    marginBottom: 4,
+    fontFamily: SANS_SERIF,
+  },
+  typeTitle: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#6bbe92",
+    marginBottom: 8,
+    fontFamily: SANS_SERIF,
+  },
+  matchCard: {
+    backgroundColor: "#fff",
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 14,
+    elevation: 2,
+    shadowColor: "#6bbe92",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+  },
+  leagueName: {
+    fontWeight: "700",
+    color: "#444",
+    fontSize: 14,
+    fontFamily: SANS_SERIF,
+  },
+  dot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: "#6bbe92",
+    marginHorizontal: 8,
+  },
+  matchTime: {
+    fontWeight: "700",
+    color: "#222",
+    fontSize: 15,
+    fontFamily: SANS_SERIF,
+  },
+  status: {
+    fontWeight: "700",
+    fontSize: 13,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    overflow: "hidden",
+    fontFamily: SANS_SERIF,
+  },
+  statusLive: {
+    backgroundColor: "#ff5252",
+    color: "#fff",
+  },
+  statusUpcoming: {
+    backgroundColor: "#e6f2ec",
+    color: "#6bbe92",
+  },
+  statusFinished: {
+    backgroundColor: "#e0e0e0",
+    color: "#222",
+  },
+  teamsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  teamInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
+  teamLogo: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#e6f2ec",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 8,
+  },
+  teamName: {
+    fontWeight: "600",
+    fontSize: 15,
+    color: "#222",
+    fontFamily: SANS_SERIF,
+  },
+  score: {
+    fontWeight: "700",
+    fontSize: 18,
+    color: "#6bbe92",
+    marginHorizontal: 12,
+    minWidth: 40,
+    textAlign: "center",
+    fontFamily: SANS_SERIF,
+  },
+  matchMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 6,
+  },
+  stadium: {
+    color: "#888",
+    fontSize: 13,
+    fontFamily: SANS_SERIF,
+    marginRight: 8,
+  },
+  channelBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#e6f2ec",
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginRight: 8,
+  },
+  channelText: {
+    color: "#6bbe92",
+    fontSize: 13,
+    marginLeft: 4,
+    fontFamily: SANS_SERIF,
+  },
+  filterOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.18)",
+    justifyContent: "flex-end",
+  },
+  filterPanel: {
+    backgroundColor: "#fff",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    minHeight: "60%",
+    elevation: 8,
+  },
+  filterTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#222",
+    fontFamily: SANS_SERIF,
+  },
+  filterGroupTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#6bbe92",
+    marginTop: 12,
+    marginBottom: 6,
+    fontFamily: SANS_SERIF,
+  },
+  filterGroupRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginBottom: 8,
+  },
+  filterChip: {
+    backgroundColor: "#f3f7f5",
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginRight: 8,
+    marginBottom: 8,
+  },
+  filterInput: {
+    backgroundColor: "#f3f7f5",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 14,
+    fontFamily: SANS_SERIF,
+    marginBottom: 8,
+    color: "#222",
+  },
+  applyBtn: {
+    flex: 1,
+    backgroundColor: "#6bbe92",
+    borderRadius: 16,
+    alignItems: "center",
+    paddingVertical: 12,
+    marginRight: 8,
+  },
+  resetBtn: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: "#6bbe92",
+    borderRadius: 16,
+    alignItems: "center",
+    paddingVertical: 12,
+    marginLeft: 8,
+    backgroundColor: "#fff",
+  },
+});

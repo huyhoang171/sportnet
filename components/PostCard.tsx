@@ -7,7 +7,8 @@ import {
   View,
   StyleSheet,
   Dimensions,
-  Alert
+  Alert,
+  Platform
 } from 'react-native';
 import { styles } from '../app/styles/PostCardStyles';
 import ImageViewer from './ImageViewer';
@@ -383,41 +384,74 @@ export default function PostCard({
 
         {imageCount >= 4 && (
           <View style={modernStyles.gridContainer}>
-            {imagesToDisplay.slice(0, 4).map((image, index) => (
+            <View style={[modernStyles.gridImageWrapper, modernStyles.gridTopLeft]}>
               <TouchableOpacity
-                key={image.Id}
-                style={[
-                  modernStyles.gridImageWrapper,
-                  index === 0 && modernStyles.gridTopLeft,
-                  index === 1 && modernStyles.gridTopRight,
-                  index === 2 && modernStyles.gridBottomLeft,
-                  index === 3 && modernStyles.gridBottomRight,
-                ]}
-                onPress={() => handleImagePress(index)}
+                onPress={() => handleImagePress(0)}
                 activeOpacity={0.95}
+                style={{ flex: 1 }}
               >
                 <Image
-                  source={{ uri: image.Url }}
+                  source={{ uri: imagesToDisplay[0].Url }}
+                  style={modernStyles.gridImage}
+                  resizeMode="cover"
+                />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[modernStyles.gridImageWrapper, modernStyles.gridTopRight]}>
+              <TouchableOpacity
+                onPress={() => handleImagePress(1)}
+                activeOpacity={0.95}
+                style={{ flex: 1 }}
+              >
+                <Image
+                  source={{ uri: imagesToDisplay[1].Url }}
+                  style={modernStyles.gridImage}
+                  resizeMode="cover"
+                />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[modernStyles.gridImageWrapper, modernStyles.gridBottomLeft]}>
+              <TouchableOpacity
+                onPress={() => handleImagePress(2)}
+                activeOpacity={0.95}
+                style={{ flex: 1 }}
+              >
+                <Image
+                  source={{ uri: imagesToDisplay[2].Url }}
+                  style={modernStyles.gridImage}
+                  resizeMode="cover"
+                />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[modernStyles.gridImageWrapper, modernStyles.gridBottomRight]}>
+              <TouchableOpacity
+                onPress={() => handleImagePress(3)}
+                activeOpacity={0.95}
+                style={{ flex: 1, position: 'relative' }}
+              >
+                <Image
+                  source={{ uri: imagesToDisplay[3].Url }}
                   style={modernStyles.gridImage}
                   resizeMode="cover"
                 />
 
-                {index === 3 && imageCount > 4 && (
+                {imageCount > 4 && (
                   <View style={modernStyles.moreImagesOverlay}>
                     <Text style={modernStyles.moreImagesText}>+{imageCount - 4}</Text>
                     <Text style={modernStyles.moreImagesSubText}>more</Text>
                   </View>
                 )}
 
-                {index === 3 && (
-                  <View style={modernStyles.imageOverlay}>
-                    <View style={modernStyles.expandIcon}>
-                      <Ionicons name="expand-outline" size={14} color="white" />
-                    </View>
+                <View style={modernStyles.imageOverlay}>
+                  <View style={modernStyles.expandIcon}>
+                    <Ionicons name="expand-outline" size={14} color="white" />
                   </View>
-                )}
+                </View>
               </TouchableOpacity>
-            ))}
+            </View>
           </View>
         )}
 
@@ -467,7 +501,7 @@ export default function PostCard({
               <Text style={styles.postTime}>{postTime}</Text>
             </View>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={modernStyles.headerRightActions}>
             {/* Chỉ hiển thị nút follow khi không phải là bài viết của người dùng hiện tại */}
             {currentUser?.id && userId && currentUser.id !== userId && (
               <TouchableOpacity
@@ -484,15 +518,19 @@ export default function PostCard({
                     color={isFollowing ? "#65676B" : "#4CAF50"}
                   />
                 </View>
-                <Text style={[
-                  modernStyles.followButtonText,
-                  isFollowing && modernStyles.followingButtonText
-                ]}>
+                <Text 
+                  style={[
+                    modernStyles.followButtonText,
+                    isFollowing && modernStyles.followingButtonText
+                  ]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
                   {isFollowing ? "Đang theo dõi" : "Theo dõi"}
                 </Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity onPress={onMenuPress}>
+            <TouchableOpacity style={modernStyles.menuButton} onPress={onMenuPress}>
               <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
             </TouchableOpacity>
           </View>
@@ -583,7 +621,7 @@ export default function PostCard({
         onClose={() => setShareModalVisible(false)}
         post={{
           id: id,
-          title: postContent,
+          title: postTitle,
           author: userName,
           avatar: userAvatar || 'https://i.pravatar.cc/150?img=1',
           image: postImage,
@@ -606,60 +644,71 @@ const modernStyles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 12,
+    paddingTop: 8,
     paddingBottom: 4,
+    paddingHorizontal: 4,
     marginTop: 8,
     borderTopWidth: 0.5,
     borderTopColor: '#E4E6EA',
+    minHeight: 48,
   },
 
   leftActions: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    justifyContent: 'flex-start',
   },
 
   rightActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
   },
 
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    marginRight: 8,
-    borderRadius: 20,
-    minHeight: 36,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    marginRight: 4,
+    borderRadius: 18,
+    minHeight: 32,
     backgroundColor: 'transparent',
-    shadowColor: 'transparent',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0,
-    shadowRadius: 0,
-    elevation: 0,
+    justifyContent: 'center',
   },
 
   iconContainer: {
-    marginRight: 6,
-    padding: 2,
-    borderRadius: 50,
+    marginRight: 4,
+    padding: 4,
+    borderRadius: 16,
+    minWidth: 24,
+    minHeight: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   iconContainerComment: {
-    padding: 2,
-    borderRadius: 50,
+    padding: 4,
+    borderRadius: 16,
+    marginRight: 4,
+    minWidth: 24,
+    minHeight: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   likedContainer: {
     backgroundColor: 'rgba(255, 48, 64, 0.1)',
-    transform: [{ scale: 1.1 }],
+    borderRadius: 16,
+    // Loại bỏ transform để tránh chồng lấp trên Android
   },
 
   actionText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '500',
     color: '#65676B',
-    letterSpacing: 0.2,
-    marginLeft: 4,
+    letterSpacing: 0.1,
+    marginLeft: 2,
+    flexShrink: 1,
   },
 
   likedText: {
@@ -668,9 +717,13 @@ const modernStyles = StyleSheet.create({
   },
 
   shareButton: {
-    padding: 8,
-    borderRadius: 20,
+    padding: 6,
+    borderRadius: 18,
     backgroundColor: 'transparent',
+    minHeight: 32,
+    minWidth: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
   actionButtonPressed: {
@@ -699,34 +752,85 @@ const modernStyles = StyleSheet.create({
   },
 
   // Follow Button Styles
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    maxWidth: '50%', // Tăng lên để chứa nút "Đang theo dõi"
+    flexShrink: 0, // Không cho phép co lại
+  },
+  menuButton: {
+    // padding: 6,
+    // marginLeft: 6,
+    marginRight: -15,
+    borderRadius: 16,
+    minHeight: 32,
+    minWidth: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0, // Đảm bảo nút menu không bị co lại
+  },
   followButton: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 18,
+    paddingHorizontal: 8,
+    borderRadius: 16,
     backgroundColor: '#E8F5E9',
     borderWidth: 1,
     borderColor: '#4CAF50',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
+    minHeight: 28,
+    marginRight: 6,
+    flexShrink: 0, // Không cho phép co lại để tránh text wrap
+    ...Platform.select({
+      ios: {
+        maxWidth: 140,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
+      },
+      android: {
+        maxWidth: 110, // Tăng lên để chứa "Đang theo dõi"
+        elevation: 1,
+        
+      },
+    }),
   },
   followingButton: {
     backgroundColor: '#F5F6F5',
     borderColor: '#E4E6EA',
+    ...Platform.select({
+      ios: {
+        maxWidth: 140,
+      },
+      android: {
+        maxWidth: 120, // Tăng thêm cho trạng thái following
+        marginLeft: 18,
+        paddingHorizontal: 6,
+      },
+    }),
+
   },
   followIconContainer: {
-    marginRight: 6,
-    padding: 2,
+    marginRight: 4,
+    padding: 1,
     borderRadius: 50,
   },
   followButtonText: {
-    fontSize: 13,
     fontWeight: '500',
-    color: '#4CAF50',
+    flexShrink: 0, // Không cho phép text bị co lại
+    textAlign: 'center',
+    ...Platform.select({
+      ios: {
+        fontSize: 11,
+        color: '#4CAF50',
+      },
+      android: {
+        fontSize: 10, // Nhỏ hơn trên Android
+        color: '#4CAF50',
+      },
+    }),
   },
   followingButtonText: {
     color: '#65676B',
@@ -746,10 +850,10 @@ const modernStyles = StyleSheet.create({
   twoImageContainer: {
     flexDirection: 'row',
     height: 240,
-    gap: 3,
+    justifyContent: 'space-between',
   },
   twoImageWrapper: {
-    flex: 1,
+    width: '49%',
     position: 'relative',
     borderRadius: 12,
     overflow: 'hidden',
@@ -762,10 +866,10 @@ const modernStyles = StyleSheet.create({
   threeImageContainer: {
     flexDirection: 'row',
     height: 220,
-    gap: 3,
+    justifyContent: 'space-between',
   },
   threeMainImageWrapper: {
-    flex: 2,
+    width: '65%',
     borderRadius: 12,
     overflow: 'hidden',
   },
@@ -774,12 +878,11 @@ const modernStyles = StyleSheet.create({
     height: '100%',
   },
   threeSideContainer: {
-    flex: 1,
-    gap: 3,
-    marginLeft: 3,
+    width: '33%',
+    justifyContent: 'space-between',
   },
   threeSideImageWrapper: {
-    flex: 1,
+    height: '49%',
     position: 'relative',
     borderRadius: 12,
     overflow: 'hidden',
@@ -791,38 +894,35 @@ const modernStyles = StyleSheet.create({
 
   gridContainer: {
     height: 300,
-    gap: 3,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
   },
   gridImageWrapper: {
-    position: 'absolute',
     overflow: 'hidden',
+    marginBottom: 3,
   },
   gridTopLeft: {
-    top: 0,
-    left: 0,
-    width: '49.5%',
-    height: '49.5%',
+    width: '49%',
+    height: 148,
     borderTopLeftRadius: 16,
+    marginRight: '2%',
   },
   gridTopRight: {
-    top: 0,
-    right: 0,
-    width: '49.5%',
-    height: '49.5%',
+    width: '49%',
+    height: 148,
     borderTopRightRadius: 16,
   },
   gridBottomLeft: {
-    bottom: 0,
-    left: 0,
-    width: '49.5%',
-    height: '49.5%',
+    width: '49%',
+    height: 148,
     borderBottomLeftRadius: 16,
+    marginRight: '2%',
   },
   gridBottomRight: {
-    bottom: 0,
-    right: 0,
-    width: '49.5%',
-    height: '49.5%',
+    width: '49%',
+    height: 148,
     borderBottomRightRadius: 16,
   },
   gridImage: {
@@ -897,14 +997,20 @@ const modernStyles = StyleSheet.create({
     paddingVertical: 7,
     paddingHorizontal: 14,
     borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: {
+          width: 0,
+          height: 2,
+        },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+      },
+      android: {
+        elevation: 3,
+      },
+    }),
   },
   viewDetailText: {
     fontSize: 13,

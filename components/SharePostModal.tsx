@@ -15,7 +15,7 @@ import {
     StatusBar
 } from 'react-native';
 import { cacheService } from '../services/cache.service';
-import { getFollowers, getFollowing, sharePostToUsers } from '../services/api.service';
+import { getFollowers, getFollowing, sharePostToUsers, sharePostViaChat } from '../services/api.service';
 
 interface User {
     Id: number;
@@ -180,14 +180,30 @@ const SharePostModal: React.FC<SharePostModalProps> = ({
             return;
         }
 
+        if (!currentUser || !currentUser.id) {
+            Alert.alert('Lỗi', 'Không tìm thấy thông tin người dùng');
+            return;
+        }
+
         try {
             setLoading(true);
             
-            // Use actual API to share post
             const userIds = Array.from(selectedUsers);
-            await sharePostToUsers(post.id, userIds, message);
+            const shareMessage = message || `đã chia sẻ bài viết: ${post.title}`;
+            
+            // ✅ Share post via chat to each selected user
+            const sharePromises = userIds.map(receiverId => 
+                sharePostViaChat(
+                    Number(currentUser.id), 
+                    receiverId, 
+                    Number(post.id), 
+                    shareMessage
+                )
+            );
+            
+            await Promise.all(sharePromises);
 
-            Alert.alert('Thành công', `Đã chia sẻ bài viết đến ${selectedUsers.size} người`, [
+            Alert.alert('Thành công', `Đã chia sẻ bài viết qua tin nhắn đến ${selectedUsers.size} người`, [
                 {
                     text: 'OK',
                     onPress: () => {
@@ -201,8 +217,8 @@ const SharePostModal: React.FC<SharePostModalProps> = ({
                 }
             ]);
         } catch (error) {
-            console.error('Error sharing post:', error);
-            Alert.alert('Lỗi', 'Không thể chia sẻ bài viết');
+            console.error('Error sharing post via chat:', error);
+            Alert.alert('Lỗi', 'Không thể chia sẻ bài viết qua tin nhắn');
         } finally {
             setLoading(false);
         }

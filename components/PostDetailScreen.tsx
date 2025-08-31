@@ -69,6 +69,11 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
     const [selectedImageIndex, setSelectedImageIndex] = useState(0);
     const [shareModalVisible, setShareModalVisible] = useState(false);
     const [expandedComments, setExpandedComments] = useState<Set<number>>(new Set());
+    const [showMoreReplies, setShowMoreReplies] = useState<Set<number>>(new Set());
+    
+    // Constants for reply limits
+    const INITIAL_REPLIES_LIMIT = 3;
+    const MAX_NESTING_LEVEL = 3;
 
     // Load user data and comments when modal opens
     useEffect(() => {
@@ -363,6 +368,50 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
         });
     };
 
+    const toggleShowMoreReplies = (commentId: number) => {
+        setShowMoreReplies(prev => {
+            const newSet = new Set(prev);
+            if (newSet.has(commentId)) {
+                newSet.delete(commentId);
+            } else {
+                newSet.add(commentId);
+            }
+            return newSet;
+        });
+    };
+
+    // Helper function to flatten deeply nested replies into level 3
+    const flattenDeepReplies = (replies: CommentResponse[], currentLevel: number): CommentResponse[] => {
+        if (currentLevel >= MAX_NESTING_LEVEL) {
+            // At max level, flatten all nested replies into this level
+            const flattened: CommentResponse[] = [];
+            
+            const flattenRecursive = (comments: CommentResponse[]) => {
+                comments.forEach(comment => {
+                    // Add comment without its nested replies
+                    flattened.push({
+                        ...comment,
+                        replies: [] // Remove nested structure
+                    });
+                    
+                    // Recursively add any nested replies to the same level
+                    if (comment.replies && comment.replies.length > 0) {
+                        flattenRecursive(comment.replies);
+                    }
+                });
+            };
+            
+            flattenRecursive(replies);
+            return flattened;
+        }
+        
+        // For levels below max, maintain structure but process nested replies
+        return replies.map(reply => ({
+            ...reply,
+            replies: reply.replies ? flattenDeepReplies(reply.replies, currentLevel + 1) : []
+        }));
+    };
+
     const handleSendComment = async () => {
         if (!commentText.trim()) {
             console.log('Cannot send comment - no comment text');
@@ -469,6 +518,13 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                             return newSet;
                         });
                         
+                        // ✅ Auto-show all replies for the comment that received the new reply
+                        setShowMoreReplies(prev => {
+                            const newSet = new Set(prev);
+                            newSet.add(replyingTo.commentId);
+                            return newSet;
+                        });
+                        
                         // Update total comment count for parent component
                         const newTotalComments = getTotalCommentsCount(commentsData) + 1;
                         if (onCommentsUpdated) {
@@ -538,12 +594,21 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
         setCommentText('');
     };
 
-    const renderComment = (comment: CommentResponse, isReply: boolean = false) => {
+    const renderComment = (comment: CommentResponse, isReply: boolean = false, level: number = 1) => {
+        // Apply flattening for deeply nested replies
+        const processedReplies = comment.replies ? flattenDeepReplies(comment.replies, level + 1) : [];
+        
+        // Determine how many replies to show initially
+        const shouldShowMore = showMoreReplies.has(comment.Id);
+        const visibleReplies = shouldShowMore ? processedReplies : processedReplies.slice(0, INITIAL_REPLIES_LIMIT);
+        const hasMoreReplies = processedReplies.length > INITIAL_REPLIES_LIMIT;
+        
         // Debug avatar data for nested replies
         if (isReply) {
             const avatarUrl = getAvatarUrl(comment.account?.Avatar);
             console.log('Rendering reply comment:', {
                 id: comment.Id,
+                level: level,
                 hasAccount: !!comment.account,
                 originalAvatar: comment.account?.Avatar,
                 processedAvatarUrl: avatarUrl,
@@ -553,14 +618,26 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
         }
         
         return (
-        <View key={comment.Id} style={[styles.commentItem, isReply && styles.replyItem]}>
+        <View key={comment.Id} style={[
+            styles.commentItem, 
+            isReply && styles.replyItem,
+            level >= MAX_NESTING_LEVEL && styles.maxLevelReplyItem
+        ]}>
             {/* Avatar với gradient border */}
-            <View style={[styles.avatarContainer, isReply && styles.replyAvatarContainer]}>
+            <View style={[
+                styles.avatarContainer, 
+                isReply && styles.replyAvatarContainer,
+                level >= MAX_NESTING_LEVEL && styles.maxLevelAvatarContainer
+            ]}>
                 <Image
                     source={{ 
                         uri: getAvatarUrl(comment.account?.Avatar)
                     }}
-                    style={[styles.commentAvatar, isReply && styles.replyAvatar]}
+                    style={[
+                        styles.commentAvatar, 
+                        isReply && styles.replyAvatar,
+                        level >= MAX_NESTING_LEVEL && styles.maxLevelAvatar
+                    ]}
                     defaultSource={require('../assets/images/icon.png')}
                     onError={(error) => {
                         if (isReply) {
@@ -575,18 +652,34 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                     }}
                 />
                 {/* Online indicator */}
-                <View style={[styles.onlineIndicator, isReply && styles.replyOnlineIndicator]} />
+                <View style={[
+                    styles.onlineIndicator, 
+                    isReply && styles.replyOnlineIndicator,
+                    level >= MAX_NESTING_LEVEL && styles.maxLevelOnlineIndicator
+                ]} />
             </View>
 
             <View style={styles.commentContent}>
-                <View style={[styles.commentBubble, isReply && styles.replyBubble]}>
+                <View style={[
+                    styles.commentBubble, 
+                    isReply && styles.replyBubble,
+                    level >= MAX_NESTING_LEVEL && styles.maxLevelBubble
+                ]}>
                     <View style={styles.commentHeader}>
-                        <Text style={[styles.commentAuthor, isReply && styles.replyAuthor]}>
+                        <Text style={[
+                            styles.commentAuthor, 
+                            isReply && styles.replyAuthor,
+                            level >= MAX_NESTING_LEVEL && styles.maxLevelAuthor
+                        ]}>
                             {comment.account?.Fullname || comment.account?.User_name || 'Unknown User'}
                         </Text>
                         <Text style={styles.commentTime}>{formatTimeAgo(comment.CreateAt)}</Text>
                     </View>
-                    <Text style={[styles.commentText, isReply && styles.replyText]}>{comment.Content}</Text>
+                    <Text style={[
+                        styles.commentText, 
+                        isReply && styles.replyText,
+                        level >= MAX_NESTING_LEVEL && styles.maxLevelText
+                    ]}>{comment.Content}</Text>
                 </View>
 
                 <View style={styles.commentActions}>
@@ -619,16 +712,15 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                         <Ionicons name="chatbubble-outline" size={14} color="#888" />
                         <Text style={styles.commentActionText}>Trả lời</Text>
                     </TouchableOpacity>
-
-                    {/* More actions button */}
-                    <TouchableOpacity style={styles.commentMoreButton} activeOpacity={0.7}>
-                        <Ionicons name="ellipsis-horizontal" size={14} color="#888" />
-                    </TouchableOpacity>
                 </View>
 
-                {/* Render replies với design hiện đại - cho tất cả comment */}
-                {comment.replies && comment.replies.length > 0 && (
-                    <View style={[styles.repliesContainer, isReply && styles.nestedRepliesContainer]}>
+                {/* Render replies with max 3 levels */}
+                {processedReplies && processedReplies.length > 0 && (
+                    <View style={[
+                        styles.repliesContainer, 
+                        isReply && styles.nestedRepliesContainer,
+                        level >= MAX_NESTING_LEVEL && styles.maxLevelRepliesContainer
+                    ]}>
                         <TouchableOpacity 
                             style={styles.repliesHeader}
                             onPress={() => toggleCommentExpansion(comment.Id)}
@@ -637,7 +729,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                             <View style={styles.repliesLine} />
                             <View style={styles.repliesHeaderContent}>
                                 <Text style={styles.repliesCountText}>
-                                    {comment.replies.length} phản hồi
+                                    {processedReplies.length} phản hồi
                                 </Text>
                                 <Ionicons 
                                     name={expandedComments.has(comment.Id) ? "chevron-up" : "chevron-down"} 
@@ -646,11 +738,38 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                 />
                             </View>
                         </TouchableOpacity>
-                        {expandedComments.has(comment.Id) && comment.replies.map((reply) => (
-                            <View key={reply.Id} style={styles.replyWrapper}>
-                                {renderComment(reply, true)}
-                            </View>
-                        ))}
+                        
+                        {expandedComments.has(comment.Id) && (
+                            <>
+                                {visibleReplies.map((reply) => (
+                                    <View key={reply.Id} style={styles.replyWrapper}>
+                                        {renderComment(reply, true, level + 1)}
+                                    </View>
+                                ))}
+                                
+                                {/* Show More/Less button */}
+                                {hasMoreReplies && expandedComments.has(comment.Id) && (
+                                    <TouchableOpacity
+                                        style={styles.showMoreRepliesButton}
+                                        onPress={() => toggleShowMoreReplies(comment.Id)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <View style={styles.showMoreRepliesLine} />
+                                        <Text style={styles.showMoreRepliesText}>
+                                            {shouldShowMore 
+                                                ? 'Ẩn bớt trả lời' 
+                                                : `Xem thêm ${processedReplies.length - INITIAL_REPLIES_LIMIT} trả lời`
+                                            }
+                                        </Text>
+                                        <Ionicons 
+                                            name={shouldShowMore ? "chevron-up" : "chevron-down"} 
+                                            size={14} 
+                                            color="#666" 
+                                        />
+                                    </TouchableOpacity>
+                                )}
+                            </>
+                        )}
                     </View>
                 )}
             </View>
@@ -831,7 +950,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                 <Text style={styles.loadingText}>Đang tải bình luận...</Text>
                             </View>
                         ) : commentsData.length > 0 ? (
-                            commentsData.map((comment) => renderComment(comment))
+                            commentsData.map((comment) => renderComment(comment, false, 1))
                         ) : (
                             <View style={styles.noCommentsContainer}>
                                 <Text style={styles.noCommentsText}>Chưa có bình luận nào</Text>
@@ -1127,7 +1246,7 @@ const styles = StyleSheet.create({
     },
 
     actionText: {
-        fontSize: 12,
+        fontSize: 10,
         color: '#666',
         fontWeight: '500',
         textAlign: 'center',
@@ -1295,7 +1414,7 @@ const styles = StyleSheet.create({
     },
 
     replyAuthor: {
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: '600',
         color: '#0b0b0bff',
     },
@@ -1355,13 +1474,6 @@ const styles = StyleSheet.create({
 
     likedCommentText: {
         color: '#FF6B6B',
-    },
-
-    commentMoreButton: {
-        padding: 8,
-        borderRadius: 12,
-        backgroundColor: 'rgba(142, 142, 147, 0.1)',
-        marginLeft: 'auto',
     },
 
     repliesContainer: {
@@ -1546,6 +1658,76 @@ const styles = StyleSheet.create({
         backgroundColor: '#F0F8FF',
         borderBottomWidth: 1,
         borderBottomColor: '#E0E0E0',
+    },
+
+    // Max level (level 3) reply styles
+    maxLevelReplyItem: {
+        marginLeft: 0, // Prevent further indentation
+    },
+
+    maxLevelAvatarContainer: {
+        width: 28,
+        height: 28,
+    },
+
+    maxLevelAvatar: {
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+    },
+
+    maxLevelOnlineIndicator: {
+        width: 6,
+        height: 6,
+        bottom: -1,
+        right: -1,
+    },
+
+    maxLevelBubble: {
+        backgroundColor: '#F8F9FA',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+    },
+
+    maxLevelAuthor: {
+        fontSize: 12,
+        fontWeight: '600',
+    },
+
+    maxLevelText: {
+        fontSize: 13,
+        lineHeight: 18,
+    },
+
+    maxLevelRepliesContainer: {
+        marginLeft: 0,
+        paddingLeft: 4,
+        borderLeftWidth: 1,
+        borderLeftColor: '#DDD',
+    },
+
+    // Show more replies button
+    showMoreRepliesButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        marginTop: 4,
+        marginBottom: 8,
+    },
+
+    showMoreRepliesLine: {
+        flex: 1,
+        height: 1,
+        backgroundColor: '#E0E0E0',
+        marginRight: 8,
+    },
+
+    showMoreRepliesText: {
+        fontSize: 12,
+        color: '#666',
+        fontWeight: '500',
+        marginRight: 4,
     },
 });
 

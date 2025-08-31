@@ -1,5 +1,5 @@
 // URL Helper utilities for handling backend URL changes
-const CURRENT_BASE_URL = 'http://10.10.30.197:3000'; // ✅ Sync with api.service.ts
+import { API_BASE_URL } from '@/services/api.service';
 
 export const getImageUrl = (imagePath: string | null | undefined): string => {
     if (!imagePath) {
@@ -13,14 +13,14 @@ export const getImageUrl = (imagePath: string | null | undefined): string => {
             // Extract the path part and use new base URL
             const pathMatch = imagePath.match(/\/uploads\/.*$/);
             if (pathMatch) {
-                return `${CURRENT_BASE_URL}${pathMatch[0]}`;
+                return `${API_BASE_URL}${pathMatch[0]}`;
             }
         }
         return imagePath;
     }
     
     // If relative path, prepend current base URL
-    return `${CURRENT_BASE_URL}${imagePath}`;
+    return `${API_BASE_URL}${imagePath}`;
 };
 
 export const getAvatarUrl = (avatarPath: string | null | undefined): string => {
