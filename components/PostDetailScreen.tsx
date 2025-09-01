@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     Image, KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView,
     StatusBar,
@@ -7,22 +7,33 @@ import {
     Text,
     TextInput,
     TouchableOpacity,
-    View
+    View,
+    Alert,
+    ActivityIndicator
 } from 'react-native';
-
-interface Comment {
-    id: string;
-    author: string;
-    avatar: string;
-    content: string;
-    timeAgo: string;
-    likes: number;
-    isLiked: boolean;
-}
+import {
+    createComment,
+    getCommentsByPostId,
+    likeComment,
+    unlikeComment,
+    replyToComment,
+    updateComment,
+    deleteComment,
+    CommentResponse,
+    likePost,
+    unlikePost,
+    checkUserLikedPost,
+    checkUserLikedComment
+} from '../services/api.service';
+import { cacheService } from '../services/cache.service';
+import { getAvatarUrl } from '../utils/urlHelper';
+import ImageViewer from './ImageViewer';
+import SharePostModal from './SharePostModal';
 
 interface PostDetailScreenProps {
     visible: boolean;
     onClose: () => void;
+    onCommentsUpdated?: (newCount: number) => void; // Add callback for comment updates
     post: {
         id: string;
         author: string;
@@ -30,75 +41,742 @@ interface PostDetailScreenProps {
         timeAgo: string;
         title: string;
         content: string;
-        image: string;
+        image?: string; // Legacy support
+        images?: { Id: number; Url: string; Order: number }[]; // New multiple images
         likes: number;
         comments: number;
         sport: string;
         topic: string;
         location: string;
+        isLiked?: boolean; // Current user like status
     };
 }
 
 const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
     visible,
     onClose,
+    onCommentsUpdated,
     post
 }) => {
     const [commentText, setCommentText] = useState('');
-    const [isLiked, setIsLiked] = useState(false);
+    const [isLiked, setIsLiked] = useState(post.isLiked || false);
     const [likesCount, setLikesCount] = useState(post.likes);
-    const [commentsData, setCommentsData] = useState<Comment[]>([
-        {
-            id: '1',
-            author: 'Toàn Minh Khang',
-            avatar: 'https://i.pravatar.cc/150?img=5',
-            content: 'Mình có hứng thú tham gia. Sân ở đâu vậy bạn?',
-            timeAgo: '1 giờ trước',
-            likes: 3,
-            isLiked: false,
-        },
-        {
-            id: '2',
-            author: 'Lê Thị Hương',
-            avatar: 'https://i.pravatar.cc/150?img=9',
-            content: 'Cho mình hỏi thời gian bắt đầu bao nhiêu không?',
-            timeAgo: '45 phút trước',
-            likes: 1,
-            isLiked: false,
+    const [commentsData, setCommentsData] = useState<CommentResponse[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [currentUser, setCurrentUser] = useState<any>(null);
+    const [replyingTo, setReplyingTo] = useState<{ commentId: number, authorName: string } | null>(null);
+    const [imageViewerVisible, setImageViewerVisible] = useState(false);
+    const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+    const [shareModalVisible, setShareModalVisible] = useState(false);
+    const [expandedComments, setExpandedComments] = useState<Set<number>>(new Set());
+    const [showMoreReplies, setShowMoreReplies] = useState<Set<number>>(new Set());
+    
+    // Constants for reply limits
+    const INITIAL_REPLIES_LIMIT = 3;
+    const MAX_NESTING_LEVEL = 3;
+
+    // Load user data and comments when modal opens
+    useEffect(() => {
+        if (visible) {
+            loadUserData();
+            loadComments();
         }
-    ]);
+    }, [visible]);
 
-    const handleLike = () => {
-        setIsLiked(!isLiked);
-        setLikesCount(isLiked ? likesCount - 1 : likesCount + 1);
+    const loadUserData = async () => {
+        try {
+            const userData = await cacheService.getUserData();
+            console.log('=== USER DATA DEBUG ===');
+            console.log('Raw user data from cache:', JSON.stringify(userData, null, 2));
+            console.log('User ID from cache:', userData?.id);
+            console.log('User ID type from cache:', typeof userData?.id);
+            setCurrentUser(userData);
+        } catch (error) {
+            console.error('Error loading user data:', error);
+        }
     };
 
-    const handleCommentLike = (commentId: string) => {
-        setCommentsData(prevComments =>
-            prevComments.map(comment =>
-                comment.id === commentId
-                    ? {
-                        ...comment,
-                        isLiked: !comment.isLiked,
-                        likes: comment.isLiked ? comment.likes - 1 : comment.likes + 1
+    // Check user like status for post
+    useEffect(() => {
+        const checkLikeStatus = async () => {
+            if (currentUser?.id && post.id) {
+                try {
+                    const response = await checkUserLikedPost(Number(post.id), currentUser.id);
+                    if (response.success) {
+                        setIsLiked(response.data?.hasLiked || false);
                     }
-                    : comment
-            )
-        );
+                } catch (error) {
+                    console.error('Error checking like status:', error);
+                }
+            }
+        };
+
+        checkLikeStatus();
+    }, [currentUser, post.id]);
+    const getTopicLabel = (topicId: string): string => {
+        const topicMap: { [key: string]: string } = {
+            'find-friends': 'Tìm bạn',
+            'tournament': 'Giải đấu',
+            'recruitment': 'Tuyển thành viên'
+        };
+        return topicMap[topicId] || topicId || 'Khác';
+    };
+    // ✅ Helper function to count total comments including nested replies (recursive)
+    const getTotalCommentsCount = (comments: CommentResponse[]): number => {
+        return comments.reduce((total, comment) => {
+            // Count the comment itself
+            let count = 1;
+            
+            // Recursively count all nested replies
+            if (comment.replies && comment.replies.length > 0) {
+                count += getTotalCommentsCount(comment.replies);
+            }
+            
+            return total + count;
+        }, 0);
     };
 
-    const handleReply = (commentId: string, authorName: string) => {
+    const loadComments = async () => {
+        try {
+            setLoading(true);
+            console.log('Loading comments for post ID:', post.id);
+            const response = await getCommentsByPostId(parseInt(post.id));
+            console.log('Comment API response:', response);
+            if (response.success && response.data) {
+                // ✅ Debug log để kiểm tra cấu trúc replies đệ quy
+                console.log('=== DEBUG COMMENT STRUCTURE (CLIENT) ===');
+                response.data.forEach((comment, index) => {
+                    console.log(`Comment ${index + 1}:`, {
+                        id: comment.Id,
+                        content: comment.Content,
+                        hasReplies: !!comment.replies,
+                        repliesCount: comment.replies ? comment.replies.length : 0
+                    });
+                    
+                    const logReplies = (replies: any[], level = 1) => {
+                        if (!replies) return;
+                        replies.forEach((reply, replyIndex) => {
+                            const indent = '  '.repeat(level);
+                            console.log(`${indent}Reply ${replyIndex + 1}:`, {
+                                id: reply.Id,
+                                content: reply.Content,
+                                parentId: reply.Parent_id,
+                                hasNestedReplies: !!reply.replies,
+                                nestedRepliesCount: reply.replies ? reply.replies.length : 0
+                            });
+                            
+                            if (reply.replies && reply.replies.length > 0) {
+                                logReplies(reply.replies, level + 1);
+                            }
+                        });
+                    };
+                    
+                    if (comment.replies && comment.replies.length > 0) {
+                        logReplies(comment.replies);
+                    }
+                });
+                console.log('=== END DEBUG ===');
+                
+                setCommentsData(response.data);
+                
+                // ✅ Calculate total comments including nested replies (recursive)
+                const totalComments = getTotalCommentsCount(response.data);
+                console.log('Comments loaded successfully:', response.data.length, 'parent comments,', totalComments, 'total comments');
+                
+                // Notify parent component about total comment count update
+                if (onCommentsUpdated) {
+                    onCommentsUpdated(totalComments);
+                }
+            } else {
+                console.error('Failed to load comments - API returned:', response);
+            }
+        } catch (error: any) {
+            console.error('Error loading comments:', error);
+            console.error('Error details:', {
+                message: error?.message,
+                status: error?.response?.status,
+                statusText: error?.response?.statusText,
+                data: error?.response?.data,
+                url: error?.config?.url,
+                method: error?.config?.method
+            });
+            Alert.alert('Lỗi tải bình luận', `Không thể tải bình luận: ${error?.message || 'Unknown error'}\nStatus: ${error?.response?.status || 'Unknown'}`);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const formatTimeAgo = (dateString: string): string => {
+        const date = new Date(dateString);
+        const now = new Date();
+        const diff = now.getTime() - date.getTime();
+
+        const minutes = Math.floor(diff / (1000 * 60));
+        const hours = Math.floor(diff / (1000 * 60 * 60));
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+
+        if (minutes < 60) {
+            return `${minutes} phút trước`;
+        } else if (hours < 24) {
+            return `${hours} giờ trước`;
+        } else {
+            return `${days} ngày trước`;
+        }
+    };
+
+    const handleLike = async () => {
+        try {
+            if (!currentUser?.id) {
+                Alert.alert('Đăng nhập', 'Vui lòng đăng nhập để like bài viết');
+                return;
+            }
+
+            const postId = Number(post.id);
+            const userId = currentUser.id;
+
+            console.log(`${isLiked ? 'Unliking' : 'Liking'} post:`, postId);
+            
+            const response = isLiked 
+                ? await unlikePost(postId, userId)
+                : await likePost(postId, userId);
+                
+            console.log('Post like response:', response);
+            
+            if (response.success) {
+                setIsLiked(!isLiked);
+                setLikesCount(isLiked ? likesCount - 1 : likesCount + 1);
+                console.log(`Post ${isLiked ? 'unliked' : 'liked'} successfully`);
+            } else {
+                console.error('Failed to like/unlike post:', response);
+                Alert.alert('Lỗi', response.message || 'Không thể thực hiện thao tác');
+            }
+        } catch (error: any) {
+            console.error('Error in handleLike:', error);
+            Alert.alert('Lỗi', `Không thể thực hiện thao tác: ${error?.message || 'Unknown error'}`);
+        }
+    };
+
+    const handleCommentLike = async (commentId: number) => {
+        try {
+            if (!currentUser?.id) {
+                Alert.alert('Đăng nhập', 'Vui lòng đăng nhập để like bình luận');
+                return;
+            }
+
+            // Find the comment to check current like status
+            const findComment = (comments: CommentResponse[]): CommentResponse | null => {
+                for (const comment of comments) {
+                    if (comment.Id === commentId) return comment;
+                    if (comment.replies) {
+                        const found = findComment(comment.replies);
+                        if (found) return found;
+                    }
+                }
+                return null;
+            };
+
+            const comment = findComment(commentsData);
+            if (!comment) return;
+
+            const isLiked = comment.likes?.some(like => like.User_id === currentUser.id);
+            
+            console.log(`${isLiked ? 'Unliking' : 'Liking'} comment:`, commentId);
+            
+            const response = isLiked 
+                ? await unlikeComment(commentId, currentUser.id)
+                : await likeComment(commentId, currentUser.id);
+                
+            console.log('Comment like response:', response);
+            
+            if (response.success) {
+                // ✅ Update local state instead of reloading all comments
+                setCommentsData(prevComments => {
+                    const updateCommentLikes = (comments: CommentResponse[]): CommentResponse[] => {
+                        return comments.map(comment => {
+                            if (comment.Id === commentId) {
+                                // Update the specific comment
+                                const updatedLikes = isLiked 
+                                    ? comment.likes?.filter(like => like.User_id !== currentUser.id) || []
+                                    : [...(comment.likes || []), { 
+                                        Id: Date.now(), // Temporary ID
+                                        User_id: currentUser.id, 
+                                        Comment_id: commentId,
+                                        account: { 
+                                            Id: currentUser.id, 
+                                            Fullname: currentUser.fullname || currentUser.user_name, 
+                                            User_name: currentUser.user_name,
+                                            Avatar: currentUser.avatar
+                                        } 
+                                    }];
+                                
+                                return {
+                                    ...comment,
+                                    likes: updatedLikes,
+                                    Like_count: isLiked ? Math.max(0, comment.Like_count - 1) : comment.Like_count + 1
+                                };
+                            }
+                            
+                            // Update replies if the comment has any
+                            if (comment.replies && comment.replies.length > 0) {
+                                return {
+                                    ...comment,
+                                    replies: updateCommentLikes(comment.replies)
+                                };
+                            }
+                            
+                            return comment;
+                        });
+                    };
+                    
+                    return updateCommentLikes(prevComments);
+                });
+                
+                console.log(`Comment ${isLiked ? 'unliked' : 'liked'} successfully - updated locally`);
+            } else {
+                console.error('Failed to like/unlike comment:', response);
+                Alert.alert('Lỗi', response.message || 'Không thể thực hiện thao tác');
+            }
+        } catch (error: any) {
+            console.error('Error in handleCommentLike:', error);
+            Alert.alert('Lỗi', `Không thể thực hiện thao tác: ${error?.message || 'Unknown error'}`);
+        }
+    };
+
+    const handleReply = (commentId: number, authorName: string) => {
+        setReplyingTo({ commentId, authorName });
         setCommentText(`@${authorName} `);
     };
 
-    const handleSendComment = () => {
-        if (commentText.trim()) {
-            // Logic để gửi comment
-            console.log('Sending comment:', commentText);
-            setCommentText('');
+    const handleShare = () => {
+        setShareModalVisible(true);
+    };
+
+    const handleShareComplete = () => {
+        setShareModalVisible(false);
+        Alert.alert('Thành công', 'Đã chia sẻ bài viết!');
+    };
+
+    const toggleCommentExpansion = (commentId: number) => {
+        setExpandedComments(prev => {
+            const newSet = new Set(prev);
+            if (newSet.has(commentId)) {
+                newSet.delete(commentId);
+            } else {
+                newSet.add(commentId);
+            }
+            return newSet;
+        });
+    };
+
+    const toggleShowMoreReplies = (commentId: number) => {
+        setShowMoreReplies(prev => {
+            const newSet = new Set(prev);
+            if (newSet.has(commentId)) {
+                newSet.delete(commentId);
+            } else {
+                newSet.add(commentId);
+            }
+            return newSet;
+        });
+    };
+
+    // Helper function to flatten deeply nested replies into level 3
+    const flattenDeepReplies = (replies: CommentResponse[], currentLevel: number): CommentResponse[] => {
+        if (currentLevel >= MAX_NESTING_LEVEL) {
+            // At max level, flatten all nested replies into this level
+            const flattened: CommentResponse[] = [];
+            
+            const flattenRecursive = (comments: CommentResponse[]) => {
+                comments.forEach(comment => {
+                    // Add comment without its nested replies
+                    flattened.push({
+                        ...comment,
+                        replies: [] // Remove nested structure
+                    });
+                    
+                    // Recursively add any nested replies to the same level
+                    if (comment.replies && comment.replies.length > 0) {
+                        flattenRecursive(comment.replies);
+                    }
+                });
+            };
+            
+            flattenRecursive(replies);
+            return flattened;
+        }
+        
+        // For levels below max, maintain structure but process nested replies
+        return replies.map(reply => ({
+            ...reply,
+            replies: reply.replies ? flattenDeepReplies(reply.replies, currentLevel + 1) : []
+        }));
+    };
+
+    const handleSendComment = async () => {
+        if (!commentText.trim()) {
+            console.log('Cannot send comment - no comment text');
+            return;
+        }
+
+        if (!currentUser) {
+            console.log('Cannot send comment - no current user');
+            Alert.alert('Lỗi', 'Vui lòng đăng nhập để bình luận');
+            return;
+        }
+
+        console.log('=== FRONTEND DEBUG ===');
+        console.log('Current user object:', JSON.stringify(currentUser, null, 2));
+        console.log('Current user ID:', currentUser.id);
+        console.log('Current user ID type:', typeof currentUser.id);
+
+        if (!currentUser.id) {
+            console.log('Cannot send comment - no user ID');
+            console.log('Current user object:', currentUser);
+            Alert.alert('Lỗi', 'Không tìm thấy thông tin người dùng. Vui lòng đăng nhập lại.');
+            return;
+        }
+
+        // Ensure userId is a number
+        const userId = Number(currentUser.id);
+        const postId = Number(post.id);
+
+        if (isNaN(userId) || isNaN(postId)) {
+            console.error('Invalid IDs:', { userId, postId, originalUserId: currentUser.id, originalPostId: post.id });
+            Alert.alert('Lỗi', 'Dữ liệu không hợp lệ');
+            return;
+        }
+
+        try {
+            // ✅ Don't set loading state - for instant UI updates
+            console.log('Sending comment with validated data:', {
+                postId,
+                userId,
+                content: commentText,
+                isReply: !!replyingTo,
+                parentId: replyingTo?.commentId
+            });
+
+            if (replyingTo) {
+                // Reply to existing comment
+                console.log('Sending reply to comment:', replyingTo.commentId);
+                const response = await replyToComment({
+                    postId,
+                    userId,
+                    content: commentText,
+                    parentId: replyingTo.commentId
+                });
+
+                console.log('Reply response:', response);
+                if (response.success) {
+                    // ✅ Update local state instead of reloading from API
+                    const newReply = response.data;
+                    if (newReply) {
+                        console.log('Reply created successfully, updating local state...');
+                        
+                        setCommentsData(prevComments => {
+                            let found = false;
+                            // Recursive function to find and update comment at any level
+                            const updateCommentRecursively = (comments: CommentResponse[]): CommentResponse[] => {
+                                return comments.map(comment => {
+                                    // If this is the target comment, add the reply
+                                    if (comment.Id === replyingTo.commentId) {
+                                        console.log('Found target comment, adding reply locally');
+                                        found = true;
+                                        return {
+                                            ...comment,
+                                            replies: [...(comment.replies || []), newReply]
+                                        };
+                                    }
+                                    
+                                    // If this comment has replies, search recursively
+                                    if (comment.replies && comment.replies.length > 0) {
+                                        return {
+                                            ...comment,
+                                            replies: updateCommentRecursively(comment.replies)
+                                        };
+                                    }
+                                    
+                                    return comment;
+                                });
+                            };
+                            
+                            const result = updateCommentRecursively(prevComments);
+                            
+                            if (!found) {
+                                console.warn('⚠️ Target comment not found in local state:', replyingTo.commentId);
+                                console.warn('Available comment IDs:', prevComments.map(c => c.Id));
+                                console.warn('This may indicate a data consistency issue');
+                            }
+                            
+                            return result;
+                        });
+                        
+                        // ✅ Auto-expand the comment that received the reply
+                        setExpandedComments(prev => {
+                            const newSet = new Set(prev);
+                            newSet.add(replyingTo.commentId);
+                            return newSet;
+                        });
+                        
+                        // ✅ Auto-show all replies for the comment that received the new reply
+                        setShowMoreReplies(prev => {
+                            const newSet = new Set(prev);
+                            newSet.add(replyingTo.commentId);
+                            return newSet;
+                        });
+                        
+                        // Update total comment count for parent component
+                        const newTotalComments = getTotalCommentsCount(commentsData) + 1;
+                        if (onCommentsUpdated) {
+                            onCommentsUpdated(newTotalComments);
+                        }
+                    }
+                    
+                    setCommentText('');
+                    setReplyingTo(null);
+                    console.log('Reply sent successfully - updated locally without reload');
+                } else {
+                    console.error('Failed to send reply:', response);
+                    Alert.alert('Lỗi gửi trả lời', response.message || 'Không thể gửi trả lời');
+                }
+            } else {
+                // Create new comment
+                console.log('Creating new comment');
+                const response = await createComment({
+                    postId,
+                    userId,
+                    content: commentText
+                });
+
+                console.log('Comment response:', response);
+                if (response.success) {
+                    // ✅ Add new comment to local state instead of reloading
+                    const newComment = response.data;
+                    if (newComment) {
+                        setCommentsData(prevComments => [newComment, ...prevComments]);
+                        
+                        // Update total comment count for parent component
+                        const newTotalComments = getTotalCommentsCount(commentsData) + 1;
+                        if (onCommentsUpdated) {
+                            onCommentsUpdated(newTotalComments);
+                        }
+                    }
+                    
+                    setCommentText('');
+                    console.log('Comment sent successfully - updated locally');
+                } else {
+                    console.error('Failed to send comment:', response);
+                    Alert.alert('Lỗi gửi bình luận', response.message || 'Không thể gửi bình luận');
+                }
+            }
+        } catch (error: any) {
+            console.error('Error sending comment:', error);
+            console.error('Comment error details:', {
+                message: error?.message,
+                status: error?.response?.status,
+                statusText: error?.response?.statusText,
+                data: error?.response?.data,
+                url: error?.config?.url,
+                method: error?.config?.method,
+                baseURL: error?.config?.baseURL
+            });
+            Alert.alert(
+                'Lỗi gửi bình luận',
+                `Không thể gửi bình luận:\n${error?.message || 'Unknown error'}\nStatus: ${error?.response?.status || 'Unknown'}\nURL: ${error?.config?.url || 'Unknown'}`
+            );
+        } finally {
+            // ✅ No need to set loading state anymore
         }
     };
-    
+
+    const cancelReply = () => {
+        setReplyingTo(null);
+        setCommentText('');
+    };
+
+    const renderComment = (comment: CommentResponse, isReply: boolean = false, level: number = 1) => {
+        // Apply flattening for deeply nested replies
+        const processedReplies = comment.replies ? flattenDeepReplies(comment.replies, level + 1) : [];
+        
+        // Determine how many replies to show initially
+        const shouldShowMore = showMoreReplies.has(comment.Id);
+        const visibleReplies = shouldShowMore ? processedReplies : processedReplies.slice(0, INITIAL_REPLIES_LIMIT);
+        const hasMoreReplies = processedReplies.length > INITIAL_REPLIES_LIMIT;
+        
+        // Debug avatar data for nested replies
+        if (isReply) {
+            const avatarUrl = getAvatarUrl(comment.account?.Avatar);
+            console.log('Rendering reply comment:', {
+                id: comment.Id,
+                level: level,
+                hasAccount: !!comment.account,
+                originalAvatar: comment.account?.Avatar,
+                processedAvatarUrl: avatarUrl,
+                fullname: comment.account?.Fullname,
+                username: comment.account?.User_name
+            });
+        }
+        
+        return (
+        <View key={comment.Id} style={[
+            styles.commentItem, 
+            isReply && styles.replyItem,
+            level >= MAX_NESTING_LEVEL && styles.maxLevelReplyItem
+        ]}>
+            {/* Avatar với gradient border */}
+            <View style={[
+                styles.avatarContainer, 
+                isReply && styles.replyAvatarContainer,
+                level >= MAX_NESTING_LEVEL && styles.maxLevelAvatarContainer
+            ]}>
+                <Image
+                    source={{ 
+                        uri: getAvatarUrl(comment.account?.Avatar)
+                    }}
+                    style={[
+                        styles.commentAvatar, 
+                        isReply && styles.replyAvatar,
+                        level >= MAX_NESTING_LEVEL && styles.maxLevelAvatar
+                    ]}
+                    defaultSource={require('../assets/images/icon.png')}
+                    onError={(error) => {
+                        if (isReply) {
+                            console.log('Avatar load error for reply:', comment.Id, error.nativeEvent.error);
+                            console.log('Failed URL:', getAvatarUrl(comment.account?.Avatar));
+                        }
+                    }}
+                    onLoad={() => {
+                        if (isReply) {
+                            console.log('Avatar loaded successfully for reply:', comment.Id);
+                        }
+                    }}
+                />
+                {/* Online indicator */}
+                <View style={[
+                    styles.onlineIndicator, 
+                    isReply && styles.replyOnlineIndicator,
+                    level >= MAX_NESTING_LEVEL && styles.maxLevelOnlineIndicator
+                ]} />
+            </View>
+
+            <View style={styles.commentContent}>
+                <View style={[
+                    styles.commentBubble, 
+                    isReply && styles.replyBubble,
+                    level >= MAX_NESTING_LEVEL && styles.maxLevelBubble
+                ]}>
+                    <View style={styles.commentHeader}>
+                        <Text style={[
+                            styles.commentAuthor, 
+                            isReply && styles.replyAuthor,
+                            level >= MAX_NESTING_LEVEL && styles.maxLevelAuthor
+                        ]}>
+                            {comment.account?.Fullname || comment.account?.User_name || 'Unknown User'}
+                        </Text>
+                        <Text style={styles.commentTime}>{formatTimeAgo(comment.CreateAt)}</Text>
+                    </View>
+                    <Text style={[
+                        styles.commentText, 
+                        isReply && styles.replyText,
+                        level >= MAX_NESTING_LEVEL && styles.maxLevelText
+                    ]}>{comment.Content}</Text>
+                </View>
+
+                <View style={styles.commentActions}>
+                    <TouchableOpacity
+                        style={[
+                            styles.commentActionButton,
+                            comment.likes?.some(like => like.User_id === currentUser?.id) && styles.likedCommentButton
+                        ]}
+                        onPress={() => handleCommentLike(comment.Id)}
+                        activeOpacity={0.7}
+                    >
+                        {comment.likes?.some(like => like.User_id === currentUser?.id) ? (
+                            <Ionicons name="heart" size={14} color="#FF6B6B" />
+                        ) : (
+                            <Ionicons name="heart-outline" size={14} color="#888" />
+                        )}
+                        <Text style={[
+                            styles.commentActionText,
+                            comment.likes?.some(like => like.User_id === currentUser?.id) && styles.likedCommentText
+                        ]}>
+                            {comment.Like_count > 0 ? comment.Like_count : 'Thích'}
+                        </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={styles.commentActionButton}
+                        onPress={() => handleReply(comment.Id, comment.account.Fullname || comment.account.User_name)}
+                        activeOpacity={0.7}
+                    >
+                        <Ionicons name="chatbubble-outline" size={14} color="#888" />
+                        <Text style={styles.commentActionText}>Trả lời</Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* Render replies with max 3 levels */}
+                {processedReplies && processedReplies.length > 0 && (
+                    <View style={[
+                        styles.repliesContainer, 
+                        isReply && styles.nestedRepliesContainer,
+                        level >= MAX_NESTING_LEVEL && styles.maxLevelRepliesContainer
+                    ]}>
+                        <TouchableOpacity 
+                            style={styles.repliesHeader}
+                            onPress={() => toggleCommentExpansion(comment.Id)}
+                            activeOpacity={0.7}
+                        >
+                            <View style={styles.repliesLine} />
+                            <View style={styles.repliesHeaderContent}>
+                                <Text style={styles.repliesCountText}>
+                                    {processedReplies.length} phản hồi
+                                </Text>
+                                <Ionicons 
+                                    name={expandedComments.has(comment.Id) ? "chevron-up" : "chevron-down"} 
+                                    size={16} 
+                                    color="#4CAF50" 
+                                />
+                            </View>
+                        </TouchableOpacity>
+                        
+                        {expandedComments.has(comment.Id) && (
+                            <>
+                                {visibleReplies.map((reply) => (
+                                    <View key={reply.Id} style={styles.replyWrapper}>
+                                        {renderComment(reply, true, level + 1)}
+                                    </View>
+                                ))}
+                                
+                                {/* Show More/Less button */}
+                                {hasMoreReplies && expandedComments.has(comment.Id) && (
+                                    <TouchableOpacity
+                                        style={styles.showMoreRepliesButton}
+                                        onPress={() => toggleShowMoreReplies(comment.Id)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <View style={styles.showMoreRepliesLine} />
+                                        <Text style={styles.showMoreRepliesText}>
+                                            {shouldShowMore 
+                                                ? 'Ẩn bớt trả lời' 
+                                                : `Xem thêm ${processedReplies.length - INITIAL_REPLIES_LIMIT} trả lời`
+                                            }
+                                        </Text>
+                                        <Ionicons 
+                                            name={shouldShowMore ? "chevron-up" : "chevron-down"} 
+                                            size={14} 
+                                            color="#666" 
+                                        />
+                                    </TouchableOpacity>
+                                )}
+                            </>
+                        )}
+                    </View>
+                )}
+            </View>
+        </View>
+        );
+    };
+
 
     return (
         <Modal
@@ -142,7 +820,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                         </View>
                         <View style={[styles.tag, styles.topicTag]}>
                             <Ionicons name="people" size={12} color="#2196F3" />
-                            <Text style={[styles.tagText, styles.topicTagText]}>{post.topic}</Text>
+                            <Text style={[styles.tagText, styles.topicTagText]}>{getTopicLabel(post.topic)}</Text>
                         </View>
                         <View style={[styles.tag, styles.locationTag]}>
                             <Ionicons name="location" size={12} color="#FF9800" />
@@ -150,8 +828,47 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                         </View>
                     </View>
 
-                    {/* Post Image */}
-                    <Image source={{ uri: post.image }} style={styles.postImage} />
+                    {/* Post Images */}
+                    {(post.images && post.images.length > 0) ? (
+                        <View style={styles.imagesContainer}>
+                            {post.images
+                                .sort((a, b) => a.Order - b.Order)
+                                .map((image, index) => (
+                                    <TouchableOpacity
+                                        key={image.Id}
+                                        activeOpacity={0.95}
+                                        onPress={() => {
+                                            setSelectedImageIndex(index);
+                                            setImageViewerVisible(true);
+                                        }}
+                                    >
+                                        <Image 
+                                            source={{ uri: image.Url }} 
+                                            style={[styles.postImage, post.images!.length > 1 && styles.multipleImages]} 
+                                        />
+                                    </TouchableOpacity>
+                                ))
+                            }
+                            {post.images.length > 1 && (
+                                <View style={styles.imageCounter}>
+                                    <Ionicons name="images-outline" size={14} color="white" />
+                                    <Text style={styles.imageCounterText}>
+                                        {post.images.length} ảnh
+                                    </Text>
+                                </View>
+                            )}
+                        </View>
+                    ) : post.image ? (
+                        <TouchableOpacity
+                            activeOpacity={0.95}
+                            onPress={() => {
+                                setSelectedImageIndex(0);
+                                setImageViewerVisible(true);
+                            }}
+                        >
+                            <Image source={{ uri: post.image }} style={styles.postImage} />
+                        </TouchableOpacity>
+                    ) : null}
 
                     {/* Post Description */}
                     <View style={styles.postDescription}>
@@ -193,7 +910,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                             <View style={styles.actionIconContainer}>
                                 <Ionicons name="chatbubble-outline" size={18} color="#666" />
                             </View>
-                            <Text style={styles.actionText}>{commentsData.length}</Text>
+                            <Text style={styles.actionText}>{getTotalCommentsCount(commentsData)}</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
@@ -209,6 +926,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                         <TouchableOpacity
                             style={styles.actionButton}
                             activeOpacity={0.7}
+                            onPress={handleShare}
                         >
                             <View style={styles.actionIconContainer}>
                                 <Ionicons name="share-outline" size={18} color="#666" />
@@ -222,59 +940,23 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                         <View style={styles.commentsSectionHeader}>
                             <Text style={styles.commentsTitle}>Bình luận</Text>
                             <View style={styles.commentsCount}>
-                                <Text style={styles.commentsCountText}>{commentsData.length}</Text>
+                                <Text style={styles.commentsCountText}>{getTotalCommentsCount(commentsData)}</Text>
                             </View>
                         </View>
 
-                        {commentsData.map((comment) => (
-                            <View key={comment.id} style={styles.commentItem}>
-                                <Image source={{ uri: comment.avatar }} style={styles.commentAvatar} />
-
-                                <View style={styles.commentContent}>
-                                    <View style={styles.commentBubble}>
-                                        <View style={styles.commentHeader}>
-                                            <Text style={styles.commentAuthor}>{comment.author}</Text>
-                                        </View>
-                                        <Text style={styles.commentText}>{comment.content}</Text>
-                                    </View>
-
-                                    {/* Comment Actions */}
-                                    <View style={styles.commentActions}>
-                                        <Text style={styles.commentTime}>{comment.timeAgo}</Text>
-
-                                        <TouchableOpacity
-                                            style={[
-                                                styles.commentActionButton,
-                                                comment.isLiked && styles.likedCommentButton
-                                            ]}
-                                            onPress={() => handleCommentLike(comment.id)}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Ionicons
-                                                name={comment.isLiked ? "heart" : "heart-outline"}
-                                                size={16}
-                                                color={comment.isLiked ? "#FF6B6B" : "#888"}
-                                            />
-                                            <Text style={[
-                                                styles.commentActionText,
-                                                comment.isLiked && styles.likedCommentText
-                                            ]}>
-                                                {comment.likes > 0 ? comment.likes : 'Thích'}
-                                            </Text>
-                                        </TouchableOpacity>
-
-                                        <TouchableOpacity
-                                            style={styles.commentActionButton}
-                                            onPress={() => handleReply(comment.id, comment.author)}
-                                            activeOpacity={0.7}
-                                        >
-                                            <Ionicons name="chatbubble-outline" size={16} color="#888" />
-                                            <Text style={styles.commentActionText}>Trả lời</Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                </View>
+                        {loading ? (
+                            <View style={styles.loadingContainer}>
+                                <ActivityIndicator size="small" color="#4CAF50" />
+                                <Text style={styles.loadingText}>Đang tải bình luận...</Text>
                             </View>
-                        ))}
+                        ) : commentsData.length > 0 ? (
+                            commentsData.map((comment) => renderComment(comment, false, 1))
+                        ) : (
+                            <View style={styles.noCommentsContainer}>
+                                <Text style={styles.noCommentsText}>Chưa có bình luận nào</Text>
+                                <Text style={styles.noCommentsSubText}>Hãy là người đầu tiên bình luận!</Text>
+                            </View>
+                        )}
                     </View>
                 </ScrollView>
 
@@ -282,12 +964,21 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                 <KeyboardAvoidingView
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 0}
-                    // style={{ flex: 0 }}
                 >
                     <SafeAreaView style={styles.commentInputContainer}>
+                        {replyingTo && (
+                            <View style={styles.replyIndicator}>
+                        <Text style={styles.replyText}>
+                            Đang trả lời {replyingTo.authorName}
+                        </Text>
+                                <TouchableOpacity onPress={cancelReply}>
+                                    <Ionicons name="close" size={20} color="#666" />
+                                </TouchableOpacity>
+                            </View>
+                        )}
                         <View style={styles.commentInputInner}>
                             <Image
-                                source={{ uri: 'https://i.pravatar.cc/150?img=1' }}
+                                source={{ uri: currentUser?.avatar || 'https://i.pravatar.cc/150?img=1' }}
                                 style={styles.commentInputAvatar}
                             />
                             <View style={styles.commentInputWrapper}>
@@ -299,6 +990,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                     onChangeText={setCommentText}
                                     multiline
                                     textAlignVertical="center"
+                                    editable={!loading}
                                 />
                                 <TouchableOpacity
                                     style={[
@@ -306,13 +998,13 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                         commentText.trim() ? styles.sendButtonActive : styles.sendButtonInactive
                                     ]}
                                     onPress={handleSendComment}
-                                    disabled={!commentText.trim()}
+                                    disabled={!commentText.trim() || loading}
                                     activeOpacity={0.8}
                                 >
                                     <Ionicons
                                         name="send"
                                         size={20}
-                                        color={commentText.trim() ? "#4CAF50" : "#ccc"}
+                                        color={commentText.trim() && !loading ? "#4CAF50" : "#ccc"}
                                     />
                                 </TouchableOpacity>
                             </View>
@@ -320,6 +1012,25 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                     </SafeAreaView>
                 </KeyboardAvoidingView>
             </View>
+
+            {/* Image Viewer Modal */}
+            <ImageViewer
+                visible={imageViewerVisible}
+                images={post.images && post.images.length > 0 ? 
+                    post.images.sort((a, b) => a.Order - b.Order) : 
+                    (post.image ? [{ Id: 0, Url: post.image, Order: 1 }] : [])
+                }
+                initialIndex={selectedImageIndex}
+                onClose={() => setImageViewerVisible(false)}
+            />
+
+            {/* Share Post Modal */}
+            <SharePostModal
+                visible={shareModalVisible}
+                onClose={() => setShareModalVisible(false)}
+                post={post}
+                onShare={handleShareComplete}
+            />
         </Modal>
     );
 };
@@ -339,7 +1050,7 @@ const styles = StyleSheet.create({
         borderBottomColor: '#E0E0E0',
         backgroundColor: '#4CAF50',
         paddingTop: 20,
-    
+
     },
     backButton: {
         padding: 4,
@@ -430,6 +1141,30 @@ const styles = StyleSheet.create({
         borderRadius: 8,
         marginBottom: 16,
     },
+    imagesContainer: {
+        marginBottom: 16,
+        position: 'relative',
+    },
+    multipleImages: {
+        marginBottom: 8,
+    },
+    imageCounter: {
+        position: 'absolute',
+        bottom: 8,
+        right: 8,
+        backgroundColor: 'rgba(0, 0, 0, 0.7)',
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    imageCounterText: {
+        color: '#fff',
+        fontSize: 12,
+        fontWeight: '600',
+    },
     postDescription: {
         marginBottom: 16,
     },
@@ -511,7 +1246,7 @@ const styles = StyleSheet.create({
     },
 
     actionText: {
-        fontSize: 12,
+        fontSize: 10,
         color: '#666',
         fontWeight: '500',
         textAlign: 'center',
@@ -525,51 +1260,113 @@ const styles = StyleSheet.create({
 
     commentsSection: {
         marginBottom: 120,
-        paddingTop: 8,
+        paddingTop: 16,
+        backgroundColor: '#FAFAFA',
+        borderRadius: 16,
+        marginHorizontal: -16,
+        paddingHorizontal: 16,
+        marginTop: 16,
     },
 
     commentsSectionHeader: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 20,
-        paddingBottom: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: '#F0F0F0',
+        marginBottom: 15,
+        paddingBottom: 10,
+        borderBottomWidth: 2,
+        borderBottomColor: '#E8F5E8',
     },
 
     commentsTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        color: '#333',
+        fontSize: 20,
+        fontWeight: '800',
+        color: '#2C3E50',
+        letterSpacing: 0.5,
     },
 
     commentsCount: {
-        backgroundColor: '#E3F2FD',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 12,
+        backgroundColor: '#667eea',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 16,
+        shadowColor: '#667eea',
+        shadowOffset: {
+            width: 0,
+            height: 2,
+        },
+        shadowOpacity: 0.3,
+        shadowRadius: 4,
+        elevation: 3,
     },
 
     commentsCountText: {
-        fontSize: 12,
-        fontWeight: '600',
-        color: '#2196F3',
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#fff',
+        textShadowColor: 'rgba(0,0,0,0.3)',
+        textShadowOffset: { width: 0, height: 1 },
+        textShadowRadius: 2,
     },
 
     commentItem: {
         flexDirection: 'row',
-        marginBottom: 12,
+        marginBottom: 8,
         paddingHorizontal: 4,
+        position: 'relative',
+    },
+
+    avatarContainer: {
+        position: 'relative',
+        marginRight: 12,
+        shadowColor: '#000',
+        shadowOffset: {
+            width: 0,
+            height: 2,
+        },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 3,
+    },
+
+    replyAvatarContainer: {
+        marginRight: 5,
     },
 
     commentAvatar: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        marginRight: 12,
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        borderWidth: 3,
+        borderColor: '#fff',
+        overflow: 'hidden',
+    },
+
+    replyAvatar: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
         borderWidth: 2,
-        borderColor: '#F0F0F0',
+    },
+
+    onlineIndicator: {
+        position: 'absolute',
+        bottom: 2,
+        right: 2,
+        width: 12,
+        height: 12,
+        borderRadius: 6,
+        backgroundColor: '#4CAF50',
+        borderWidth: 2,
+        borderColor: '#fff',
+    },
+
+    replyOnlineIndicator: {
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        bottom: 1,
+        right: 1,
     },
 
     commentContent: {
@@ -577,19 +1374,29 @@ const styles = StyleSheet.create({
     },
 
     commentBubble: {
-        backgroundColor: '#F8F9FA',
-        borderRadius: 16,
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        marginBottom: 8,
+        backgroundColor: '#fff',
+        borderRadius: 20,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        marginBottom: 0,
         shadowColor: '#000',
         shadowOffset: {
             width: 0,
-            height: 1,
+            height: 2,
         },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
-        elevation: 1,
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        elevation: 3,
+        borderWidth: 1,
+        borderColor: '#F0F2F5',
+    },
+
+    replyBubble: {
+        backgroundColor: '#F8F9FA',
+        borderLeftWidth: 4,
+        borderLeftColor: '#4CAF50',
+        borderRadius: 16,
+        // marginTop: 4,
     },
 
     commentHeader: {
@@ -600,37 +1407,56 @@ const styles = StyleSheet.create({
     },
 
     commentAuthor: {
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: '700',
-        color: '#333',
+        color: '#1A1A1A',
+        letterSpacing: 0.3,
+    },
+
+    replyAuthor: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#0b0b0bff',
     },
 
     commentTime: {
         fontSize: 11,
-        color: '#888',
+        color: '#8E8E93',
         fontWeight: '500',
     },
 
     commentText: {
-        fontSize: 14,
-        color: '#444',
-        lineHeight: 20,
+        fontSize: 15,
+        color: '#2C3E50',
+        lineHeight: 22,
+        letterSpacing: 0.2,
+    },
 
+    replyText: {
+        fontSize: 14,
+        color: '#000000',
+        fontWeight: '400',
+    },
+
+    mentionText: {
+        color: '#0080FF',
+        fontWeight: '600',
     },
 
     commentActions: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingLeft: 8,
+        paddingLeft: 6,
+        paddingTop: 4,
     },
 
     commentActionButton: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginLeft: 16,
+        marginRight: 10,
         paddingVertical: 6,
-        paddingHorizontal: 8,
-        borderRadius: 12,
+        paddingHorizontal: 10,
+        borderRadius: 16,
         backgroundColor: 'transparent',
     },
 
@@ -639,14 +1465,80 @@ const styles = StyleSheet.create({
     },
 
     commentActionText: {
-        fontSize: 12,
-        color: '#888',
+        fontSize: 13,
+        color: '#8E8E93',
         marginLeft: 6,
         fontWeight: '600',
+        letterSpacing: 0.2,
     },
 
     likedCommentText: {
         color: '#FF6B6B',
+    },
+
+    repliesContainer: {
+        marginTop: 8,
+        marginLeft: 6,
+        paddingLeft: 8,
+        borderLeftWidth: 3,
+        borderLeftColor: '#E8F5E8',
+        borderRadius: 2,
+    },
+
+    nestedRepliesContainer: {
+        marginLeft: 3,
+        paddingLeft: 6,
+        borderLeftWidth: 2,
+        borderLeftColor: '#C8E6C9',
+    },
+
+    repliesHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 12,
+        paddingBottom: 8,
+    },
+
+    repliesLine: {
+        flex: 1,
+        height: 1,
+        backgroundColor: '#E8F5E8',
+        marginRight: 12,
+    },
+
+    repliesCount: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#4CAF50',
+        backgroundColor: '#E8F5E8',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 12,
+    },
+
+    repliesHeaderContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#E8F5E8',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 12,
+        gap: 6,
+    },
+
+    repliesCountText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#4CAF50',
+    },
+
+    replyWrapper: {
+        marginBottom: 12,
+    },
+
+    replyItem: {
+        marginTop: 0,
+        marginBottom: 8,
     },
 
     commentInputContainer: {
@@ -677,6 +1569,7 @@ const styles = StyleSheet.create({
         marginRight: 12,
         borderWidth: 2,
         borderColor: '#F0F0F0',
+        overflow: 'hidden',
     },
 
     commentInputWrapper: {
@@ -727,6 +1620,114 @@ const styles = StyleSheet.create({
     sendButtonInactive: {
         backgroundColor: 'transparent',
         transform: [{ scale: 0.9 }],
+    },
+
+    loadingContainer: {
+        padding: 20,
+        alignItems: 'center',
+    },
+
+    loadingText: {
+        fontSize: 14,
+        color: '#666',
+    },
+
+    noCommentsContainer: {
+        padding: 30,
+        alignItems: 'center',
+    },
+
+    noCommentsText: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#666',
+        marginBottom: 4,
+    },
+
+    noCommentsSubText: {
+        fontSize: 14,
+        color: '#999',
+    },
+
+    replyIndicator: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        backgroundColor: '#F0F8FF',
+        borderBottomWidth: 1,
+        borderBottomColor: '#E0E0E0',
+    },
+
+    // Max level (level 3) reply styles
+    maxLevelReplyItem: {
+        marginLeft: 0, // Prevent further indentation
+    },
+
+    maxLevelAvatarContainer: {
+        width: 28,
+        height: 28,
+    },
+
+    maxLevelAvatar: {
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+    },
+
+    maxLevelOnlineIndicator: {
+        width: 6,
+        height: 6,
+        bottom: -1,
+        right: -1,
+    },
+
+    maxLevelBubble: {
+        backgroundColor: '#F8F9FA',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+    },
+
+    maxLevelAuthor: {
+        fontSize: 12,
+        fontWeight: '600',
+    },
+
+    maxLevelText: {
+        fontSize: 13,
+        lineHeight: 18,
+    },
+
+    maxLevelRepliesContainer: {
+        marginLeft: 0,
+        paddingLeft: 4,
+        borderLeftWidth: 1,
+        borderLeftColor: '#DDD',
+    },
+
+    // Show more replies button
+    showMoreRepliesButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        marginTop: 4,
+        marginBottom: 8,
+    },
+
+    showMoreRepliesLine: {
+        flex: 1,
+        height: 1,
+        backgroundColor: '#E0E0E0',
+        marginRight: 8,
+    },
+
+    showMoreRepliesText: {
+        fontSize: 12,
+        color: '#666',
+        fontWeight: '500',
+        marginRight: 4,
     },
 });
 

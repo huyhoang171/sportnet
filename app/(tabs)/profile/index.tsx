@@ -1,6 +1,6 @@
 
 import { useAppTheme } from '@/contexts/AppThemeContext';
-import { updateFullname, updatePassword, updateStory, uploadAvatar } from '@/services/api.service';
+import { updateFullname, updatePassword, updateStory, uploadAvatar , getnumberfollow} from '@/services/api.service';
 import { cacheService, UserSettings } from '@/services/cache.service';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -8,6 +8,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Image, Platform, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import NotificationModal from '@/components/NotificationModal';
+import { NotificationBadge } from '@/components/NotificationBadge';
 
 export default function ProfileScreen() {
   const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
@@ -18,9 +20,19 @@ export default function ProfileScreen() {
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
   const [isAppearanceOpen, setIsAppearanceOpen] = useState(false);
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
   const router = useRouter();
+  const [followersCount, setFollowersCount] = useState<number>(0);
+  const [followingCount, setFollowingCount] = useState<number>(0);
+
+  const formatCount = (n: number) => {
+     if (!n && n !== 0) return '';
+     if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+     if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '')}K`;
+     return String(n);
+   };
 
   // Theme context (global)
   const { appTheme, setAppTheme, primaryColor, setPrimaryColor, resolvedTheme } = useAppTheme();
@@ -57,8 +69,8 @@ export default function ProfileScreen() {
   };
 
   // Profile state (used by header card)
-  const [profileName, setProfileName] = useState('Đức Quý');
-  const [profileStory, setProfileStory] = useState('Yêu thích bóng đá và tennis ⚽🎾');
+  const [profileName, setProfileName] = useState('');
+  const [profileStory, setProfileStory] = useState('');
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
 
   // Edit form state
@@ -93,8 +105,8 @@ export default function ProfileScreen() {
         // Load user data
         const userData = await cacheService.getUserData();
         if (userData) {
-          setProfileName(userData.fullname || 'Đức Quý');
-          setProfileStory(userData.story || 'Yêu thích bóng đá và tennis ⚽🎾');
+          setProfileName(userData.fullname || '');
+          setProfileStory(userData.story || '');
           setAvatarUri(userData.avatar || null);
         }
 
@@ -117,8 +129,22 @@ export default function ProfileScreen() {
         console.error('Error loading cached data:', error);
       }
     };
-
+    const loadFollowingData = async () => {
+      try {
+        const userData = await cacheService.getUserData();
+        const userId = (userData?.id ?? (userData as any)?.userid);
+        const userIdNum = typeof userId === 'string' ? parseInt(userId, 10) : userId;
+        if (userIdNum && !isNaN(userIdNum)) {
+          const followData = await getnumberfollow(userData?.id ?? (userData as any)?.userid);
+          setFollowersCount(followData.numberfollower || 0);
+          setFollowingCount(followData.numberfollowing || 0);
+        }
+      } catch (error) {
+        console.error('Error loading following data:', error);
+      }
+    };
     loadCachedData();
+    loadFollowingData();
   }, []);
 
   // Save settings to cache when they change
@@ -244,7 +270,6 @@ export default function ProfileScreen() {
 
       if (!result.canceled && result.assets[0]) {
         setEditAvatarUri(result.assets[0].uri);
-        console.log('Picked image uri:', result.assets[0].uri);
       }
     } catch (error) {
       console.error('Error picking image:', error);
@@ -362,8 +387,6 @@ export default function ProfileScreen() {
     }
   };
 
-  // Log avatarUri để debug
-  console.log('avatarUri:', avatarUri);
   return (
     <View style={[styles.container, { paddingTop: topInset + 4, backgroundColor: isDark ? '#101214' : '#f4f7f5' }] }>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -376,7 +399,22 @@ export default function ProfileScreen() {
             <Text style={styles.brandText}>SportNet</Text>
           </View>
           <View style={styles.topBarActions}>
-            <Ionicons name="notifications-outline" size={20} color="#1f2d2a" style={{ marginRight: 14 }} />
+            <TouchableOpacity 
+              onPress={() => setIsNotificationModalOpen(true)}
+              style={{ position: 'relative', marginRight: 14 }}
+            >
+              <Ionicons name="notifications-outline" size={20} color="#1f2d2a" />
+              <NotificationBadge 
+                style={{ 
+                  position: 'absolute', 
+                  top: -6, 
+                  right: -6,
+                  minWidth: 16,
+                  height: 16,
+                }} 
+                textStyle={{ fontSize: 10 }}
+              />
+            </TouchableOpacity>
             <TouchableOpacity onPress={() => setIsMenuOpen(true)}>
               <Ionicons name="menu-outline" size={22} color="#1f2d2a" />
             </TouchableOpacity>
@@ -396,12 +434,12 @@ export default function ProfileScreen() {
               <Text style={styles.displayName}>{profileName}</Text>
               <View style={styles.statsRow}>
                 <View style={styles.statItem}>
-                  <Text style={styles.statNumber}>1.2K</Text>
+                  <Text style={styles.statNumber}>{formatCount(followersCount)}</Text>
                   <Text style={styles.statLabel}>Người theo dõi</Text>
                 </View>
                 <View style={styles.divider} />
                 <View style={styles.statItem}>
-                  <Text style={styles.statNumber}>892</Text>
+                  <Text style={styles.statNumber}>{formatCount(followingCount)}</Text>
                   <Text style={styles.statLabel}>Đang theo dõi</Text>
                 </View>
               </View>
@@ -902,6 +940,12 @@ export default function ProfileScreen() {
           </ScrollView>
         </View>
       )}
+
+      {/* Notification Modal */}
+      <NotificationModal 
+        visible={isNotificationModalOpen}
+        onClose={() => setIsNotificationModalOpen(false)}
+      />
     </View>
   );
 }

@@ -1,0 +1,741 @@
+{
+  "DATES": [
+    { "label": "THỨ TƯ, 10/09", "value": "2025-09-10" },
+    { "label": "THỨ NĂM, 11/09", "value": "2025-09-11" },
+    { "label": "THỨ SÁU, 12/09", "value": "2025-09-12" },
+    { "label": "THỨ BẢY, 13/09", "value": "2025-09-13" },
+    { "label": "CN, 14/09", "value": "2025-09-14" },
+    { "label": "THỨ HAI, 15/09", "value": "2025-09-15" },
+    { "label": "THỨ BA, 16/09", "value": "2025-09-16" },
+    { "label": "THỨ TƯ, 17/09", "value": "2025-09-17" },
+    { "label": "THỨ NĂM, 18/09", "value": "2025-09-18" },
+    { "label": "THỨ SÁU, 19/09", "value": "2025-09-19" },
+    { "label": "THỨ BẢY, 20/09", "value": "2025-09-20" },
+    { "label": "CN, 21/09", "value": "2025-09-21" },
+    { "label": "THỨ HAI, 22/09", "value": "2025-09-22" },
+    { "label": "THỨ BA, 23/09", "value": "2025-09-23" },
+    { "label": "THỨ TƯ, 24/09", "value": "2025-09-24" },
+    { "label": "THỨ NĂM, 25/09", "value": "2025-09-25" },
+    { "label": "THỨ SÁU, 26/09", "value": "2025-09-26" },
+    { "label": "THỨ BẢY, 27/09", "value": "2025-09-27" },
+    { "label": "CN, 28/09", "value": "2025-09-28" },
+    { "label": "THỨ HAI, 29/09", "value": "2025-09-29" },
+    { "label": "THỨ BA, 30/09", "value": "2025-09-30" }
+  ],
+  "MATCHES": [
+    {
+      "date": "2025-09-10",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": { "name": "Viettel", "logo": "" },
+          "away": { "name": "Hà Nội FC", "logo": "" },
+          "score": "1 - 0",
+          "status": "Đã kết thúc",
+          "stadium": "Sân PVF",
+          "channel": "VFF Channel",
+          "id": "match-1009-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-10",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Premier League",
+          "time": "21:00",
+          "home": { "name": "Liverpool", "logo": "" },
+          "away": { "name": "Man City", "logo": "" },
+          "score": "2 - 1",
+          "status": "Đã kết thúc",
+          "stadium": "Anfield",
+          "channel": "K+",
+          "id": "match-1009-pl-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-11",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "Cúp Quốc gia",
+          "time": "17:00",
+          "home": { "name": "SHB Đà Nẵng", "logo": "" },
+          "away": { "name": "Quảng Nam", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Hòa Xuân",
+          "channel": "",
+          "id": "match-1109-cqg-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-11",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "La Liga",
+          "time": "02:00",
+          "home": { "name": "Real Madrid", "logo": "" },
+          "away": { "name": "Barcelona", "logo": "" },
+          "score": "3 - 2",
+          "status": "Đã kết thúc",
+          "stadium": "Santiago Bernabéu",
+          "channel": "SCTV",
+          "id": "match-1109-ll-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-12",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "18:00",
+          "home": { "name": "Hoàng Anh Gia Lai", "logo": "" },
+          "away": { "name": "Becamex Bình Dương", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Pleiku",
+          "channel": "VFF Channel",
+          "id": "match-1209-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-12",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Serie A",
+          "time": "01:45",
+          "home": { "name": "Juventus", "logo": "" },
+          "away": { "name": "Inter Milan", "logo": "" },
+          "score": "0 - 0",
+          "status": "Đã kết thúc",
+          "stadium": "Allianz Stadium",
+          "channel": "K+",
+          "id": "match-1209-sa-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-13",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "Cúp Quốc gia",
+          "time": "19:00",
+          "home": { "name": "Viettel", "logo": "" },
+          "away": { "name": "Hà Nội FC", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Hàng Đẫy",
+          "channel": "VFF Channel",
+          "id": "match-1309-cqg-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-13",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Bundesliga",
+          "time": "20:30",
+          "home": { "name": "Bayern Munich", "logo": "" },
+          "away": { "name": "Borussia Dortmund", "logo": "" },
+          "score": "4 - 1",
+          "status": "Đã kết thúc",
+          "stadium": "Allianz Arena",
+          "channel": "On Sports",
+          "id": "match-1309-bl-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-14",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "17:00",
+          "home": { "name": "TP Hồ Chí Minh", "logo": "" },
+          "away": { "name": "Sông Lam Nghệ An", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Thống Nhất",
+          "channel": "VFF Channel",
+          "id": "match-1409-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-14",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Ligue 1",
+          "time": "00:00",
+          "home": { "name": "Paris Saint-Germain", "logo": "" },
+          "away": { "name": "Marseille", "logo": "" },
+          "score": "3 - 0",
+          "status": "Đã kết thúc",
+          "stadium": "Parc des Princes",
+          "channel": "K+",
+          "id": "match-1409-l1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-15",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": { "name": "Hà Nội FC", "logo": "" },
+          "away": { "name": "Viettel", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Hàng Đẫy",
+          "channel": "VFF Channel",
+          "id": "match-1509-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-15",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Champions League",
+          "time": "02:00",
+          "home": { "name": "Man United", "logo": "" },
+          "away": { "name": "Real Madrid", "logo": "" },
+          "score": "1 - 2",
+          "status": "Đã kết thúc",
+          "stadium": "Old Trafford",
+          "channel": "K+",
+          "id": "match-1509-cl-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-16",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "Cúp Quốc gia",
+          "time": "18:00",
+          "home": { "name": "Bình Định", "logo": "" },
+          "away": { "name": "HAGL", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Quy Nhơn",
+          "channel": "",
+          "id": "match-1609-cqg-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-16",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Europa League",
+          "time": "00:00",
+          "home": { "name": "Arsenal", "logo": "" },
+          "away": { "name": "AC Milan", "logo": "" },
+          "score": "2 - 0",
+          "status": "Đã kết thúc",
+          "stadium": "Emirates Stadium",
+          "channel": "K+",
+          "id": "match-1609-el-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-17",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 2",
+          "time": "17:00",
+          "home": { "name": "Phố Hiến", "logo": "" },
+          "away": { "name": "Khánh Hòa", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân PVF",
+          "channel": "",
+          "id": "match-1709-vl2-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-17",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Conference League",
+          "time": "23:00",
+          "home": { "name": "West Ham", "logo": "" },
+          "away": { "name": "Fiorentina", "logo": "" },
+          "score": "3 - 1",
+          "status": "Đã kết thúc",
+          "stadium": "London Stadium",
+          "channel": "K+",
+          "id": "match-1709-cfl-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-18",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": { "name": "Nam Định", "logo": "" },
+          "away": { "name": "Hải Phòng", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Thiên Trường",
+          "channel": "VFF Channel",
+          "id": "match-1809-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-18",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Premier League",
+          "time": "02:00",
+          "home": { "name": "Chelsea", "logo": "" },
+          "away": { "name": "Man United", "logo": "" },
+          "score": "0 - 0",
+          "status": "Đã kết thúc",
+          "stadium": "Stamford Bridge",
+          "channel": "K+",
+          "id": "match-1809-pl-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-19",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "Cúp Quốc gia",
+          "time": "17:00",
+          "home": { "name": "Bình Dương", "logo": "" },
+          "away": { "name": "Đông Á Thanh Hóa", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Gò Đậu",
+          "channel": "",
+          "id": "match-1909-cqg-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-19",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "La Liga",
+          "time": "21:00",
+          "home": { "name": "Atlético Madrid", "logo": "" },
+          "away": { "name": "Valencia", "logo": "" },
+          "score": "1 - 0",
+          "status": "Đã kết thúc",
+          "stadium": "Wanda Metropolitano",
+          "channel": "SCTV",
+          "id": "match-1909-ll-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-20",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": { "name": "Viettel", "logo": "" },
+          "away": { "name": "Công An Hà Nội", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Hàng Đẫy",
+          "channel": "VFF Channel",
+          "id": "match-2009-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-20",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Serie A",
+          "time": "01:45",
+          "home": { "name": "AC Milan", "logo": "" },
+          "away": { "name": "Napoli", "logo": "" },
+          "score": "2 - 2",
+          "status": "Đã kết thúc",
+          "stadium": "San Siro",
+          "channel": "K+",
+          "id": "match-2009-sa-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-21",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "17:00",
+          "home": { "name": "Sông Lam Nghệ An", "logo": "" },
+          "away": { "name": "Hồng Lĩnh Hà Tĩnh", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Vinh",
+          "channel": "VFF Channel",
+          "id": "match-2109-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-21",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Bundesliga",
+          "time": "20:30",
+          "home": { "name": "RB Leipzig", "logo": "" },
+          "away": { "name": "Bayer Leverkusen", "logo": "" },
+          "score": "1 - 1",
+          "status": "Đã kết thúc",
+          "stadium": "Red Bull Arena",
+          "channel": "On Sports",
+          "id": "match-2109-bl-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-22",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": { "name": "Đông Á Thanh Hóa", "logo": "" },
+          "away": { "name": "Becamex Bình Dương", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Thanh Hóa",
+          "channel": "VFF Channel",
+          "id": "match-2209-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-22",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Premier League",
+          "time": "00:00",
+          "home": { "name": "Tottenham", "logo": "" },
+          "away": { "name": "Arsenal", "logo": "" },
+          "score": "2 - 2",
+          "status": "Đã kết thúc",
+          "stadium": "Tottenham Hotspur Stadium",
+          "channel": "K+",
+          "id": "match-2209-pl-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-23",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "Cúp Quốc gia",
+          "time": "18:00",
+          "home": { "name": "Viettel", "logo": "" },
+          "away": { "name": "Hà Nội FC", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Hàng Đẫy",
+          "channel": "VFF Channel",
+          "id": "match-2309-cqg-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-23",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "La Liga",
+          "time": "02:00",
+          "home": { "name": "Real Betis", "logo": "" },
+          "away": { "name": "Sevilla", "logo": "" },
+          "score": "1 - 0",
+          "status": "Đã kết thúc",
+          "stadium": "Estadio Benito Villamarín",
+          "channel": "SCTV",
+          "id": "match-2309-ll-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-24",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "17:00",
+          "home": { "name": "Nam Định", "logo": "" },
+          "away": { "name": "Hoàng Anh Gia Lai", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Thiên Trường",
+          "channel": "VFF Channel",
+          "id": "match-2409-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-24",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Serie A",
+          "time": "20:00",
+          "home": { "name": "Lazio", "logo": "" },
+          "away": { "name": "AS Roma", "logo": "" },
+          "score": "0 - 0",
+          "status": "Đã kết thúc",
+          "stadium": "Stadio Olimpico",
+          "channel": "K+",
+          "id": "match-2409-sa-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-25",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "Cúp Quốc gia",
+          "time": "19:00",
+          "home": { "name": "TP Hồ Chí Minh", "logo": "" },
+          "away": { "name": "Sài Gòn FC", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Thống Nhất",
+          "channel": "",
+          "id": "match-2509-cqg-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-25",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Bundesliga",
+          "time": "02:00",
+          "home": { "name": "Borussia Dortmund", "logo": "" },
+          "away": { "name": "Bayern Munich", "logo": "" },
+          "score": "2 - 3",
+          "status": "Đã kết thúc",
+          "stadium": "Signal Iduna Park",
+          "channel": "On Sports",
+          "id": "match-2509-bl-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-26",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "18:00",
+          "home": { "name": "Viettel", "logo": "" },
+          "away": { "name": "Hà Nội FC", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Hàng Đẫy",
+          "channel": "VFF Channel",
+          "id": "match-2609-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-26",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Premier League",
+          "time": "21:00",
+          "home": { "name": "Man City", "logo": "" },
+          "away": { "name": "Liverpool", "logo": "" },
+          "score": "1 - 1",
+          "status": "Đã kết thúc",
+          "stadium": "Etihad Stadium",
+          "channel": "K+",
+          "id": "match-2609-pl-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-27",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "Cúp Quốc gia",
+          "time": "17:00",
+          "home": { "name": "HAGL", "logo": "" },
+          "away": { "name": "Bình Định", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Pleiku",
+          "channel": "",
+          "id": "match-2709-cqg-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-27",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "La Liga",
+          "time": "00:00",
+          "home": { "name": "Barcelona", "logo": "" },
+          "away": { "name": "Real Madrid", "logo": "" },
+          "score": "2 - 0",
+          "status": "Đã kết thúc",
+          "stadium": "Camp Nou",
+          "channel": "SCTV",
+          "id": "match-2709-ll-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-28",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": { "name": "Công An Hà Nội", "logo": "" },
+          "away": { "name": "Nam Định", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Hàng Đẫy",
+          "channel": "VFF Channel",
+          "id": "match-2809-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-28",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Serie A",
+          "time": "01:45",
+          "home": { "name": "Inter Milan", "logo": "" },
+          "away": { "name": "Juventus", "logo": "" },
+          "score": "1 - 1",
+          "status": "Đã kết thúc",
+          "stadium": "San Siro",
+          "channel": "K+",
+          "id": "match-2809-sa-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-29",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "17:00",
+          "home": { "name": "Hải Phòng", "logo": "" },
+          "away": { "name": "Sông Lam Nghệ An", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Lạch Tray",
+          "channel": "VFF Channel",
+          "id": "match-2909-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-29",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Bundesliga",
+          "time": "20:30",
+          "home": { "name": "Bayern Munich", "logo": "" },
+          "away": { "name": "VfB Stuttgart", "logo": "" },
+          "score": "3 - 0",
+          "status": "Đã kết thúc",
+          "stadium": "Allianz Arena",
+          "channel": "On Sports",
+          "id": "match-2909-bl-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-30",
+      "type": "Trong nước",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": { "name": "Viettel", "logo": "" },
+          "away": { "name": "Hà Nội FC", "logo": "" },
+          "score": "VS",
+          "status": "Sắp diễn ra",
+          "stadium": "Sân Hàng Đẫy",
+          "channel": "VFF Channel",
+          "id": "match-3009-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-30",
+      "type": "Quốc tế",
+      "matches": [
+        {
+          "league": "Premier League",
+          "time": "02:00",
+          "home": { "name": "Arsenal", "logo": "" },
+          "away": { "name": "Chelsea", "logo": "" },
+          "score": "1 - 1",
+          "status": "Đã kết thúc",
+          "stadium": "Emirates Stadium",
+          "channel": "K+",
+          "id": "match-3009-pl-1"
+        }
+      ]
+    }
+  ]
+}

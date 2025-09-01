@@ -1,5 +1,7 @@
 
 import axios from 'axios';
+import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý assets
+import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
 const API_BASE_URL = 'http://192.168.1.21:3000'; // For Android emulator
@@ -8,8 +10,56 @@ const API_BASE_URL = 'http://192.168.1.21:3000'; // For Android emulator
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  timeout: 30000, // ✅ Tăng timeout lên 30s cho upload ảnh lớn
+  maxContentLength: 50 * 1024 * 1024, // ✅ Cho phép upload file tối đa 50MB
+  maxBodyLength: 50 * 1024 * 1024, // ✅ Cho phép body request tối đa 50MB
+  headers: {
+    'ngrok-skip-browser-warning': 'true', // ✅ Skip ngrok warning page
+    'Content-Type': 'application/json',
+  }
 });
+
+// Request interceptor để log tất cả requests
+api.interceptors.request.use(
+  (config) => {
+    console.log('📤 API Request:', {
+      method: config.method?.toUpperCase(),
+      url: config.url,
+      baseURL: config.baseURL,
+      fullURL: `${config.baseURL}${config.url}`,
+      data: config.data,
+      params: config.params
+    });
+    return config;
+  },
+  (error) => {
+    console.error('📤 API Request Error:', error);
+    return Promise.reject(error);
+  }
+);
+
+// Response interceptor để log tất cả responses
+api.interceptors.response.use(
+  (response) => {
+    console.log('📥 API Response:', {
+      status: response.status,
+      statusText: response.statusText,
+      url: response.config.url,
+      data: response.data
+    });
+    return response;
+  },
+  (error) => {
+    console.error('📥 API Response Error:', {
+      status: error?.response?.status,
+      statusText: error?.response?.statusText,
+      url: error?.config?.url,
+      message: error?.message,
+      data: error?.response?.data
+    });
+    return Promise.reject(error);
+  }
+);
 
 export interface LoginResponse {
   success: boolean;
@@ -27,10 +77,12 @@ export const checkLogin = async (username: string, password: string): Promise<Lo
   const response = await api.post('/auth/login', { username, password });
   const data: LoginResponse = response.data;
   console.log('Login response data:', data);
+  console.log('User ID from login:', data.userid);
+  console.log('User ID type:', typeof data.userid);
   data.avatar = API_BASE_URL + data.avatar;
   if (data.success) {
-    await cacheService.saveUserData({
-      id: data.userid ?? undefined,
+    const userDataToSave = {
+      id: data.userid,
       username: data.username || '',
       email: data.email || '',
       fullname: data.fullname || '',
@@ -38,7 +90,7 @@ export const checkLogin = async (username: string, password: string): Promise<Lo
       avatar: data.avatar || '',
       story: data.story || '',
       isLoggedIn: true,
-    });
+    };
     console.log('Rendering avatarUri:', data.avatar);
   }
   return data;
@@ -92,5 +144,1242 @@ export const uploadAvatar = async (userId: number, avatarUri: string): Promise<{
     throw new Error(errText || 'Upload avatar failed');
   }
   return await res.json();
+};
+
+export interface CreatePostDto {
+  userId: number;
+  type: string;
+  title: string;
+  content: string;
+  mode: string;
+  address?: string;
+  sports?: string;
+  topic?: string;
+  video?: string;
+  imageUrls?: string[];
+}
+
+export interface UploadImagesDto {
+  postId: number;
+  imageUrls: string[];
+}
+
+export const createPost = async (postData: CreatePostDto): Promise<{ success: boolean; message: string; data?: any }> => {
+  const response = await api.post('/post/create', postData);
+  return response.data;
+};
+
+// Alternative upload method using base64 encoding with compression
+export const uploadPostImagesBase64 = async (postId: number, imageUris: string[]): Promise<{ success: boolean; message: string; data?: any }> => {
+  let hasDeviceImages = false;
+  
+  // Kiểm tra xem có ảnh từ thiết bị không
+  for (const imageUri of imageUris) {
+    if (imageUri.startsWith('file://') || imageUri.startsWith('content://')) {
+      hasDeviceImages = true;
+      break;
+    }
+  }
+  
+  if (!hasDeviceImages) {
+    console.log('No device images to upload, only sample images selected');
+    return {
+      success: true,
+      message: 'No device images to upload',
+      data: []
+    };
+  }
+  
+  try {
+    const imageData = [];
+    
+    // ✅ Xử lý song song thay vì tuần tự để tăng tốc
+    const imagePromises = imageUris
+      .filter(imageUri => imageUri.startsWith('file://') || imageUri.startsWith('content://'))
+      .map(async (imageUri, index) => {
+        console.log(`Converting image ${index + 1} to base64...`);
+        
+        try {
+          // ✅ Đọc thông tin file trước để kiểm tra kích thước
+          const fileInfo = await FileSystem.getInfoAsync(imageUri);
+          console.log(`Image ${index + 1} file info:`, fileInfo);
+          
+          // Convert image to base64
+          const base64 = await FileSystem.readAsStringAsync(imageUri, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+          
+          const fileName = `device_image_${postId}_${Date.now()}_${index + 1}.jpg`;
+          
+          const imageObj = {
+            fileName,
+            base64Data: base64,
+            mimeType: 'image/jpeg'
+          };
+          
+          // ✅ Log kích thước sau khi nén
+          const fileSizeKB = Math.round(base64.length * 0.75 / 1024); // Estimate actual file size
+          console.log(`Converted image ${index + 1}:`, { fileName, sizeKB: fileSizeKB });
+          
+          return imageObj;
+        } catch (error) {
+          console.error(`Error processing image ${index + 1}:`, error);
+          throw error;
+        }
+      });
+    
+    // Đợi tất cả ảnh được convert song song
+    const convertedImages = await Promise.all(imagePromises);
+    imageData.push(...convertedImages);
+    
+    console.log('Uploading optimized base64 images...');
+    
+    const response = await api.post(`/post/upload-images-base64/${postId}`, {
+      images: imageData
+    }, {
+      timeout: 60000, // ✅ Timeout riêng cho upload ảnh (60s)
+      maxContentLength: 100 * 1024 * 1024, // ✅ 100MB cho multiple images
+    });
+    
+    console.log('Upload successful:', response.data);
+    return response.data;
+  } catch (error: any) {
+    console.error('Upload error:', error);
+    if (error.response) {
+      console.error('Server error response:', error.response.data);
+      throw new Error(error.response.data?.message || 'Upload failed');
+    }
+    throw new Error(error.message || 'Upload failed');
+  }
+};
+
+export const uploadPostImages = async (postId: number, imageUris: string[]): Promise<{ success: boolean; message: string; data?: any }> => {
+  let hasDeviceImages = false;
+  
+  // Kiểm tra xem có ảnh từ thiết bị không
+  for (const imageUri of imageUris) {
+    if (imageUri.startsWith('file://') || imageUri.startsWith('content://')) {
+      hasDeviceImages = true;
+      break;
+    }
+  }
+  
+  // Kiểm tra xem có file nào để upload không
+  if (!hasDeviceImages) {
+    console.log('No device images to upload, only sample images selected');
+    return {
+      success: true,
+      message: 'No device images to upload',
+      data: []
+    };
+  }
+  
+  const formData = new FormData();
+  
+  for (let i = 0; i < imageUris.length; i++) {
+    const imageUri = imageUris[i];
+    
+    // Chỉ xử lý ảnh từ thiết bị
+    if (imageUri.startsWith('file://') || imageUri.startsWith('content://')) {
+      const fileName = `device_image_${postId}_${Date.now()}_${i + 1}.jpg`;
+      
+      // Trong React Native, cách append file vào FormData
+      formData.append('images', {
+        uri: imageUri,
+        name: fileName,
+        type: 'image/jpeg',
+      } as any);
+      
+      console.log(`Added device image ${i + 1}:`, { uri: imageUri, fileName });
+    }
+  }
+  
+  console.log('Uploading FormData with axios...');
+  
+  try {
+    // Sử dụng axios thay vì fetch
+    const response = await api.post(`/post/upload-images/${postId}`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+      timeout: 45000, // ✅ Giảm timeout từ 20s lên 45s cho upload multiple files
+      maxContentLength: 100 * 1024 * 1024, // ✅ 100MB cho multiple images  
+      maxBodyLength: 100 * 1024 * 1024, // ✅ 100MB cho multiple images
+    });
+    
+    console.log('Upload successful:', response.data);
+    return response.data;
+  } catch (error: any) {
+    console.error('Upload error:', error);
+    if (error.response) {
+      // Server responded with error status
+      console.error('Server error response:', error.response.data);
+      throw new Error(error.response.data?.message || 'Upload failed');
+    } else if (error.request) {
+      // Request was made but no response
+      console.error('No response received:', error.request);
+      throw new Error('No response from server');
+    } else {
+      // Something else happened
+      console.error('Request setup error:', error.message);
+      throw new Error(error.message);
+    }
+  }
+};
+
+// Legacy single image upload (backward compatibility)
+export const uploadPostImage = async (postId: number, imageUri: string): Promise<{ success: boolean; message: string; imageUrl?: string }> => {
+  return uploadPostImages(postId, [imageUri]);
+};
+
+export const addImagesToPost = async (uploadImagesDto: UploadImagesDto): Promise<{ success: boolean; message: string; data?: any }> => {
+  const response = await api.post('/post/add-images', uploadImagesDto);
+  return response.data;
+};
+
+// ✅ New function to upload sample images to server
+export const uploadSampleImagesToPost = async (postId: number, sampleImagePaths: string[]): Promise<{ success: boolean; message: string; data?: any }> => {
+  try {
+    if (sampleImagePaths.length === 0) {
+      return {
+        success: true,
+        message: 'No sample images to upload',
+        data: []
+      };
+    }
+
+    console.log('Converting sample images to base64 for upload:', sampleImagePaths);
+    
+    // ✅ Mapping sample images to their require modules
+    const sampleImageModules: { [key: string]: any } = {
+      'bongban.jpg': require('../assets/images/bongban.jpg'),
+      'bongda.jpg': require('../assets/images/bongda.jpg'), 
+      'bongchuyen.jpg': require('../assets/images/bongchuyen.jpg'),
+      'bongro.jpg': require('../assets/images/bongro.jpg'),
+      'caulong.jpg': require('../assets/images/caulong.jpg'),
+      'bongro2.jpg': require('../assets/images/bongro2.jpg'),
+      'tennis.jpg': require('../assets/images/tennis.jpg'),
+      'pickleball.jpg': require('../assets/images/pickleball.jpg'),
+    };
+    
+    // Convert sample images to base64
+    const sampleImagesData = [];
+    
+    for (let i = 0; i < sampleImagePaths.length; i++) {
+      const imagePath = sampleImagePaths[i];
+      
+      try {
+        const fileName = imagePath.split('/').pop();
+        
+        if (!fileName || !sampleImageModules[fileName]) {
+          throw new Error(`Unknown sample image: ${fileName}`);
+        }
+        
+        // Load asset và get local URI
+        const asset = Asset.fromModule(sampleImageModules[fileName]);
+        await asset.downloadAsync();
+        
+        if (!asset.localUri) {
+          throw new Error(`Failed to load asset: ${fileName}`);
+        }
+        
+        // Đọc ảnh từ localUri và convert thành base64
+        const base64 = await FileSystem.readAsStringAsync(
+          asset.localUri,
+          { encoding: FileSystem.EncodingType.Base64 }
+        );
+        
+        // Tạo tên file mã hóa để tránh trùng lặp
+        const timestamp = Date.now();
+        const randomString = Math.random().toString(36).substring(7);
+        const encodedFileName = `sample_${postId}_${timestamp}_${randomString}_${fileName}`;
+        
+        sampleImagesData.push({
+          fileName: encodedFileName,
+          base64Data: base64,
+          mimeType: 'image/jpeg'
+        });
+        
+        console.log(`Sample image ${i + 1} converted successfully:`, { 
+          originalPath: imagePath, 
+          fileName: fileName,
+          encodedFileName,
+          sizeKB: Math.round(base64.length * 0.75 / 1024)
+        });
+      } catch (error: any) {
+        console.error(`Error processing sample image ${i + 1}:`, error);
+        throw new Error(`Failed to process sample image: ${imagePath} - ${error.message}`);
+      }
+    }
+    
+    if (sampleImagesData.length === 0) {
+      throw new Error('No sample images were successfully processed');
+    }
+    
+    console.log(`Uploading ${sampleImagesData.length} sample images to server...`);
+    
+    // ✅ Upload sample images qua base64 endpoint
+    const response = await api.post(`/post/upload-sample-images-base64/${postId}`, {
+      images: sampleImagesData
+    }, {
+      timeout: 45000,
+      maxContentLength: 50 * 1024 * 1024,
+      maxBodyLength: 50 * 1024 * 1024,
+    });
+    
+    console.log('Sample images upload successful:', response.data);
+    return response.data;
+  } catch (error: any) {
+    console.error('Sample images upload error:', error);
+    if (error.response) {
+      console.error('Server error response:', error.response.data);
+      throw new Error(error.response.data?.message || 'Upload sample images failed');
+    }
+    throw new Error(error.message || 'Upload sample images failed');
+  }
+};
+
+export const removeImageFromPost = async (imageId: number): Promise<{ success: boolean; message: string }> => {
+  const response = await api.delete(`/post/image/${imageId}`);
+  return response.data;
+};
+
+export const getAllPosts = async (): Promise<{ success: boolean; data?: any[] }> => {
+  const response = await api.get('/post/all');
+  const data = response.data;
+  
+  // Process URLs for avatars and post images
+  if (data.success && data.data && Array.isArray(data.data)) {
+    data.data = data.data.map((post: any) => ({
+      ...post,
+      // Fix avatar URL
+      account: post.account ? {
+        ...post.account,
+        Avatar: post.account.Avatar ? `${API_BASE_URL}${post.account.Avatar}` : null
+      } : null,
+      // Process multiple images
+      images: post.images && Array.isArray(post.images) ? 
+        post.images.map((image: any) => ({
+          ...image,
+          Url: image.Url ? `${API_BASE_URL}${image.Url}` : null
+        })) : [],
+      // Keep legacy Image field for backward compatibility
+      Image: post.images && post.images.length > 0 ? 
+        `${API_BASE_URL}${post.images[0].Url}` : 
+        (post.Image ? `${API_BASE_URL}${post.Image}` : null)
+    }));
+  }
+  
+  return data;
+};
+
+// ✅ Filter Posts API
+export interface FilterPostsDto {
+  sports?: string[];
+  topics?: string[];
+  locations?: string[];
+  limit?: number;
+  offset?: number;
+}
+
+export const filterPosts = async (filterCriteria: FilterPostsDto): Promise<{ success: boolean; data?: any[]; total?: number; hasMore?: boolean }> => {
+  const response = await api.post('/post/filter', filterCriteria);
+  const data = response.data;
+  
+  // Process URLs for avatars and post images (same as getAllPosts)
+  if (data.success && data.data && Array.isArray(data.data)) {
+    data.data = data.data.map((post: any) => ({
+      ...post,
+      // Fix avatar URL
+      account: post.account ? {
+        ...post.account,
+        Avatar: post.account.Avatar ? `${API_BASE_URL}${post.account.Avatar}` : null
+      } : null,
+      // Process multiple images
+      images: post.images && Array.isArray(post.images) ? 
+        post.images.map((image: any) => ({
+          ...image,
+          Url: image.Url ? `${API_BASE_URL}${image.Url}` : null
+        })) : [],
+      // Keep legacy Image field for backward compatibility
+      Image: post.images && post.images.length > 0 ? 
+        post.images[0].Url :
+        (post.Image ? `${API_BASE_URL}${post.Image}` : null)
+    }));
+  }
+  
+  return data;
+};
+
+export const getPostById = async (id: number): Promise<{ success: boolean; data?: any }> => {
+  const response = await api.get(`/post/${id}`);
+  const data = response.data;
+  
+  // Process URLs for avatars and post images
+  if (data.success && data.data) {
+    data.data = {
+      ...data.data,
+      // Fix avatar URL
+      account: data.data.account ? {
+        ...data.data.account,
+        Avatar: data.data.account.Avatar ? `${API_BASE_URL}${data.data.account.Avatar}` : null
+      } : null,
+      // Process multiple images
+      images: data.data.images && Array.isArray(data.data.images) ? 
+        data.data.images.map((image: any) => ({
+          ...image,
+          Url: image.Url ? `${API_BASE_URL}${image.Url}` : null
+        })) : [],
+      // Process comments with avatars
+      comments: data.data.comments && Array.isArray(data.data.comments) ?
+        data.data.comments.map((comment: any) => ({
+          ...comment,
+          account: comment.account ? {
+            ...comment.account,
+            Avatar: comment.account.Avatar ? `${API_BASE_URL}${comment.account.Avatar}` : null
+          } : null
+        })) : []
+    };
+  }
+  
+  return data;
+};
+
+export const getPostsByUserId = async (userId: number): Promise<{ success: boolean; data?: any[] }> => {
+  const response = await api.get(`/post/user/${userId}`);
+  const data = response.data;
+  
+  // Process URLs for avatars and post images
+  if (data.success && data.data && Array.isArray(data.data)) {
+    data.data = data.data.map((post: any) => ({
+      ...post,
+      // Fix avatar URL
+      account: post.account ? {
+        ...post.account,
+        Avatar: post.account.Avatar ? `${API_BASE_URL}${post.account.Avatar}` : null
+      } : null,
+      // Process multiple images
+      images: post.images && Array.isArray(post.images) ? 
+        post.images.map((image: any) => ({
+          ...image,
+          Url: image.Url ? `${API_BASE_URL}${image.Url}` : null
+        })) : []
+    }));
+  }
+  
+  return data;
+};
+
+export const updatePost = async (id: number, postData: Partial<CreatePostDto>): Promise<{ success: boolean; message: string; data?: any }> => {
+  const response = await api.put(`/post/${id}`, postData);
+  return response.data;
+};
+
+export const deletePost = async (id: number): Promise<{ success: boolean; message: string }> => {
+  const response = await api.delete(`/post/${id}`);
+  return response.data;
+};
+
+export const likePost = async (postId: number, userId: number): Promise<{ success: boolean; message: string; data?: any }> => {
+  const response = await api.post(`/post/${postId}/like/${userId}`);
+  return response.data;
+};
+
+export const unlikePost = async (postId: number, userId: number): Promise<{ success: boolean; message: string; data?: any }> => {
+  const response = await api.delete(`/post/${postId}/like/${userId}`);
+  return response.data;
+};
+
+export const getPostLikes = async (postId: number): Promise<{ success: boolean; data?: any[] }> => {
+  const response = await api.get(`/post/${postId}/likes`);
+  return response.data;
+};
+
+export const checkUserLikedPost = async (postId: number, userId: number): Promise<{ success: boolean; data?: { hasLiked: boolean } }> => {
+  const response = await api.get(`/post/${postId}/like-status/${userId}`);
+  return response.data;
+};
+
+// Comment APIs
+export interface CreateCommentDto {
+  postId: number;
+  userId: number;
+  content: string;
+  parentId?: number;
+}
+
+export interface UpdateCommentDto {
+  content?: string;
+}
+
+export interface CommentResponse {
+  Id: number;
+  Post_id: number;
+  Id_account: number;
+  Content: string;
+  CreateAt: string;
+  Parent_id?: number;
+  Like_count: number;
+  account: {
+    Id: number;
+    Fullname: string;
+    User_name: string;
+    Avatar?: string;
+  };
+  post?: {
+    Id: number;
+    Title: string;
+  };
+  replies?: CommentResponse[];
+  likes?: {
+    Id: number;
+    User_id: number;
+    Comment_id: number;
+    account: {
+      Id: number;
+      Fullname: string;
+      User_name: string;
+      Avatar?: string;
+    };
+  }[];
+}
+
+export const createComment = async (commentData: CreateCommentDto): Promise<{ success: boolean; message: string; data?: CommentResponse }> => {
+  console.log('API: Creating comment with data:', commentData);
+  console.log('API: Request URL:', `${API_BASE_URL}/comment/create`);
+  try {
+    const response = await api.post('/comment/create', commentData);
+    console.log('API: Create comment response:', response.data);
+    
+    // Backend bây giờ trả về { success, message, data } format
+    return response.data;
+  } catch (error: any) {
+    console.error('API: Create comment error:', error);
+    console.error('API: Error details:', {
+      status: error?.response?.status,
+      statusText: error?.response?.statusText,
+      data: error?.response?.data,
+      url: error?.config?.url,
+      method: error?.config?.method
+    });
+    throw error;
+  }
+};
+
+export const replyToComment = async (commentData: CreateCommentDto): Promise<{ success: boolean; message: string; data?: CommentResponse }> => {
+  if (!commentData.parentId) {
+    throw new Error('Parent ID is required for replies');
+  }
+  console.log('API: Creating reply with data:', commentData);
+  console.log('API: Request URL:', `${API_BASE_URL}/comment/create`);
+  try {
+    // Sử dụng cùng endpoint create với parentId
+    const response = await api.post('/comment/create', commentData);
+    console.log('API: Reply comment response:', response.data);
+    
+    // Backend bây giờ trả về { success, message, data } format
+    return response.data;
+  } catch (error: any) {
+    console.error('API: Reply comment error:', error);
+    console.error('API: Error details:', {
+      status: error?.response?.status,
+      statusText: error?.response?.statusText,
+      data: error?.response?.data,
+      url: error?.config?.url,
+      method: error?.config?.method
+    });
+    throw error;
+  }
+};
+
+export const getCommentsByPostId = async (postId: number): Promise<{ success: boolean; data?: CommentResponse[] }> => {
+  console.log('API: Getting comments for post ID:', postId);
+  console.log('API: Request URL:', `${API_BASE_URL}/comment/post/${postId}`);
+  try {
+    const response = await api.get(`/comment/post/${postId}`);
+    console.log('API: Get comments response:', response.data);
+    
+    const data = response.data;
+    
+    // Process avatar URLs in comments
+    if (data.success && data.data && Array.isArray(data.data)) {
+      data.data = data.data.map((comment: any) => ({
+        ...comment,
+        account: comment.account ? {
+          ...comment.account,
+          Avatar: comment.account.Avatar ? `${API_BASE_URL}${comment.account.Avatar}` : null
+        } : null,
+        // Process replies with avatar URLs
+        replies: comment.replies && Array.isArray(comment.replies) ?
+          comment.replies.map((reply: any) => ({
+            ...reply,
+            account: reply.account ? {
+              ...reply.account,
+              Avatar: reply.account.Avatar ? `${API_BASE_URL}${reply.account.Avatar}` : null
+            } : null
+          })) : []
+      }));
+    }
+    
+    return data;
+  } catch (error: any) {
+    console.error('API: Get comments error:', error);
+    console.error('API: Error details:', {
+      status: error?.response?.status,
+      statusText: error?.response?.statusText,
+      data: error?.response?.data,
+      url: error?.config?.url,
+      method: error?.config?.method
+    });
+    throw error;
+  }
+};
+
+export const getCommentById = async (id: number): Promise<{ success: boolean; data?: CommentResponse }> => {
+  console.log('API: Getting comment by ID:', id);
+  console.log('API: Request URL:', `${API_BASE_URL}/comment/${id}`);
+  try {
+    const response = await api.get(`/comment/${id}`);
+    console.log('API: Get comment response:', response.data);
+    
+    const data = response.data;
+    
+    // Process avatar URLs
+    if (data.success && data.data) {
+      data.data = {
+        ...data.data,
+        account: data.data.account ? {
+          ...data.data.account,
+          Avatar: data.data.account.Avatar ? `${API_BASE_URL}${data.data.account.Avatar}` : null
+        } : null
+      };
+    }
+    
+    return data;
+  } catch (error: any) {
+    console.error('API: Get comment error:', error);
+    console.error('API: Error details:', {
+      status: error?.response?.status,
+      statusText: error?.response?.statusText,
+      data: error?.response?.data,
+      url: error?.config?.url,
+      method: error?.config?.method
+    });
+    throw error;
+  }
+};
+
+export const updateComment = async (id: number, commentData: UpdateCommentDto): Promise<{ success: boolean; message: string; data?: CommentResponse }> => {
+  console.log('API: Updating comment with ID:', id, 'Data:', commentData);
+  console.log('API: Request URL:', `${API_BASE_URL}/comment/${id}`);
+  try {
+    const response = await api.put(`/comment/${id}`, commentData);
+    console.log('API: Update comment response:', response.data);
+    
+    return response.data;
+  } catch (error: any) {
+    console.error('API: Update comment error:', error);
+    console.error('API: Error details:', {
+      status: error?.response?.status,
+      statusText: error?.response?.statusText,
+      data: error?.response?.data,
+      url: error?.config?.url,
+      method: error?.config?.method
+    });
+    throw error;
+  }
+};
+
+export const deleteComment = async (id: number): Promise<{ success: boolean; message: string }> => {
+  console.log('API: Deleting comment with ID:', id);
+  console.log('API: Request URL:', `${API_BASE_URL}/comment/${id}`);
+  try {
+    const response = await api.delete(`/comment/${id}`);
+    console.log('API: Delete comment response:', response.data);
+    
+    return response.data;
+  } catch (error: any) {
+    console.error('API: Delete comment error:', error);
+    console.error('API: Error details:', {
+      status: error?.response?.status,
+      statusText: error?.response?.statusText,
+      data: error?.response?.data,
+      url: error?.config?.url,
+      method: error?.config?.method
+    });
+    throw error;
+  }
+};
+
+export const likeComment = async (commentId: number, userId: number): Promise<{ success: boolean; message: string; data?: CommentResponse }> => {
+  console.log('API: Liking comment with ID:', commentId, 'User ID:', userId);
+  console.log('API: Request URL:', `${API_BASE_URL}/comment/${commentId}/like/${userId}`);
+  try {
+    const response = await api.post(`/comment/${commentId}/like/${userId}`);
+    console.log('API: Like comment response:', response.data);
+    
+    return response.data;
+  } catch (error: any) {
+    console.error('API: Like comment error:', error);
+    console.error('API: Error details:', {
+      status: error?.response?.status,
+      statusText: error?.response?.statusText,
+      data: error?.response?.data,
+      url: error?.config?.url,
+      method: error?.config?.method
+    });
+    throw error;
+  }
+};
+
+export const unlikeComment = async (commentId: number, userId: number): Promise<{ success: boolean; message: string; data?: CommentResponse }> => {
+  console.log('API: Unliking comment with ID:', commentId, 'User ID:', userId);
+  console.log('API: Request URL:', `${API_BASE_URL}/comment/${commentId}/like/${userId}`);
+  try {
+    const response = await api.delete(`/comment/${commentId}/like/${userId}`);
+    console.log('API: Unlike comment response:', response.data);
+    
+    return response.data;
+  } catch (error: any) {
+    console.error('API: Unlike comment error:', error);
+    console.error('API: Error details:', {
+      status: error?.response?.status,
+      statusText: error?.response?.statusText,
+      data: error?.response?.data,
+      url: error?.config?.url,
+      method: error?.config?.method
+    });
+    throw error;
+  }
+};
+
+export const getCommentLikes = async (commentId: number): Promise<{ success: boolean; data?: any[] }> => {
+  const response = await api.get(`/comment/${commentId}/likes`);
+  return response.data;
+};
+
+export const checkUserLikedComment = async (commentId: number, userId: number): Promise<{ success: boolean; data?: { hasLiked: boolean } }> => {
+  const response = await api.get(`/comment/${commentId}/like-status/${userId}`);
+  return response.data;
+};
+
+export const getRepliesByCommentId = async (commentId: number): Promise<{ success: boolean; data?: CommentResponse[] }> => {
+  console.log('API: Getting replies for comment ID:', commentId);
+  try {
+    const response = await api.get(`/comment/${commentId}/replies`);
+    console.log('API: Get replies response:', response.data);
+    
+    const data = response.data;
+    
+    // Process avatar URLs in replies
+    if (data.success && data.data && Array.isArray(data.data)) {
+      data.data = data.data.map((reply: any) => ({
+        ...reply,
+        account: reply.account ? {
+          ...reply.account,
+          Avatar: reply.account.Avatar ? `${API_BASE_URL}${reply.account.Avatar}` : null
+        } : null
+      }));
+    }
+    
+    return data;
+  } catch (error: any) {
+    console.error('API: Get replies error:', error);
+    throw error;
+  }
+};
+
+// ✅ Social connections functions for share modal
+export const getFollowers = async (userId?: string): Promise<any[]> => {
+  try {
+    console.log('📡 API: Getting followers for user:', userId);
+    
+    const currentUser = await cacheService.getCurrentUser();
+    if (!currentUser || !currentUser.id) {
+      throw new Error('No current user found or user ID missing');
+    }
+
+    const targetUserId = userId || currentUser.id.toString();
+    console.log('📡 API: Using targetUserId:', targetUserId);
+    
+    const response = await api.get(`/profile/followers/${targetUserId}`);
+    
+    const data = response.data;
+    console.log('✅ API: Followers retrieved:', data);
+    
+    // Transform avatars to full URLs
+    if (data && Array.isArray(data)) {
+      return data.map((user: any) => ({
+        ...user,
+        Avatar: user.Avatar ? `${API_BASE_URL}${user.Avatar}` : null
+      }));
+    }
+    
+    return data || [];
+  } catch (error: any) {
+    console.error('❌ API: Get followers error:', error);
+    throw error;
+  }
+};
+
+export const getFollowing = async (userId?: string | number): Promise<any[]> => {
+  try {
+    console.log('📡 API: Getting following for user:', userId);
+    
+    let targetUserId: string;
+    
+    // Handle different input types (string, number, or undefined)
+    if (userId !== undefined) {
+      targetUserId = String(userId);
+    } else {
+      // Get current user if no userId provided
+      const currentUser = await cacheService.getCurrentUser();
+      if (!currentUser || !currentUser.id) {
+        throw new Error('No current user found or user ID missing');
+      }
+      targetUserId = currentUser.id.toString();
+    }
+    
+    console.log('📡 API: Using targetUserId:', targetUserId);
+    
+    // Use profile endpoint for general following, chat endpoint for chat-specific following
+    const isNumberUserId = typeof userId === 'number';
+    const endpoint = isNumberUserId ? '/chat/following' : `/profile/following/${targetUserId}`;
+    const requestConfig = isNumberUserId ? { params: { userId: Number(targetUserId) } } : {};
+    
+    const response = await api.get(endpoint, requestConfig);
+    
+    const data = response.data;
+    console.log('✅ API: Following retrieved:', data);
+    
+    // Transform avatars to full URLs
+    if (data && Array.isArray(data)) {
+      return data.map((user: any) => ({
+        ...user,
+        Avatar: user.Avatar ? `${API_BASE_URL}${user.Avatar}` : null
+      }));
+    }
+    
+    return data || [];
+  } catch (error: any) {
+    console.error('❌ API: Get following error:', error);
+    throw error;
+  }
+};
+
+export const sharePostToUsers = async (postId: string, userIds: number[], message?: string): Promise<any> => {
+  try {
+    console.log('📡 API: Sharing post to users:', { postId, userIds, message });
+    
+    const response = await api.post('/post/share', {
+      postId,
+      userIds,
+      message
+    });
+    
+    const data = response.data;
+    console.log('✅ API: Post shared successfully:', data);
+    
+    return data;
+  } catch (error: any) {
+    console.error('❌ API: Share post error:', error);
+    throw error;
+  }
+};
+
+// ✅ Follow/Unfollow APIs
+export const followUser = async (followerId: number, followingId: number): Promise<any> => {
+  try {
+    console.log('📡 API: Following user:', { followerId, followingId });
+    
+    const response = await api.post('/profile/follow', {
+      followerId,
+      followingId
+    });
+    
+    const data = response.data;
+    console.log('✅ API: User followed successfully:', data);
+    
+    return data;
+  } catch (error: any) {
+    console.error('❌ API: Follow user error:', error);
+    throw error;
+  }
+};
+
+export const unfollowUser = async (followerId: number, followingId: number): Promise<any> => {
+  try {
+    console.log('📡 API: Unfollowing user:', { followerId, followingId });
+    
+    const response = await api.post('/profile/unfollow', {
+      followerId,
+      followingId
+    });
+    
+    const data = response.data;
+    console.log('✅ API: User unfollowed successfully:', data);
+    
+    return data;
+  } catch (error: any) {
+    console.error('❌ API: Unfollow user error:', error);
+    throw error;
+  }
+};
+
+export const checkFollowStatus = async (followerId: number, followingId: number): Promise<any> => {
+  try {
+    console.log('📡 API: Checking follow status:', { followerId, followingId });
+    
+    const response = await api.get(`/profile/check-follow/${followerId}/${followingId}`);
+    
+    const data = response.data;
+    console.log('✅ API: Follow status checked:', data);
+    
+    return data;
+  } catch (error: any) {
+    console.error('❌ API: Check follow status error:', error);
+    throw error;
+  }
+};
+
+export interface ChatMessage {
+  id: number;
+  content: string;
+  senderId: number;
+  receiverId: number;
+  createdAt: string;
+  status?: boolean;
+  sender?: { Id: number; User_name: string; Avatar?: string };
+  receiver?: { Id: number; User_name: string; Avatar?: string };
+  // ✅ Add shared post support
+  sharedPostId?: number;
+  sharedPost?: {
+    id: number;
+    title: string;
+    image?: string;
+    images?: Array<{ Id: number; Url: string; Order: number }>;
+    author: string;
+    avatar?: string;
+    timeAgo: string;
+  };
+}
+
+export interface FollowingItem {
+  Id: number;
+  User_name: string;
+  Avatar?: string;
+}
+
+export interface UserInfo {
+  Id: number;
+  User_name: string;
+  Avatar?: string;
+}
+
+export interface UserFollow{
+  numberfollower : number ;
+  numberfollowing : number;
+}
+// Normalize server message shapes to ChatMessage
+export function normalizeRawMessage(raw: any): ChatMessage {
+  const id = Number(raw.Id ?? raw.id ?? raw.Id_message ?? 0);
+  const senderId = Number(raw.Sender_id ?? raw.senderId ?? raw.sender?.Id ?? raw.sender?.id ?? 0);
+  const receiverId = Number(raw.Receiver_id ?? raw.receiverId ?? raw.receiver?.Id ?? raw.receiver?.id ?? 0);
+  const content = raw.Content ?? raw.content ?? raw.Message ?? '';
+  const createdAt = raw.CreateAt ?? raw.createdAt ?? raw.Create_at ?? raw.CreateAt ?? '';
+  const sender = raw.sender ? { Id: Number(raw.sender.Id ?? raw.sender.id ?? raw.senderId ?? 0), User_name: raw.sender.User_name ?? raw.sender.username ?? raw.sender.UserName ?? '', Avatar: raw.sender.Avatar ?? raw.sender.avatar ?? '' } : undefined;
+  const receiver = raw.receiver ? { Id: Number(raw.receiver.Id ?? raw.receiver.id ?? raw.receiverId ?? 0), User_name: raw.receiver.User_name ?? raw.receiver.username ?? raw.receiver.UserName ?? '', Avatar: raw.receiver.Avatar ?? raw.receiver.avatar ?? '' } : undefined;
+  return {
+    id,
+    content,
+    senderId,
+    receiverId,
+    createdAt: String(createdAt),
+    status: raw.Status ?? raw.status ?? undefined,
+    sender,
+    receiver,
+    // ✅ Handle shared post data
+    sharedPostId: raw.shared_post_id ?? raw.sharedPostId ?? raw.SharedPostId ?? undefined,
+    sharedPost: raw.shared_post ?? raw.sharedPost ?? raw.SharedPost ?? undefined,
+    ...(raw.tempId ?? raw.TempId ?? raw.temp_id ? { tempId: raw.tempId ?? raw.TempId ?? raw.temp_id } : {}),
+  };
+}
+
+export const getChatHistory = async (userId: number): Promise<ChatMessage[]> => {
+  const response = await api.get(`/chat/history`, { params: { userId } });
+  const raw = response.data as any[];
+  if (!Array.isArray(raw)) return [];
+  return raw.map(normalizeRawMessage);
+};
+
+export const updateMessageStatus = async (userId: number, otherId: number): Promise<boolean> => {
+  try {
+    const response = await api.post(`/chat/updateStatus`, { userId, otherId });
+    // Server trả true/false hoặc { success: true }
+    const data = response.data;
+    if (data === true) return true;
+    if (data && typeof data === 'object' && ('success' in data)) return !!(data as any).success;
+    return false;
+  } catch (error) {
+    console.error('Failed to call updateMessageStatus:', error);
+    return false;
+  }
+};
+
+export const getUserInfo = async (userId: number): Promise<UserInfo | null> => {
+  try {
+    const response = await api.get(`/chat/user-info`, { params: { userId } });
+    return response.data as UserInfo;
+  } catch (error) {
+    console.error('Failed to get user info:', error);
+    return null;
+  }
+};
+
+export const getConversation = async (userId: number, otherId: number): Promise<ChatMessage[]> => {
+  try {
+    const response = await api.get(`/chat/conversation`, { 
+      params: { userId, otherId } 
+    });
+  const raw = response.data as any[];
+  if (!Array.isArray(raw)) return [];
+  return raw.map(normalizeRawMessage);
+  } catch (error) {
+    console.error('Failed to get conversation:', error);
+    return [];
+  }
+};
+
+export const sendMessage = async (senderId: number, receiverId: number, content: string): Promise<ChatMessage | null> => {
+  try {
+    const response = await api.post('/chat/send-message', {
+      senderId,
+      receiverId,
+      content
+    });
+  const raw = response.data;
+  if (!raw) return null;
+  return normalizeRawMessage(raw);
+  } catch (error) {
+    console.error('Failed to send message:', error);
+    return null;
+  }
+};
+
+// ✅ New function to share post via chat
+export const sharePostViaChat = async (
+  senderId: number, 
+  receiverId: number, 
+  postId: number, 
+  message?: string
+): Promise<ChatMessage | null> => {
+  try {
+    console.log('📤 Sharing post via chat:', { senderId, receiverId, postId, message });
+    
+    const response = await api.post('/chat/share-post', {
+      senderId,
+      receiverId,
+      postId,
+      message: message || `đã chia sẻ một bài viết`
+    });
+    
+    const raw = response.data;
+    if (!raw) return null;
+    return normalizeRawMessage(raw);
+  } catch (error) {
+    console.error('Failed to share post via chat:', error);
+    return null;
+  }
+};
+
+export const getnumberfollow = async (userId: number): Promise<UserFollow> => {
+  try {
+    const response = await api.get(`/profile/getnumberfollow`, { params: { userId } });
+    
+    return response.data  as UserFollow || { numberfollower: 0, numberfollowing: 0 } as UserFollow;
+
+  } catch (error) {
+    console.error('Failed to get following count:', error);
+    return { numberfollower: 0, numberfollowing: 0 } as UserFollow;
+  }
+};
+
+// ✅ Notification APIs
+export interface NotificationItem {
+  Id: number;
+  User_id: number;
+  Actor_id?: number;
+  Title: string;
+  Is_read: boolean;
+  CreateAt: string;
+  actor?: {
+    Id: number;
+    Fullname: string;
+    User_name: string;
+    Avatar?: string;
+  };
+}
+
+export const getUserNotifications = async (userId: number): Promise<{ success: boolean; data?: NotificationItem[] }> => {
+  try {
+    const response = await api.get(`/notification/user/${userId}`);
+    const data = response.data;
+    
+    // Process avatar URLs if present
+    if (data.success && data.data && Array.isArray(data.data)) {
+      data.data = data.data.map((notification: NotificationItem) => {
+        if (notification.actor?.Avatar && !notification.actor.Avatar.startsWith('http')) {
+          notification.actor.Avatar = API_BASE_URL + notification.actor.Avatar;
+        }
+        return notification;
+      });
+    }
+    
+    return data;
+  } catch (error) {
+    console.error('Failed to get notifications:', error);
+    return { success: false, data: [] };
+  }
+};
+
+export const getUnreadNotificationCount = async (userId: number): Promise<{ success: boolean; data?: { count: number } }> => {
+  try {
+    const response = await api.get(`/notification/user/${userId}/unread-count`);
+    return response.data;
+  } catch (error) {
+    console.error('Failed to get unread count:', error);
+    return { success: false, data: { count: 0 } };
+  }
+};
+
+export const markNotificationAsRead = async (notificationId: number, userId: number): Promise<{ success: boolean; message: string }> => {
+  try {
+    const response = await api.put(`/notification/${notificationId}/read/${userId}`);
+    return response.data;
+  } catch (error) {
+    console.error('Failed to mark notification as read:', error);
+    return { success: false, message: 'Failed to mark as read' };
+  }
+};
+
+export const markAllNotificationsAsRead = async (userId: number): Promise<{ success: boolean; message: string }> => {
+  try {
+    const response = await api.put(`/notification/user/${userId}/read-all`);
+    return response.data;
+  } catch (error) {
+    console.error('Failed to mark all notifications as read:', error);
+    return { success: false, message: 'Failed to mark all as read' };
+  }
+};
+
+// ===== SEARCH API =====
+export interface SearchResult {
+  posts: any[];
+  users: any[];
+  userPosts?: any[]; // Bài viết từ những user được tìm thấy
+  total: {
+    posts: number;
+    users: number;
+  };
+}
+
+export const searchAll = async (query: string, postLimit: number = 10, userLimit: number = 10): Promise<SearchResult> => {
+  try {
+    const response = await api.get('/search/all', {
+      params: {
+        q: query,
+        postLimit,
+        userLimit,
+      },
+    });
+    
+    const result = response.data;
+    
+    // Xử lý URLs cho avatar và ảnh post
+    let posts = result.success ? result.data.posts : [];
+    let users = result.success ? result.data.users : [];
+    let userPosts = result.success ? result.data.userPosts : [];
+    
+    // Xử lý posts từ search
+    posts = posts.map((post: any) => ({
+      ...post,
+      account: post.account ? {
+        ...post.account,
+        Avatar: post.account.Avatar ? `${API_BASE_URL}${post.account.Avatar}` : null
+      } : null,
+      images: post.images && Array.isArray(post.images) ? 
+        post.images.map((image: any) => ({
+          ...image,
+          Url: image.Url ? `${API_BASE_URL}${image.Url}` : null
+        })) : []
+    }));
+    
+    // Xử lý users từ search
+    users = users.map((user: any) => ({
+      ...user,
+      Avatar: user.Avatar ? `${API_BASE_URL}${user.Avatar}` : null
+    }));
+    
+    // Xử lý bài viết từ những user được tìm thấy
+    userPosts = userPosts.map((post: any) => ({
+      ...post,
+      account: post.account ? {
+        ...post.account,
+        Avatar: post.account.Avatar ? `${API_BASE_URL}${post.account.Avatar}` : null
+      } : null,
+      images: post.images && Array.isArray(post.images) ? 
+        post.images.map((image: any) => ({
+          ...image,
+          Url: image.Url ? `${API_BASE_URL}${image.Url}` : null
+        })) : []
+    }));
+    
+    return {
+      posts: posts,
+      users: users,
+      userPosts: userPosts, // Bài viết từ những user được tìm thấy
+      total: {
+        posts: posts.length,
+        users: users.length,
+      }
+    };
+  } catch (error) {
+    console.error('Failed to search all:', error);
+    throw error;
+  }
+};
+
+export const searchPosts = async (query: string, limit: number = 20): Promise<any[]> => {
+  try {
+    const response = await api.get('/search/posts', {
+      params: {
+        q: query,
+        limit,
+      },
+    });
+    
+    const result = response.data;
+    return result.success ? result.data : [];
+  } catch (error) {
+    console.error('Failed to search posts:', error);
+    return [];
+  }
+};
+
+export const searchUsers = async (query: string, limit: number = 20): Promise<any[]> => {
+  try {
+    const response = await api.get('/search/users', {
+      params: {
+        q: query,
+        limit,
+      },
+    });
+    
+    const result = response.data;
+    return result.success ? result.data : [];
+  } catch (error) {
+    console.error('Failed to search users:', error);
+    return [];
+  }
 };
 

@@ -1,42 +1,71 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Image,
   Text,
   TouchableOpacity,
-  View
+  View,
+  StyleSheet,
+  Dimensions,
+  Alert,
+  Platform
 } from 'react-native';
 import { styles } from '../app/styles/PostCardStyles';
+import ImageViewer from './ImageViewer';
+import SharePostModal from './SharePostModal';
+import {
+  likePost,
+  unlikePost,
+  checkUserLikedPost,
+  getCommentsByPostId,
+  followUser,
+  unfollowUser,
+  checkFollowStatus
+} from '../services/api.service';
+import { cacheService } from '../services/cache.service';
+
+const { width: screenWidth } = Dimensions.get('window');
+const imageContainerWidth = screenWidth - 32; // Account for card padding
 
 interface PostCardProps {
   id: string;
+  userId?: number; // ID của người đăng bài
   userAvatar?: string;
   userName: string;
   userAvatarText?: string;
   postTime: string;
   postImage?: string;
+  postImages?: { Id: number; Url: string; Order: number }[];
   postTitle: string;
-  postContent?: string; // Nội dung chi tiết bài viết
-  sport: string; // Môn thể thao
-  topic: string; // Topic bài viết (Tìm bạn, Giải đấu, Tuyển thành viên)
-  location: string; // Địa chỉ
-  tags?: string[]; // Tags tùy chọn khác
+  postContent?: string;
+  sport: string;
+  topic: string;
+  location: string;
+  tags?: string[];
   likes: number;
   comments: number;
-  onLike?: () => void;
+  isLiked?: boolean;
+  currentUserId?: number;
+  onLike?: (postId: string, userId: number) => void;
+  onUnlike?: (postId: string, userId: number) => void;
   onComment?: () => void;
-  onMessage?: () => void; // Đổi từ onShare thành onMessage
-  onShare?: () => void; // Đổi từ onSave thành onShare
+  onMessage?: () => void;
+  onShare?: () => void;
   onMenuPress?: () => void;
-  onViewDetail?: () => void; // Callback cho nút xem chi tiết
+  onViewDetail?: () => void;
+  onShowDetail?: () => void;
+  onFollow?: (userId: number) => void; // Added for follow functionality
 }
 
 export default function PostCard({
   id,
+  userId, // ID của người đăng bài
+  userAvatar,
   userName,
   userAvatarText = 'CT',
   postTime,
   postImage,
+  postImages = [],
   postTitle,
   postContent = '',
   sport,
@@ -45,199 +74,947 @@ export default function PostCard({
   tags = [],
   likes,
   comments,
+  isLiked = false,
+  currentUserId,
   onLike,
+  onUnlike,
   onComment,
   onMessage,
   onShare,
   onMenuPress,
   onViewDetail,
+  onShowDetail,
+  onFollow, // Added to props
 }: PostCardProps) {
+  const [imageViewerVisible, setImageViewerVisible] = useState(false);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const [isLikedState, setIsLikedState] = useState(isLiked);
+  const [likesCount, setLikesCount] = useState(likes);
+  const [commentsCount, setCommentsCount] = useState(0);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [shareModalVisible, setShareModalVisible] = useState(false);
+  const [isFollowing, setIsFollowing] = useState(false); // State for follow button
+
+  const getTotalCommentsCount = (comments: any[]): number => {
+    return comments.reduce((total, comment) => {
+      // Count the comment itself
+      let count = 1;
+      
+      // Recursively count all nested replies
+      if (comment.replies && comment.replies.length > 0) {
+        count += getTotalCommentsCount(comment.replies);
+      }
+      
+      return total + count;
+    }, 0);
+  };
+
+  useEffect(() => {
+    loadUserData();
+    loadCommentsCount();
+    checkFollowStatusIfNeeded();
+  }, []);
+
+  useEffect(() => {
+    if (comments > 0) {
+      setCommentsCount(comments);
+    }
+  }, [comments]);
+
+  useEffect(() => {
+    if (currentUser?.id && id) {
+      checkLikeStatus();
+    }
+  }, [currentUser, id]);
+
+  useEffect(() => {
+    checkFollowStatusIfNeeded();
+  }, [currentUser, userId]);
+
+  const checkFollowStatusIfNeeded = async () => {
+    if (currentUser?.id && userId && currentUser.id !== userId) {
+      await checkUserFollowStatus();
+    }
+  };
+
+  const checkUserFollowStatus = async () => {
+    try {
+      const response = await checkFollowStatus(currentUser.id, userId!);
+      if (response.success) {
+        setIsFollowing(response.data?.isFollowing || false);
+      }
+    } catch (error) {
+      console.error('Error checking follow status:', error);
+    }
+  };
+
+  const loadUserData = async () => {
+    try {
+      const userData = await cacheService.getUserData();
+      setCurrentUser(userData);
+    } catch (error) {
+      console.error('Error loading user data:', error);
+    }
+  };
+
+  const checkLikeStatus = async () => {
+    try {
+      const response = await checkUserLikedPost(Number(id), currentUser.id);
+      if (response.success) {
+        setIsLikedState(response.data?.hasLiked || false);
+      }
+    } catch (error) {
+      console.error('Error checking like status:', error);
+    }
+  };
+
+  const loadCommentsCount = async () => {
+    try {
+      const response = await getCommentsByPostId(Number(id));
+      if (response.success && response.data) {
+        const totalComments = getTotalCommentsCount(response.data);
+        setCommentsCount(totalComments);
+        console.log('Total comments loaded:', totalComments, 'for post:', id);
+      }
+    } catch (error) {
+      console.error('Error loading comments count:', error);
+    }
+  };
+
+  const handleLike = async () => {
+    try {
+      if (!currentUser?.id) {
+        Alert.alert('Đăng nhập', 'Vui lòng đăng nhập để like bài viết');
+        return;
+      }
+
+      const postId = Number(id);
+      const userId = currentUser.id;
+
+      console.log(`${isLikedState ? 'Unliking' : 'Liking'} post:`, postId);
+
+      const response = isLikedState
+        ? await unlikePost(postId, userId)
+        : await likePost(postId, userId);
+
+      console.log('Post like response:', response);
+
+      if (response.success) {
+        setIsLikedState(!isLikedState);
+        setLikesCount(isLikedState ? likesCount - 1 : likesCount + 1);
+        console.log(`Post ${isLikedState ? 'unliked' : 'liked'} successfully`);
+      } else {
+        console.error('Failed to like/unlike post:', response);
+        Alert.alert('Lỗi', response.message || 'Không thể thực hiện thao tác');
+      }
+    } catch (error: any) {
+      console.error('Error in handleLike:', error);
+      Alert.alert('Lỗi', `Không thể thực hiện thao tác: ${error?.message || 'Unknown error'}`);
+    }
+  };
+
+  const handleFollow = async () => {
+    try {
+      if (!currentUser?.id) {
+        Alert.alert('Đăng nhập', 'Vui lòng đăng nhập để theo dõi');
+        return;
+      }
+
+      if (!userId) {
+        Alert.alert('Lỗi', 'Không thể xác định người dùng');
+        return;
+      }
+
+      // Prevent self-follow
+      if (currentUser.id === userId) {
+        Alert.alert('Lỗi', 'Không thể tự theo dõi bản thân');
+        return;
+      }
+
+      const response = isFollowing
+        ? await unfollowUser(currentUser.id, userId)
+        : await followUser(currentUser.id, userId);
+
+      if (response.success) {
+        // Cập nhật trạng thái based on response hoặc toggle current state
+        const newFollowingState = response.isFollowing !== undefined 
+          ? response.isFollowing 
+          : !isFollowing;
+        
+        setIsFollowing(newFollowingState);
+        
+        // Chỉ hiển thị alert cho các thao tác thành công thực sự
+        // if (response.message.includes('Successfully')) {
+        //   Alert.alert(
+        //     'Thành công', 
+        //     newFollowingState ? 'Đã theo dõi thành công' : 'Đã bỏ theo dõi'
+        //   );
+        // }
+        
+        if (onFollow) {
+          onFollow(userId);
+        }
+      } else {
+        Alert.alert('Lỗi', response.message || 'Không thể thực hiện thao tác');
+      }
+    } catch (error: any) {
+      console.error('Error in handleFollow:', error);
+      Alert.alert('Lỗi', `Không thể thực hiện thao tác: ${error?.message || 'Unknown error'}`);
+    }
+  };
+
+  const imagesToDisplay = postImages && postImages.length > 0 ?
+    postImages.sort((a, b) => a.Order - b.Order) :
+    (postImage ? [{ Id: 0, Url: postImage, Order: 1 }] : []);
+
+  const handleImagePress = (index: number = 0) => {
+    setSelectedImageIndex(index);
+    setImageViewerVisible(true);
+  };
+
+  const handleShare = () => {
+    setShareModalVisible(true);
+  };
+
+  const handleShareComplete = () => {
+    setShareModalVisible(false);
+    Alert.alert('Thành công', 'Đã chia sẻ bài viết!');
+  };
+
+  const getTopicLabel = (topicId: string): string => {
+    const topicMap: { [key: string]: string } = {
+      'find-friends': 'Tìm bạn',
+      'tournament': 'Giải đấu',
+      'recruitment': 'Tuyển thành viên'
+    };
+    return topicMap[topicId] || topicId || 'Khác';
+  };
+
+  const renderModernImageLayout = () => {
+    if (imagesToDisplay.length === 0) return null;
+
+    const imageCount = imagesToDisplay.length;
+
+    return (
+      <View style={modernStyles.imageContainer}>
+        {imageCount === 1 && (
+          <TouchableOpacity
+            style={modernStyles.singleImageWrapper}
+            onPress={() => handleImagePress(0)}
+            activeOpacity={0.95}
+          >
+            <Image
+              source={{ uri: imagesToDisplay[0].Url }}
+              style={modernStyles.singleImage}
+              resizeMode="cover"
+            />
+            <View style={modernStyles.imageOverlay}>
+              <View style={modernStyles.expandIcon}>
+                <Ionicons name="expand-outline" size={18} color="white" />
+              </View>
+            </View>
+          </TouchableOpacity>
+        )}
+
+        {imageCount === 2 && (
+          <View style={modernStyles.twoImageContainer}>
+            {imagesToDisplay.slice(0, 2).map((image, index) => (
+              <TouchableOpacity
+                key={image.Id}
+                style={modernStyles.twoImageWrapper}
+                onPress={() => handleImagePress(index)}
+                activeOpacity={0.95}
+              >
+                <Image
+                  source={{ uri: image.Url }}
+                  style={modernStyles.twoImage}
+                  resizeMode="cover"
+                />
+                {index === 1 && (
+                  <View style={modernStyles.imageOverlay}>
+                    <View style={modernStyles.expandIcon}>
+                      <Ionicons name="expand-outline" size={16} color="white" />
+                    </View>
+                  </View>
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {imageCount === 3 && (
+          <View style={modernStyles.threeImageContainer}>
+            <TouchableOpacity
+              style={modernStyles.threeMainImageWrapper}
+              onPress={() => handleImagePress(0)}
+              activeOpacity={0.95}
+            >
+              <Image
+                source={{ uri: imagesToDisplay[0].Url }}
+                style={modernStyles.threeMainImage}
+                resizeMode="cover"
+              />
+            </TouchableOpacity>
+
+            <View style={modernStyles.threeSideContainer}>
+              {imagesToDisplay.slice(1, 3).map((image, index) => (
+                <TouchableOpacity
+                  key={image.Id}
+                  style={modernStyles.threeSideImageWrapper}
+                  onPress={() => handleImagePress(index + 1)}
+                  activeOpacity={0.95}
+                >
+                  <Image
+                    source={{ uri: image.Url }}
+                    style={modernStyles.threeSideImage}
+                    resizeMode="cover"
+                  />
+                  {index === 1 && (
+                    <View style={modernStyles.imageOverlay}>
+                      <View style={modernStyles.expandIcon}>
+                        <Ionicons name="expand-outline" size={14} color="white" />
+                      </View>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {imageCount >= 4 && (
+          <View style={modernStyles.gridContainer}>
+            <View style={[modernStyles.gridImageWrapper, modernStyles.gridTopLeft]}>
+              <TouchableOpacity
+                onPress={() => handleImagePress(0)}
+                activeOpacity={0.95}
+                style={{ flex: 1 }}
+              >
+                <Image
+                  source={{ uri: imagesToDisplay[0].Url }}
+                  style={modernStyles.gridImage}
+                  resizeMode="cover"
+                />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[modernStyles.gridImageWrapper, modernStyles.gridTopRight]}>
+              <TouchableOpacity
+                onPress={() => handleImagePress(1)}
+                activeOpacity={0.95}
+                style={{ flex: 1 }}
+              >
+                <Image
+                  source={{ uri: imagesToDisplay[1].Url }}
+                  style={modernStyles.gridImage}
+                  resizeMode="cover"
+                />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[modernStyles.gridImageWrapper, modernStyles.gridBottomLeft]}>
+              <TouchableOpacity
+                onPress={() => handleImagePress(2)}
+                activeOpacity={0.95}
+                style={{ flex: 1 }}
+              >
+                <Image
+                  source={{ uri: imagesToDisplay[2].Url }}
+                  style={modernStyles.gridImage}
+                  resizeMode="cover"
+                />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[modernStyles.gridImageWrapper, modernStyles.gridBottomRight]}>
+              <TouchableOpacity
+                onPress={() => handleImagePress(3)}
+                activeOpacity={0.95}
+                style={{ flex: 1, position: 'relative' }}
+              >
+                <Image
+                  source={{ uri: imagesToDisplay[3].Url }}
+                  style={modernStyles.gridImage}
+                  resizeMode="cover"
+                />
+
+                {imageCount > 4 && (
+                  <View style={modernStyles.moreImagesOverlay}>
+                    <Text style={modernStyles.moreImagesText}>+{imageCount - 4}</Text>
+                    <Text style={modernStyles.moreImagesSubText}>more</Text>
+                  </View>
+                )}
+
+                <View style={modernStyles.imageOverlay}>
+                  <View style={modernStyles.expandIcon}>
+                    <Ionicons name="expand-outline" size={14} color="white" />
+                  </View>
+                </View>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        <View style={modernStyles.imageCountIndicator}>
+          <Ionicons name="images-outline" size={14} color="#666" />
+          <Text style={modernStyles.imageCountText}>{imageCount}</Text>
+        </View>
+
+        {(imagesToDisplay.length > 0) && (
+          <View style={modernStyles.viewDetailOverlay}>
+            <TouchableOpacity style={modernStyles.viewDetailButton} onPress={onViewDetail}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={modernStyles.viewDetailText}>
+                  Chi tiết
+                </Text>
+                <Ionicons name="chevron-forward" size={12} color="#4CAF50" />
+              </View>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+    );
+  };
+
   return (
     <View style={styles.postCard}>
-      {/* {postImage && postImage.length > 0 && (
-        <Image 
-          source={{ uri: postImage }}
-          style={styles.postImage}
-        />
-      )} */}
       <View style={styles.postContent}>
         <View style={styles.postHeader}>
           <View style={styles.postUserInfo}>
             <View style={styles.smallAvatar}>
-              <Text style={styles.smallAvatarText}>{userAvatarText}</Text>
+              {userAvatar ? (
+                <Image
+                  source={{ uri: userAvatar }}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Image
+                  source={require('../assets/images/icon.png')}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              )}
             </View>
             <View>
               <Text style={styles.postUserName}>{userName}</Text>
               <Text style={styles.postTime}>{postTime}</Text>
             </View>
           </View>
-          <TouchableOpacity onPress={onMenuPress}>
-            <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
-          </TouchableOpacity>
+          <View style={modernStyles.headerRightActions}>
+            {/* Chỉ hiển thị nút follow khi không phải là bài viết của người dùng hiện tại */}
+            {currentUser?.id && userId && currentUser.id !== userId && (
+              <TouchableOpacity
+                style={[
+                  modernStyles.followButton,
+                  isFollowing && modernStyles.followingButton
+                ]}
+                onPress={handleFollow}
+              >
+                <View style={modernStyles.followIconContainer}>
+                  <Ionicons
+                    name={isFollowing ? "person-remove-outline" : "person-add-outline"}
+                    size={16}
+                    color={isFollowing ? "#65676B" : "#4CAF50"}
+                  />
+                </View>
+                <Text 
+                  style={[
+                    modernStyles.followButtonText,
+                    isFollowing && modernStyles.followingButtonText
+                  ]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {isFollowing ? "Đang theo dõi" : "Theo dõi"}
+                </Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={modernStyles.menuButton} onPress={onMenuPress}>
+              <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
+            </TouchableOpacity>
+          </View>
         </View>
 
-        <Text style={styles.postTitle}>
-          {postTitle}
-        </Text>
+        <Text style={styles.postTitle}>{postTitle}</Text>
 
         <View style={styles.postTags}>
-          {/* Môn thể thao */}
           <View style={[styles.tag, styles.sportTag]}>
             <Ionicons name="basketball-outline" size={14} color="#FF5722" />
             <Text style={[styles.tagText, styles.sportTagText]}>{sport}</Text>
           </View>
 
-          {/* Topic bài viết */}
           <View style={[styles.tag, styles.topicTag]}>
             <Ionicons name="people-outline" size={14} color="#2196F3" />
-            <Text style={[styles.tagText, styles.topicTagText]}>{topic}</Text>
+            <Text style={[styles.tagText, styles.topicTagText]}>{getTopicLabel(topic)}</Text>
           </View>
 
-          {/* Địa chỉ */}
           <View style={[styles.tag, styles.locationTag]}>
             <Ionicons name="location-outline" size={14} color="#9C27B0" />
             <Text style={[styles.tagText, styles.locationTagText]}>{location}</Text>
           </View>
 
-
-          {/* Tags tùy chọn khác */}
           {tags && tags.map((tag, index) => (
             <View key={index} style={styles.tag}>
               <Text style={styles.tagText}>{tag}</Text>
             </View>
           ))}
         </View>
-        {postImage && postImage.length > 0 && (
-          <View style={styles.imageContainer}>
-            <Image
-              source={{ uri: postImage }}
-              style={styles.postImage}
-            />
-            {/* Nút Xem chi tiết */}
-            <TouchableOpacity style={styles.viewDetailButton} onPress={onViewDetail}>
-              <Text style={styles.viewDetailText}>Xem chi tiết</Text>
+
+        {renderModernImageLayout()}
+
+        <View style={modernStyles.postStats}>
+          <View style={modernStyles.leftActions}>
+            <TouchableOpacity style={modernStyles.actionButton} onPress={handleLike}>
+              <View style={[modernStyles.iconContainer, isLikedState && modernStyles.likedContainer]}>
+                <Ionicons
+                  name={isLikedState ? "heart" : "heart-outline"}
+                  size={23}
+                  color={isLikedState ? "#FF3040" : "#65676B"}
+                />
+              </View>
+              {likesCount > 0 && (
+                <Text style={[modernStyles.actionText, isLikedState && modernStyles.likedText]}>
+                  {likesCount > 999 ? `${Math.floor(likesCount / 1000)}K` : likesCount}
+                </Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity style={modernStyles.actionButton} onPress={onShowDetail}>
+              <View style={modernStyles.iconContainerComment}>
+                <Ionicons name="chatbubble-outline" size={20} color="#65676B" />
+              </View>
+              {commentsCount > 0 && (
+                <Text style={modernStyles.actionText}>
+                  {commentsCount > 999 ? `${Math.floor(commentsCount / 1000)}K` : commentsCount}
+                </Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity style={modernStyles.actionButton} onPress={onMessage}>
+              <View style={modernStyles.iconContainer}>
+                <Ionicons name="paper-plane-outline" size={20} color="#65676B" />
+              </View>
+              <Text style={modernStyles.actionText}>Nhắn tin</Text>
             </TouchableOpacity>
           </View>
-        )}
 
-        <View style={styles.postStats}>
-          <TouchableOpacity style={styles.statItem} onPress={onLike}>
-            <Ionicons name="heart-outline" size={16} color="#666" />
-            <Text style={styles.statText}>{likes}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.statItem} onPress={onComment}>
-            <Ionicons name="chatbubble-outline" size={16} color="#666" />
-            <Text style={styles.statText}>{comments}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.statItem} onPress={onMessage}>
-            <Ionicons name="chatbox-outline" size={16} color="#666" />
-            <Text style={styles.statText}>Nhắn tin</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.saveButton} onPress={onShare}>
-            <Ionicons name="share-outline" size={16} color="#666" />
-          </TouchableOpacity>
+          <View style={modernStyles.rightActions}>
+            <TouchableOpacity style={modernStyles.shareButton} onPress={handleShare}>
+              <View style={modernStyles.iconContainer}>
+                <Ionicons name="share-outline" size={20} color="#65676B" />
+              </View>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
+
+      <ImageViewer
+        visible={imageViewerVisible}
+        images={imagesToDisplay}
+        initialIndex={selectedImageIndex}
+        onClose={() => setImageViewerVisible(false)}
+      />
+
+      <SharePostModal
+        visible={shareModalVisible}
+        onClose={() => setShareModalVisible(false)}
+        post={{
+          id: id,
+          title: postTitle,
+          author: userName,
+          avatar: userAvatar || 'https://i.pravatar.cc/150?img=1',
+          image: postImage,
+          images: postImages
+        }}
+        onShare={handleShareComplete}
+      />
     </View>
   );
 }
 
-// const styles = StyleSheet.create({
-//   postCard: {
-//     backgroundColor: 'white',
-//     borderRadius: 12,
-//     marginBottom: 16,
-//     shadowColor: '#000',
-//     shadowOffset: { width: 0, height: 2 },
-//     shadowOpacity: 0.1,
-//     shadowRadius: 4,
-//     elevation: 3,
-//   },
-//   postImage: {
-//     width: '100%',
-//     height: 200,
-//     borderTopLeftRadius: 12,
-//     borderTopRightRadius: 12,
-//   },
-//   postContent: {
-//     padding: 16,
-//   },
-//   postHeader: {
-//     flexDirection: 'row',
-//     justifyContent: 'space-between',
-//     alignItems: 'center',
-//     marginBottom: 12,
-//   },
-//   postUserInfo: {
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//   },
-//   smallAvatar: {
-//     width: 40,
-//     height: 40,
-//     borderRadius: 20,
-//     backgroundColor: '#4CAF50',
-//     justifyContent: 'center',
-//     alignItems: 'center',
-//     marginRight: 8,
-//   },
-//   smallAvatarText: {
-//     color: 'white',
-//     fontWeight: 'bold',
-//     fontSize: 14,
-//   },
-//   postUserName: {
-//     fontSize: 16,
-//     fontWeight: 'bold',
-//     color: '#333',
-//   },
-//   postTime: {
-//     fontSize: 12,
-//     color: '#666',
-//     marginTop: 2,
-//   },
-//   postTitle: {
-//     fontSize: 16,
-//     fontWeight: 'bold',
-//     color: '#333',
-//     marginBottom: 12,
-//     lineHeight: 22,
-//   },
-//   postTags: {
-//     flexDirection: 'row',
-//     flexWrap: 'wrap',
-//     marginBottom: 16,
-//     gap: 8,
-//   },
-//   tag: {
-//     backgroundColor: '#e8f5e8',
-//     paddingHorizontal: 12,
-//     paddingVertical: 6,
-//     borderRadius: 15,
-//   },
-//   tagText: {
-//     fontSize: 12,
-//     color: '#4CAF50',
-//     fontWeight: '500',
-//   },
-//   postStats: {
-//     flexDirection: 'row',
-//     justifyContent: 'space-between',
-//     alignItems: 'center',
-//     borderTopWidth: 1,
-//     borderTopColor: '#f0f0f0',
-//     paddingTop: 12,
-//   },
-//   statItem: {
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//     gap: 4,
-//   },
-//   statText: {
-//     fontSize: 14,
-//     color: '#666',
-//   },
-//   saveButton: {
-//     padding: 4,
-//   },
-// });
+const modernStyles = StyleSheet.create({
+  imageContainer: {
+    marginVertical: 12,
+    borderRadius: 16,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  postStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 8,
+    paddingBottom: 4,
+    paddingHorizontal: 4,
+    marginTop: 8,
+    borderTopWidth: 0.5,
+    borderTopColor: '#E4E6EA',
+    minHeight: 48,
+  },
+
+  leftActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'flex-start',
+  },
+
+  rightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+
+  actionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    marginRight: 4,
+    borderRadius: 18,
+    minHeight: 32,
+    backgroundColor: 'transparent',
+    justifyContent: 'center',
+  },
+
+  iconContainer: {
+    marginRight: 4,
+    padding: 4,
+    borderRadius: 16,
+    minWidth: 24,
+    minHeight: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  iconContainerComment: {
+    padding: 4,
+    borderRadius: 16,
+    marginRight: 4,
+    minWidth: 24,
+    minHeight: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  likedContainer: {
+    backgroundColor: 'rgba(255, 48, 64, 0.1)',
+    borderRadius: 16,
+    // Loại bỏ transform để tránh chồng lấp trên Android
+  },
+
+  actionText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#65676B',
+    letterSpacing: 0.1,
+    marginLeft: 2,
+    flexShrink: 1,
+  },
+
+  likedText: {
+    color: '#FF3040',
+    fontWeight: '600',
+  },
+
+  shareButton: {
+    padding: 6,
+    borderRadius: 18,
+    backgroundColor: 'transparent',
+    minHeight: 32,
+    minWidth: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  actionButtonPressed: {
+    backgroundColor: 'rgba(0, 0, 0, 0.05)',
+    transform: [{ scale: 0.98 }],
+  },
+
+  modernActionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    marginRight: 12,
+    borderRadius: 25,
+    backgroundColor: '#F8F9FA',
+    borderWidth: 1,
+    borderColor: '#E4E6EA',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+
+  // Follow Button Styles
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    maxWidth: '50%', // Tăng lên để chứa nút "Đang theo dõi"
+    flexShrink: 0, // Không cho phép co lại
+  },
+  menuButton: {
+    // padding: 6,
+    // marginLeft: 6,
+    marginRight: -15,
+    borderRadius: 16,
+    minHeight: 32,
+    minWidth: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0, // Đảm bảo nút menu không bị co lại
+  },
+  followButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 16,
+    backgroundColor: '#E8F5E9',
+    borderWidth: 1,
+    borderColor: '#4CAF50',
+    minHeight: 28,
+    marginRight: 6,
+    flexShrink: 0, // Không cho phép co lại để tránh text wrap
+    ...Platform.select({
+      ios: {
+        maxWidth: 140,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
+      },
+      android: {
+        maxWidth: 110, // Tăng lên để chứa "Đang theo dõi"
+        elevation: 1,
+        
+      },
+    }),
+  },
+  followingButton: {
+    backgroundColor: '#F5F6F5',
+    borderColor: '#E4E6EA',
+    ...Platform.select({
+      ios: {
+        maxWidth: 140,
+      },
+      android: {
+        maxWidth: 120, // Tăng thêm cho trạng thái following
+        marginLeft: 18,
+        paddingHorizontal: 6,
+      },
+    }),
+
+  },
+  followIconContainer: {
+    marginRight: 4,
+    padding: 1,
+    borderRadius: 50,
+  },
+  followButtonText: {
+    fontWeight: '500',
+    flexShrink: 0, // Không cho phép text bị co lại
+    textAlign: 'center',
+    ...Platform.select({
+      ios: {
+        fontSize: 11,
+        color: '#4CAF50',
+      },
+      android: {
+        fontSize: 10, // Nhỏ hơn trên Android
+        color: '#4CAF50',
+      },
+    }),
+  },
+  followingButtonText: {
+    color: '#65676B',
+  },
+
+  singleImageWrapper: {
+    position: 'relative',
+    height: 280,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  singleImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  twoImageContainer: {
+    flexDirection: 'row',
+    height: 240,
+    justifyContent: 'space-between',
+  },
+  twoImageWrapper: {
+    width: '49%',
+    position: 'relative',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  twoImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  threeImageContainer: {
+    flexDirection: 'row',
+    height: 220,
+    justifyContent: 'space-between',
+  },
+  threeMainImageWrapper: {
+    width: '65%',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  threeMainImage: {
+    width: '100%',
+    height: '100%',
+  },
+  threeSideContainer: {
+    width: '33%',
+    justifyContent: 'space-between',
+  },
+  threeSideImageWrapper: {
+    height: '49%',
+    position: 'relative',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  threeSideImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  gridContainer: {
+    height: 300,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  gridImageWrapper: {
+    overflow: 'hidden',
+    marginBottom: 3,
+  },
+  gridTopLeft: {
+    width: '49%',
+    height: 148,
+    borderTopLeftRadius: 16,
+    marginRight: '2%',
+  },
+  gridTopRight: {
+    width: '49%',
+    height: 148,
+    borderTopRightRadius: 16,
+  },
+  gridBottomLeft: {
+    width: '49%',
+    height: 148,
+    borderBottomLeftRadius: 16,
+    marginRight: '2%',
+  },
+  gridBottomRight: {
+    width: '49%',
+    height: 148,
+    borderBottomRightRadius: 16,
+  },
+  gridImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  imageOverlay: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    zIndex: 1,
+  },
+  expandIcon: {
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderRadius: 20,
+    width: 32,
+    height: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  moreImagesOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 12,
+  },
+  moreImagesText: {
+    color: 'white',
+    fontSize: 24,
+    fontWeight: 'bold',
+  },
+  moreImagesSubText: {
+    color: 'white',
+    fontSize: 14,
+    opacity: 0.9,
+    marginTop: 2,
+  },
+
+  imageCountIndicator: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
+  },
+  imageCountText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '500',
+  },
+
+  viewDetailOverlay: {
+    position: 'absolute',
+    bottom: 12,
+    right: 12,
+    zIndex: 2,
+  },
+  viewDetailButton: {
+    backgroundColor: 'white',
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: {
+          width: 0,
+          height: 2,
+        },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+      },
+      android: {
+        elevation: 3,
+      },
+    }),
+  },
+  viewDetailText: {
+    fontSize: 13,
+    color: '#4CAF50',
+    fontWeight: '500',
+  },
+});
