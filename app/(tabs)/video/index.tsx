@@ -1,7 +1,12 @@
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
+import * as VideoThumbnails from 'expo-video-thumbnails';
+import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   Animated,
   Image,
   Modal,
@@ -10,22 +15,30 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View
 } from 'react-native';
 import { WebView } from 'react-native-webview';
+import * as apivideo from '../../../services/apivideo';
+import cacheService from '../../../services/cache.service';
 import CommentUI, { Comment } from './CommentUI';
-import { mockComments as rawMockComments } from './data';
 import { useVideoLogic } from './useVideoLogic';
 
 export default function VideoScreen() {
   const colorScheme = useColorScheme();
+  const [searchVisible, setSearchVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [recentSearches, setRecentSearches] = useState<string[]>(['kỹ thuật bóng đá','tennis cơ bản','pickleball','slam dunk','cầu lông viet nam']);
+  const [trending, setTrending] = useState<string[]>(['kỹ thuật bóng đá','tennis cơ bản','pickleball','slam dunk','cầu lông việt nam']);
   const {
     currentVideo,
     currentVideoIndex,
     isLiked,
     isFollowing,
     isPlaying,
+    likeCount,
+    commentCount,
     translateY,
     panResponder,
     webViewRef,
@@ -33,9 +46,33 @@ export default function VideoScreen() {
     toggleFollow,
     togglePlayPause,
     handleUploadPress,
+    uploadVisible,
+    closeUpload,
     getVideoHTML,
     onWebViewMessage,
+    reloadFromStart,
+    comments,
+    commentsLoading,
+    openComments,
+    closeComments,
+    createComment,
+    likeComment,
   } = useVideoLogic();
+  const router = useRouter();
+
+  const openUserProfile = (user: any) => {
+    try {
+      const uid = user?.id != null ? String(user.id) : '';
+      const name = user?.name ?? '';
+      const avatar = typeof user?.avatar === 'string' ? user.avatar : undefined;
+      if (!uid) return;
+      router.push({ pathname: '/(tabs)/video/[userId]', params: { userId: uid, name, avatar } } as any);
+    } catch (e) {
+      console.warn('openUserProfile failed', e);
+    }
+  };
+
+  // Video data is provided by the useVideoLogic hook (which fetches from API)
 
   const parseCount = (v: any): number => {
     if (typeof v === 'number') return v;
@@ -71,7 +108,98 @@ export default function VideoScreen() {
   const [shareVisible, setShareVisible] = useState(false);
   const [moreVisible, setMoreVisible] = useState(false);
   const [thumbError, setThumbError] = useState(false);
+  const [videoThumbUri, setVideoThumbUri] = useState<string | null>(null);
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [postDescription, setPostDescription] = useState('');
+  const [customTag, setCustomTag] = useState('');
+  const [tags, setTags] = useState<string[]>(['Bóng đá','Basketball','Tennis','Cầu lông','Pickleball','Bóng chuyền','Bóng bàn']);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [selectedPrivacy, setSelectedPrivacy] = useState<'public'|'friends'|'private'>('public');
+  const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
+  const [selectedVideoName, setSelectedVideoName] = useState<string | null>(null);
+  const [selectedVideoUri, setSelectedVideoUri] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [myUserId, setMyUserId] = useState<number | undefined>(undefined);
+
+  // load logged-in user id so we can hide follow button for own posts
+  useEffect(() => {
+    (async () => {
+      try {
+        const user = await cacheService.getUserData();
+        setMyUserId(user?.id != null ? Number(user.id) : undefined);
+      } catch (e) {
+        // ignore
+      }
+    })();
+  }, []);
+
+  const handlePickVideo = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Quyền truy cập', 'Ứng dụng cần quyền truy cập thư viện để chọn video.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+        allowsEditing: false,
+        quality: 1,
+      });
+      if (result.canceled) return;
+      const asset = result.assets && result.assets[0];
+      if (!asset?.uri) {
+        Alert.alert('Lỗi', 'Không lấy được đường dẫn video.');
+        return;
+      }
+      setSelectedVideoId('device');
+      setSelectedVideoUri(asset.uri);
+      const name = asset.fileName || asset.uri.split('/').pop() || 'video.mp4';
+      setSelectedVideoName(name);
+    } catch (e) {
+      Alert.alert('Lỗi', 'Không thể mở thư viện thiết bị.');
+    }
+  };
+
+  const handleCreatePost = async () => {
+    const errors: string[] = [];
+    if (!selectedVideoId) errors.push('Vui lòng chọn video từ thiết bị.');
+    if (selectedTags.length === 0) errors.push('Vui lòng chọn ít nhất 1 tag.');
+    if (errors.length) {
+      Alert.alert('Thiếu thông tin', errors.join('\n'));
+      return;
+    }
+    setIsUploading(true);
+    try {
+      const user = await cacheService.getUserData();
+      const uid = Number(user?.id);
+      if (!uid) {
+        Alert.alert('Lỗi', 'Bạn cần đăng nhập để đăng video.');
+        setIsUploading(false);
+        return;
+      }
+      if (!selectedVideoUri) {
+        Alert.alert('Lỗi', 'Không tìm thấy đường dẫn video.');
+        setIsUploading(false);
+        return;
+      }
+      const title = postDescription?.trim() || 'Video mới';
+      const content = selectedTags.length ? selectedTags.map(t => `#${t.replace(/\s+/g,'')}`).join(' ') : '';
+      const mode = selectedPrivacy;
+      await apivideo.uploadVideo({
+        userId: uid,
+        title,
+        content,
+        mode,
+        file: { uri: selectedVideoUri, name: 'upload.mp4', type: 'video/mp4' },
+      });
+      Alert.alert('Thành công', 'Đăng video thành công.');
+      closeUpload();
+    } catch (e: any) {
+      Alert.alert('Lỗi', 'Tải lên thất bại. Vui lòng thử lại.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   const shareUsers = [
     { id: 'NVA', name: 'Nguyễn Văn A', status: 'Đang hoạt động', avatar: 'NY' },
@@ -82,15 +210,16 @@ export default function VideoScreen() {
   ];
 
   const handleOpenComments = () => {
-    if (rawMockComments && rawMockComments.length > 0 && currentVideo) {
-      const filtered = rawMockComments
-        .filter(c => c.videoId === currentVideo.id)
-        .map(convertComment);
-      setCommentsList(filtered);
-    } else {
-      setCommentsList([]);
-    }
-    setCommentsVisible(true);
+    // fetch via hook and open
+    (async () => {
+  // call openComments without passing id so the hook uses its current index
+  // (avoids passing a possibly-stale currentVideo prop from the component)
+  const normalized = await openComments();
+      // openComments now returns normalized array
+      const list = Array.isArray(normalized) ? normalized : (comments || []);
+      setCommentsList(list as any);
+      setCommentsVisible(true);
+    })();
   };
 
   // helper: add reply to nested comment by id (returns new array)
@@ -129,40 +258,115 @@ export default function VideoScreen() {
     } else {
       setCommentsList(prev => [newItem, ...prev]);
     }
+    // attempt server create using logged-in user
+    (async () => {
+      try {
+        const user = await cacheService.getUserData();
+        const uid = user?.id;
+        if (uid && currentVideo?.id) {
+          await createComment(currentVideo.id, uid as number, text, replyToId ? Number(replyToId) : undefined);
+          // reload comments using hook's current index and get normalized list
+          const updated = await openComments();
+          setCommentsList(Array.isArray(updated) ? updated : commentsList);
+        }
+      } catch (err: any) {
+        console.warn('submit comment failed', err);
+      }
+    })();
   };
 
-  const handleLikeComment = (id: string) => {
-    setCommentsList(prev =>
-      prev.map(c =>
-        c.id === id
-          ? { ...c, liked: !c.liked, likes: (c.likes ?? 0) + (c.liked ? -1 : 1) }
-          : // also try nested replies
-          (c.replies && c.replies.length > 0)
-            ? { ...c, replies: (function upd(list: Comment[]): Comment[] { return list.map(r => r.id === id ? { ...r, liked: !r.liked, likes: (r.likes ?? 0) + (r.liked ? -1 : 1) } : (r.replies && r.replies.length>0) ? { ...r, replies: upd(r.replies) } : r); })(c.replies) }
-            : c
-      )
-    );
+  const handleLikeComment = async (id: string) => {
+    // optimistic UI update for both root comments and nested replies
+    const toggleNode = (node: Comment): Comment => {
+      if (node.id === id) {
+        const currentLikes = Number(node.likes || 0);
+        const nowLiked = !node.liked;
+        return {
+          ...node,
+          liked: nowLiked,
+          likes: nowLiked ? currentLikes + 1 : Math.max(0, currentLikes - 1),
+        };
+      }
+      if (node.replies && node.replies.length) {
+        return { ...node, replies: node.replies.map(toggleNode) };
+      }
+      return node;
+    };
+
+    setCommentsList(prev => prev.map(toggleNode));
+
+    try {
+      const user = await cacheService.getUserData();
+      if (!user?.id) {
+        console.warn('No user id available for likeComment');
+        return;
+      }
+      await likeComment(id);
+    } catch (err: any) {
+      
+      // Optional: could refetch comments to ensure consistency
+    }
   };
 
   const handleReplyComment = (id: string) => {
-    console.log('Reply to comment', id);
+    
   };
 
-  if (!currentVideo) {
+  const handleBlockAuthor = async () => {
+    if (!currentVideo || !currentVideo.user || !currentVideo.user.id) {
+      Alert.alert('Lỗi', 'Không tìm thấy thông tin tác giả.');
+      return;
+    }
+    Alert.alert(
+      'Chặn tác giả',
+      'Bạn có chắc muốn chặn tác giả này? Bạn sẽ không thấy video từ tác giả này nữa.',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Chặn',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const user = await cacheService.getUserData();
+              const uid = Number(user?.id);
+              if (!uid) {
+                Alert.alert('Vui lòng đăng nhập', 'Bạn cần đăng nhập để chặn người dùng.');
+                return;
+              }
+              await apivideo.blockUser(uid, Number(currentVideo.user.id));
+              Alert.alert('Đã chặn', 'Tác giả đã bị chặn.');
+              setMoreVisible(false);
+            } catch (err: any) {
+              console.warn('block error', err);
+              Alert.alert('Lỗi', 'Không thể chặn tác giả. Vui lòng thử lại.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  // currentVideo comes from the hook and is fetched from API
+  // If the current video doesn't have a playable URL, treat it as missing
+  // so we show the "no videos" message instead of an empty player.
+  const effectiveVideo = currentVideo && (currentVideo as any).videoUrl ? currentVideo : null;
+
+  const videoHTML = effectiveVideo ? getVideoHTML(effectiveVideo as any) : '';
+
+  if (!effectiveVideo) {
     return (
       <View style={styles.container}>
         <Text style={styles.errorText}>Không có video nào</Text>
+        <TouchableOpacity style={styles.reloadButton} onPress={reloadFromStart}>
+          <Text style={styles.reloadButtonText}>Tải lại</Text>
+        </TouchableOpacity>
       </View>
     );
   }
-
-  const videoHTML = getVideoHTML(currentVideo);
-
-  // compute thumbnail source with fallback when missing or when load fails
   const thumbnailSource = thumbError
     ? require('../../../assets/images/partial-react-logo.png')
-    : (currentVideo.thumbnail
-        ? (typeof currentVideo.thumbnail === 'string' ? { uri: currentVideo.thumbnail } : currentVideo.thumbnail)
+    : (effectiveVideo.thumbnail
+        ? (typeof effectiveVideo.thumbnail === 'string' ? { uri: effectiveVideo.thumbnail } : effectiveVideo.thumbnail)
         : require('../../../assets/images/partial-react-logo.png'));
 
   const renderVideoPlayer = () => (
@@ -179,7 +383,7 @@ export default function VideoScreen() {
         showsHorizontalScrollIndicator={false}
         showsVerticalScrollIndicator={false}
         onMessage={onWebViewMessage}
-        onError={(e) => { console.warn('WebView error: ', e.nativeEvent); }}
+        onError={(e) => {}}
       />
     </View>
   );
@@ -187,37 +391,45 @@ export default function VideoScreen() {
   const renderUserInfo = () => (
     <View style={styles.userInfoContainer}>
       <View style={styles.userRow}>
-        <Image
-          source={
-            typeof currentVideo.user.avatar === 'string'
-              ? { uri: currentVideo.user.avatar }
-              : currentVideo.user.avatar
-          }
-          style={styles.userAvatar}
-        />
+        <TouchableOpacity onPress={() => openUserProfile(effectiveVideo.user)}>
+          <Image
+            source={
+              typeof effectiveVideo.user.avatar === 'string'
+                ? { uri: effectiveVideo.user.avatar }
+                : effectiveVideo.user.avatar
+            }
+            style={styles.userAvatar}
+          />
+        </TouchableOpacity>
         <View style={styles.userDetails}>
           <View style={styles.userNameRow}>
-            <Text style={styles.userName}>{currentVideo.user.name}</Text>
-            {currentVideo.user.verified && (
+            <TouchableOpacity onPress={() => openUserProfile(effectiveVideo.user)}>
+              <Text style={styles.userName}>{effectiveVideo.user.name}</Text>
+            </TouchableOpacity>
+            {effectiveVideo.user.verified && (
               <Ionicons name="checkmark-circle" size={16} color="#1DA1F2" />
             )}
           </View>
-          <TouchableOpacity
-            style={[styles.followButton, isFollowing && styles.followingButton]}
-            onPress={toggleFollow}
-          >
-            <Text style={[styles.followButtonText, isFollowing && styles.followingButtonText]}>
-              {isFollowing ? 'Đang theo dõi' : 'Theo dõi'}
-            </Text>
-          </TouchableOpacity>
+          {
+            String(effectiveVideo.user?.id) !== String(myUserId) ? (
+              <TouchableOpacity
+                style={[styles.followButton, isFollowing && styles.followingButton]}
+                onPress={toggleFollow}
+              >
+                <Text style={[styles.followButtonText, isFollowing && styles.followingButtonText]}>
+                  {isFollowing ? 'Đang theo dõi' : 'Theo dõi'}
+                </Text>
+              </TouchableOpacity>
+            ) : null
+          }
         </View>
       </View>
 
       <View style={styles.descriptionContainer}>
-        <Text style={styles.description}>{currentVideo.description}</Text>
+        <Text style={styles.description}>{effectiveVideo.description}</Text>
 
-        {currentVideo.hashtag ? (
-          <Text style={styles.hashtagText}>{currentVideo.hashtag}</Text>
+        {effectiveVideo.hashtag ? (
+          <Text style={styles.hashtagText}>{effectiveVideo.hashtag}</Text>
         ) : null}
       </View>
     </View>
@@ -233,21 +445,20 @@ export default function VideoScreen() {
              color={isLiked ? "#FF3040" : "white"}
            />
          </View>
-         <Text style={styles.actionButtonText}>{currentVideo.likes}</Text>
+         <Text style={styles.actionButtonText}>{likeCount}</Text>
        </TouchableOpacity>
 
       <TouchableOpacity style={styles.actionButton} onPress={handleOpenComments}>
         <View style={styles.iconCircle}>
           <Ionicons name="chatbubble-outline" size={26} color="white" />
         </View>
-        <Text style={styles.actionButtonText}>{currentVideo.comments}</Text>
+  <Text style={styles.actionButtonText}>{commentCount}</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.actionButton} onPress={() => setShareVisible(true)}>
+      <TouchableOpacity style={styles.actionButton} onPress={openShareModal}>
         <View style={styles.iconCircle}>
           <Ionicons name="share-outline" size={24} color="white" />
         </View>
-        <Text style={styles.actionButtonText}>{currentVideo.shares}</Text>
       </TouchableOpacity>
 
   <TouchableOpacity style={styles.actionButton} onPress={() => setMoreVisible(true)}>
@@ -257,6 +468,24 @@ export default function VideoScreen() {
       </TouchableOpacity>
     </View>
   );
+
+  const openShareModal = async () => {
+    // show modal immediately, generate thumbnail in background
+    setShareVisible(true);
+    setVideoThumbUri(null);
+    setThumbError(false);
+    try {
+      // try several possible video url fields from the video object
+      const videoUri =
+        currentVideo?.videoUrl;
+      if (!videoUri) return;
+      const { uri } = await VideoThumbnails.getThumbnailAsync(videoUri, { time: 1000 });
+      setVideoThumbUri(uri);
+    } catch (err) {
+      console.warn('generate video thumbnail failed', err);
+      setThumbError(true);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -268,6 +497,7 @@ export default function VideoScreen() {
 
         <View style={styles.contentOverlay} pointerEvents="box-none">
           <View style={styles.contentContainer}>
+            {/* render user info using effectiveVideo */}
             {renderUserInfo()}
             {renderActionButtons()}
           </View>
@@ -275,37 +505,170 @@ export default function VideoScreen() {
 
         <TouchableOpacity style={styles.uploadButton} onPress={handleUploadPress} activeOpacity={0.85}>
           <View style={styles.uploadInner}>
-            <Ionicons name="add" size={32} color="white" />
+            <View style={styles.uploadGradient}>
+              <Ionicons name="add" size={28} color="white" />
+            </View>
           </View>
         </TouchableOpacity>
 
         <View style={styles.topNavigation}>
           <View style={styles.topNavBlur}>
           </View>
+          <View style={styles.topNavActions}>
+            <TouchableOpacity onPress={() => router.push('/(tabs)/video/search')} style={styles.searchButton}>
+              <Ionicons name="search" size={22} color="white" />
+            </TouchableOpacity>
+          </View>
         </View>
       </Animated.View>
 
+      {/* Create/Upload modal */}
+      <Modal visible={uploadVisible} transparent animationType="slide" onRequestClose={closeUpload}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.createSheet}>
+            <View style={styles.createHeader}>
+              <Text style={styles.createTitle}>Tạo Video</Text>
+              <Pressable onPress={closeUpload} style={styles.closeButton}>
+                <Ionicons name="close" size={24} color="#000" />
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={styles.createContent} showsVerticalScrollIndicator={false}>
+              {/* Mô tả */}
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Mô tả video</Text>
+                <TextInput
+                  placeholder="Mô tả video của bạn..."
+                  placeholderTextColor="#9aa0a6"
+                  multiline
+                  value={postDescription}
+                  onChangeText={setPostDescription}
+                  style={styles.textArea}
+                  editable={!isUploading}
+                />
+              </View>
+
+              {/* Chọn video */}
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Chọn video</Text>
+                <Pressable onPress={handlePickVideo} style={[styles.videoPickItem, selectedVideoId && styles.videoPickItemSelected]} disabled={isUploading}>
+                  <View style={styles.videoPickIconWrap}>
+                    <Ionicons name="videocam" size={20} color="#fff" />
+                  </View>
+                  <View style={{flex:1}}>
+                    <Text style={styles.videoPickTitle}>{selectedVideoName ?? 'Chọn video từ thiết bị'}</Text>
+                    <Text style={styles.videoPickMeta}>Thời lượng: 0:30</Text>
+                  </View>
+                </Pressable>
+              </View>
+
+              {/* Môn thể thao & Tags */}
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Môn thể thao & Tags</Text>
+                <View style={styles.tagsWrap}>
+                  {tags.map(t => {
+                    const isSelected = selectedTags.includes(t);
+                    return (
+                      <Pressable
+                        key={t}
+                        onPress={() => {
+                          if (!isUploading) {
+                            setSelectedTags(prev => prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]);
+                          }
+                        }}
+                        style={[styles.tagChip, isSelected && styles.tagChipSelected]}
+                        disabled={isUploading}
+                      >
+                        <Text style={[styles.tagText, isSelected && styles.tagTextSelected]}>{t}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View style={styles.addTagRow}>
+                  <TextInput
+                    placeholder="Thêm tag tùy chỉnh..."
+                    placeholderTextColor="#9aa0a6"
+                    value={customTag}
+                    onChangeText={setCustomTag}
+                    style={[styles.input,{flex:1}]}
+                    editable={!isUploading}
+                  />
+                  <TouchableOpacity style={styles.addTagBtn} onPress={() => { if(customTag.trim() && !isUploading){ const t = customTag.trim(); setTags(prev => prev.includes(t) ? prev : [t, ...prev]); setCustomTag(''); } }} disabled={isUploading}>
+                    <Text style={styles.addTagBtnText}>Thêm</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Quyền riêng tư */}
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Quyền riêng tư</Text>
+                {[
+                  {key:'public', title:'Công khai', desc:'Mọi người có thể xem'},
+                  {key:'friends', title:'Bạn bè', desc:'Chỉ bạn bè có thể xem'},
+                  {key:'private', title:'Riêng tư', desc:'Chỉ mình bạn có thể xem'},
+                ].map(opt => (
+                  <Pressable key={opt.key} onPress={() => !isUploading && setSelectedPrivacy(opt.key as any)} style={[styles.privacyRow, selectedPrivacy===opt.key && styles.privacySelected]} disabled={isUploading}>
+                    <View style={styles.privacyRadio}> 
+                      {selectedPrivacy===opt.key ? <View style={styles.radioDot}/> : null}
+                    </View>
+                    <View style={{flex:1}}>
+                      <Text style={styles.privacyTitle}>{opt.title}</Text>
+                      <Text style={styles.privacyDesc}>{opt.desc}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
+            {isUploading && (
+              <View style={styles.uploadingOverlay}>
+                <View style={styles.uploadingContent}>
+                  <ActivityIndicator size="large" color="#34a853" />
+                  <Text style={styles.uploadingText}>Đang tải lên video...</Text>
+                  <Text style={styles.uploadingSubtext}>Vui lòng đợi trong giây lát</Text>
+                </View>
+              </View>
+            )}
+            <View style={styles.createFooter}>
+              <TouchableOpacity
+                onPress={handleCreatePost}
+                disabled={!selectedVideoId || selectedTags.length === 0 || isUploading}
+                style={[styles.createButton, (!selectedVideoId || selectedTags.length === 0 || isUploading) && styles.createButtonDisabled]}
+              >
+                {isUploading ? (
+                  <ActivityIndicator color="white" />
+                ) : (
+                  <Text style={styles.createButtonText}>Tạo</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Share modal */}
-      <Modal visible={shareVisible} transparent animationType="slide" onRequestClose={() => setShareVisible(false)}>
+      <Modal visible={shareVisible} transparent animationType="slide" onRequestClose={() => { setShareVisible(false); setVideoThumbUri(null); }}>
         <View style={styles.modalOverlay}>
           <View style={styles.shareModalContent}>
             <View style={styles.shareHeader}>
               <Text style={styles.shareTitle}>Chia sẻ video</Text>
-              <Pressable onPress={() => setShareVisible(false)} style={styles.closeButton}>
+              <Pressable onPress={() => { setShareVisible(false); setVideoThumbUri(null); }} style={styles.closeButton}>
                 <Ionicons name="close" size={24} color="#000" />
               </Pressable>
             </View>
 
             <View style={styles.videoPreviewContainer}>
               <Image 
-                source={thumbnailSource}
+                source={
+                  videoThumbUri
+                    ? { uri: videoThumbUri }
+                    : thumbnailSource
+                }
                 style={styles.videoThumbnail}
                 resizeMode="cover"
                 onError={() => setThumbError(true)}
               />
               <View style={styles.videoInfo}>
-                <Text style={styles.videoTitle} numberOfLines={2}>{currentVideo.description}</Text>
-                <Text style={styles.videoAuthor}>{currentVideo.user.name}</Text>
+                <Text style={styles.videoTitle} numberOfLines={2}>{currentVideo?.description ?? ''}</Text>
+                <Text style={styles.videoAuthor}>{currentVideo?.user?.name ?? ''}</Text>
               </View>
             </View>
 
@@ -348,14 +711,67 @@ export default function VideoScreen() {
       <Modal visible={moreVisible} transparent animationType="fade" onRequestClose={() => setMoreVisible(false)}>
         <Pressable style={styles.modalOverlay} onPress={() => setMoreVisible(false)}>
           <View style={styles.modalContent}>
-            <Pressable style={styles.modalOption} onPress={() => { console.log('Report'); setMoreVisible(false); }}>
-              <Text style={styles.modalOptionText}>Báo cáo</Text>
+            {/* (removed floating + button) */}
+
+            {/* Options list */}
+            <Pressable style={styles.modalOptionRow} onPress={() => { /* Quan tâm */ setMoreVisible(false); }}>
+              <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(52,168,83,0.12)' }]}>
+                <Ionicons name="heart" size={20} color="#34a853" />
+              </View>
+              <View style={styles.optionTextWrap}>
+                <Text style={styles.optionTitle}>Quan tâm</Text>
+                <Text style={styles.optionSubtitle}>Xem thêm video tương tự</Text>
+              </View>
             </Pressable>
-            <Pressable style={styles.modalOption} onPress={() => { console.log('Toggle notifications'); setMoreVisible(false); }}>
-              <Text style={styles.modalOptionText}>Bật thông báo</Text>
+
+            <Pressable style={styles.modalOptionRow} onPress={() => { /* Không quan tâm */ setMoreVisible(false); }}>
+              <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(0,0,0,0.06)' }]}>
+                <Ionicons name="eye-off" size={20} color="#6b7280" />
+              </View>
+              <View style={styles.optionTextWrap}>
+                <Text style={styles.optionTitle}>Không quan tâm</Text>
+                <Text style={styles.optionSubtitle}>Ít hiển thị video như thế này</Text>
+              </View>
             </Pressable>
-            <Pressable style={[styles.modalOption, styles.modalCancel]} onPress={() => setMoreVisible(false)}>
-              <Text style={[styles.modalOptionText, styles.modalCancelText]}>Hủy</Text>
+
+            <Pressable style={styles.modalOptionRow} onPress={() => { /* Lưu video */ setMoreVisible(false); }}>
+              <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(52,168,83,0.12)' }]}>
+                <Ionicons name="bookmark" size={20} color="#34a853" />
+              </View>
+              <View style={styles.optionTextWrap}>
+                <Text style={styles.optionTitle}>Lưu video</Text>
+                <Text style={styles.optionSubtitle}>Lưu vào bộ sưu tập</Text>
+              </View>
+            </Pressable>
+
+            <Pressable style={styles.modalOptionRow} onPress={() => { /* Sao chép liên kết */ setMoreVisible(false); }}>
+              <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(52,168,83,0.12)' }]}>
+                <Ionicons name="link" size={20} color="#34a853" />
+              </View>
+              <View style={styles.optionTextWrap}>
+                <Text style={styles.optionTitle}>Sao chép liên kết</Text>
+                <Text style={styles.optionSubtitle}>Chia sẻ video này</Text>
+              </View>
+            </Pressable>
+
+            <Pressable style={styles.modalOptionRow} onPress={() => { /* Báo cáo */ setMoreVisible(false); }}>
+              <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)' }]}>
+                <Ionicons name="flag" size={20} color="#FF3040" />
+              </View>
+              <View style={styles.optionTextWrap}>
+                <Text style={[styles.optionTitle, { color: '#FF3040' }]}>Báo cáo video</Text>
+                <Text style={styles.optionSubtitle}>Vi phạm quy định cộng đồng</Text>
+              </View>
+            </Pressable>
+
+            <Pressable style={styles.blockAction} onPress={handleBlockAuthor}>
+              <View style={styles.blockInner}>
+                <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)', marginRight: 10 }] }>
+                  <Ionicons name="close-circle" size={20} color="#FF3040" />
+                </View>
+                <Text style={styles.blockTitle}>Chặn trang này</Text>
+              </View>
+              <Text style={styles.blockSubtitle}>Không hiển thị video từ tác giả</Text>
             </Pressable>
           </View>
         </Pressable>
@@ -369,6 +785,56 @@ export default function VideoScreen() {
         onLike={handleLikeComment}
         onReply={handleReplyComment}
       />
+
+      {/* Search modal */}
+      <Modal visible={searchVisible} transparent animationType="slide" onRequestClose={() => setSearchVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.searchSheet}>
+            <View style={styles.searchHeader}>
+              <View style={styles.searchInputWrap}>
+                <Ionicons name="search" size={18} color="#6b7280" style={{ marginRight: 8 }} />
+                <TextInput
+                  placeholder="Tìm kiếm video, người dùng, giải đấu..."
+                  placeholderTextColor="#94a3b8"
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  style={styles.searchInput}
+                  autoFocus
+                />
+                {searchQuery.length > 0 ? (
+                  <TouchableOpacity onPress={() => setSearchQuery('')} style={{ padding: 6 }}>
+                    <Ionicons name="close" size={16} color="#6b7280" />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+              <TouchableOpacity onPress={() => setSearchVisible(false)} style={styles.cancelBtn}>
+                <Text style={styles.cancelText}>Hủy</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView contentContainerStyle={styles.searchContent} showsVerticalScrollIndicator={false}>
+              <Text style={styles.sectionTitleSmall}>Tìm kiếm gần đây</Text>
+              {recentSearches.map(s => (
+                <View key={s} style={styles.recentRow}>
+                  <Text style={styles.recentText}>{s}</Text>
+                  <TouchableOpacity onPress={() => setRecentSearches(prev => prev.filter(x => x !== s))}>
+                    <Ionicons name="close" size={18} color="#9aa0a6" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+
+              <Text style={[styles.sectionTitleSmall, { marginTop: 18 }]}>Xu hướng tìm kiếm</Text>
+              <View style={styles.trendingWrap}>
+                {trending.map(t => (
+                  <TouchableOpacity key={t} style={styles.trendChip} onPress={() => { setSearchQuery(t); }}>
+                    <Text style={styles.trendText}>{t}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -386,6 +852,237 @@ const styles = StyleSheet.create({
     width: '100%',
     position: 'absolute',
     bottom: 0,
+  },
+  createSheet: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '94%',
+    width: '100%',
+    position: 'absolute',
+    bottom: 0,
+  },
+  createHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+  },
+  createTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1b4332',
+  },
+  createContent: {
+    padding: 12,
+    paddingBottom: 24,
+  },
+  card: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0,0,0,0.06)',
+    padding: 12,
+    marginBottom: 12,
+  },
+  cardTitle: {
+    color: '#1b4332',
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  textArea: {
+    minHeight: 90,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    padding: 12,
+    color: '#111',
+    textAlignVertical: 'top',
+    backgroundColor: '#fafafa',
+  },
+  videoPickItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
+    backgroundColor: '#fff',
+  },
+  videoPickItemSelected: {
+    borderColor: '#34a853',
+    backgroundColor: '#f0fdf4',
+  },
+  videoPickIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#8b5cf6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  videoPickTitle: {
+    color: '#111',
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  videoPickMeta: {
+    color: '#6b7280',
+    fontSize: 12,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    color: '#111',
+    backgroundColor: '#fafafa',
+  },
+  tagsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
+  },
+  tagChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: '#eef2ff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e0e7ff',
+    marginRight: 6,
+    marginBottom: 6,
+  },
+  tagChipSelected: {
+    backgroundColor: '#dcfce7',
+    borderColor: '#86efac',
+  },
+  tagText: {
+    color: '#1e293b',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  tagTextSelected: {
+    color: '#166534',
+  },
+  addTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  addTagBtn: {
+    backgroundColor: '#34a853',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 10,
+    marginLeft: 10,
+  },
+  addTagBtnText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  privacyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
+    backgroundColor: '#fff',
+  },
+  privacySelected: {
+    borderColor: '#34a853',
+    backgroundColor: '#f0fdf4',
+  },
+  privacyRadio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#34a853',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#34a853',
+  },
+  privacyTitle: {
+    color: '#111',
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  privacyDesc: {
+    color: '#6b7280',
+    fontSize: 12,
+  },
+  reloadButton: {
+    marginTop: 12,
+    alignSelf: 'center',
+    backgroundColor: '#1E90FF',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  reloadButtonText: {
+    color: 'white',
+    fontWeight: '700',
+  },
+  createFooter: {
+    padding: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(0,0,0,0.06)',
+    backgroundColor: '#fff',
+  },
+  createButton: {
+    backgroundColor: '#34a853',
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  createButtonDisabled: {
+    backgroundColor: '#a7f3d0',
+  },
+  createButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 16,
+  },
+  uploadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 100,
+  },
+  uploadingContent: {
+    backgroundColor: '#fff',
+    padding: 20,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  uploadingText: {
+    color: '#111',
+    fontSize: 18,
+    fontWeight: '600',
+    marginTop: 15,
+  },
+  uploadingSubtext: {
+    color: '#6b7280',
+    fontSize: 14,
+    marginTop: 5,
   },
   shareHeader: {
     flexDirection: 'row',
@@ -684,20 +1381,30 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#4CAF50',
+    backgroundColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
     ...Platform.select({
       ios: {
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.3,
-        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.4,
+        shadowRadius: 8,
       },
       android: {
-        elevation: 4,
+        elevation: 8,
       },
     }),
+  },
+  uploadGradient: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#4CAF50',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: 'rgba(255,255,255,0.3)',
   },
   hashtagText: {
     color: '#1E90FF',
@@ -735,5 +1442,144 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: '#1E90FF',
     fontWeight: '600',
+  },
+  /* New styles for expanded options UI */
+  modalOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(0,0,0,0.06)',
+  },
+  optionIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  optionTextWrap: {
+    flex: 1,
+  },
+  optionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111',
+  },
+  topNavActions: {
+  position: 'absolute',
+  right: 14,
+  top: Platform.OS === 'ios' ? 92 : 46,
+  },
+  searchSheet: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    maxHeight: '90%',
+    width: '100%',
+    position: 'absolute',
+    bottom: 0,
+  },
+  searchHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 8,
+  },
+  searchInputWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#0f172a',
+  },
+  cancelBtn: {
+    marginLeft: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  cancelText: {
+    color: '#1e293b',
+    fontWeight: '600',
+  },
+  searchContent: {
+    padding: 12,
+  },
+  sectionTitleSmall: {
+    color: '#0f172a',
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  recentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(0,0,0,0.04)',
+  },
+  recentText: {
+    color: '#334155',
+    fontSize: 14,
+  },
+  trendingWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  trendChip: {
+    backgroundColor: '#f8fafc',
+    borderColor: '#e2e8f0',
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginRight: 8,
+    marginBottom: 8,
+  },
+  trendText: {
+    color: '#0f172a',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  optionSubtitle: {
+    fontSize: 13,
+    color: '#6b7280',
+    marginTop: 2,
+  },
+  blockAction: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(0,0,0,0.06)',
+  },
+  blockInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    marginBottom: 6,
+  },
+  blockTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FF3040',
+  },
+  blockSubtitle: {
+    fontSize: 13,
+    color: '#6b7280',
+    marginLeft: 56, // align subtitle with other option text
   },
 });

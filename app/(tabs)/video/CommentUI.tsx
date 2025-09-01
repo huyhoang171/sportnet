@@ -1,18 +1,18 @@
-import React, { useMemo, useRef, useState, useEffect } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-    Modal,
-    View,
-    Text,
-    StyleSheet,
-    TouchableOpacity,
     FlatList,
     Image,
-    TextInput,
-    KeyboardAvoidingView,
-    Platform,
     ImageSourcePropType,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 export type Comment = {
     id: string;
@@ -94,6 +94,16 @@ export default function CommentUI({
                     <Text style={styles.timeText}> • {reply.time ?? '1h'}</Text>
                 </View>
                 <Text style={styles.commentText}>{reply.text}</Text>
+                <View style={{ flexDirection: 'row', marginTop: 6 }}>
+                    <TouchableOpacity style={styles.actionBtn} onPress={() => onLike && onLike(reply.id)}>
+                        <Ionicons
+                            name={reply.liked ? 'heart' : 'heart-outline'}
+                            size={18}
+                            color={reply.liked ? '#FF3040' : 'black'}
+                        />
+                        <Text style={styles.actionText}>{reply.likes ?? 0}</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
         </View>
     );
@@ -105,6 +115,8 @@ export default function CommentUI({
                     ? { uri: item.user.avatar }
                     : (item.user.avatar as ImageSourcePropType)
                 : { uri: 'https://via.placeholder.com/40' };
+
+        const cid = (c: any) => Number(c.Id ?? c.id ?? c.Comment_id ?? c.Comment?.Id ?? 0);
 
         return (
             <View style={styles.commentRow}>

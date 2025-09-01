@@ -98,6 +98,22 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="video/search"
+        options={{
+          headerShown: false,
+          tabBarIcon: () => null,
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="video/[userId]"
+        options={{
+          headerShown: false,
+          tabBarIcon: () => null,
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }
