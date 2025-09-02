@@ -454,7 +454,21 @@ export const getAllPosts = async (): Promise<{ success: boolean; data?: any[] }>
   
   // Process URLs for avatars and post images
   if (data.success && data.data && Array.isArray(data.data)) {
-    data.data = data.data.map((post: any) => ({
+    // ✅ Filter only posts with Type "image", exclude "video" posts
+    const imagePosts = data.data.filter((post: any) => {
+      const postType = post.Type?.toLowerCase();
+      console.log('🔍 [getAllPosts] Checking post type:', {
+        id: post.Id,
+        title: post.Title,
+        type: post.Type,
+        filtered: postType === 'image'
+      });
+      return postType === 'image';
+    });
+    
+    console.log(`📋 [getAllPosts] Filtered ${imagePosts.length} image posts from ${data.data.length} total posts`);
+    
+    data.data = imagePosts.map((post: any) => ({
       ...post,
       // Fix avatar URL
       account: post.account ? {
@@ -492,7 +506,21 @@ export const filterPosts = async (filterCriteria: FilterPostsDto): Promise<{ suc
   
   // Process URLs for avatars and post images (same as getAllPosts)
   if (data.success && data.data && Array.isArray(data.data)) {
-    data.data = data.data.map((post: any) => ({
+    // ✅ Filter only posts with Type "image", exclude "video" posts
+    const imagePosts = data.data.filter((post: any) => {
+      const postType = post.Type?.toLowerCase();
+      console.log('🔍 [filterPosts] Checking post type:', {
+        id: post.Id,
+        title: post.Title,
+        type: post.Type,
+        filtered: postType === 'image'
+      });
+      return postType === 'image';
+    });
+    
+    console.log(`📋 [filterPosts] Filtered ${imagePosts.length} image posts from ${data.data.length} filtered posts`);
+    
+    data.data = imagePosts.map((post: any) => ({
       ...post,
       // Fix avatar URL
       account: post.account ? {
@@ -507,9 +535,12 @@ export const filterPosts = async (filterCriteria: FilterPostsDto): Promise<{ suc
         })) : [],
       // Keep legacy Image field for backward compatibility
       Image: post.images && post.images.length > 0 ? 
-        post.images[0].Url :
+        `${API_BASE_URL}${post.images[0].Url}` : 
         (post.Image ? `${API_BASE_URL}${post.Image}` : null)
     }));
+    
+    // Update total count to reflect filtered image posts
+    data.total = imagePosts.length;
   }
   
   return data;
@@ -555,7 +586,21 @@ export const getPostsByUserId = async (userId: number): Promise<{ success: boole
   
   // Process URLs for avatars and post images
   if (data.success && data.data && Array.isArray(data.data)) {
-    data.data = data.data.map((post: any) => ({
+    // ✅ Filter only posts with Type "image", exclude "video" posts
+    const imagePosts = data.data.filter((post: any) => {
+      const postType = post.Type?.toLowerCase();
+      console.log('🔍 [getPostsByUserId] Checking post type:', {
+        id: post.Id,
+        title: post.Title,
+        type: post.Type,
+        filtered: postType === 'image'
+      });
+      return postType === 'image';
+    });
+    
+    console.log(`📋 [getPostsByUserId] Filtered ${imagePosts.length} image posts from ${data.data.length} user posts`);
+    
+    data.data = imagePosts.map((post: any) => ({
       ...post,
       // Fix avatar URL
       account: post.account ? {
@@ -1304,6 +1349,27 @@ export const searchAll = async (query: string, postLimit: number = 10, userLimit
     let users = result.success ? result.data.users : [];
     let userPosts = result.success ? result.data.userPosts : [];
     
+    // ✅ Filter only posts with Type "image", exclude "video" posts
+    posts = posts.filter((post: any) => {
+      const postType = post.Type?.toLowerCase();
+      console.log('🔍 [searchAll] Checking post type:', {
+        id: post.Id,
+        title: post.Title,
+        type: post.Type,
+        filtered: postType === 'image'
+      });
+      return postType === 'image';
+    });
+    
+    // ✅ Filter userPosts as well
+    userPosts = userPosts.filter((post: any) => {
+      const postType = post.Type?.toLowerCase();
+      return postType === 'image';
+    });
+    
+    console.log(`📋 [searchAll] Filtered ${posts.length} image posts from search results`);
+    console.log(`📋 [searchAll] Filtered ${userPosts.length} image user posts from search results`);
+    
     // Xử lý posts từ search
     posts = posts.map((post: any) => ({
       ...post,
@@ -1363,7 +1429,23 @@ export const searchPosts = async (query: string, limit: number = 20): Promise<an
     });
     
     const result = response.data;
-    return result.success ? result.data : [];
+    if (result.success && result.data && Array.isArray(result.data)) {
+      // ✅ Filter only posts with Type "image", exclude "video" posts
+      const imagePosts = result.data.filter((post: any) => {
+        const postType = post.Type?.toLowerCase();
+        console.log('🔍 [searchPosts] Checking post type:', {
+          id: post.Id,
+          title: post.Title,
+          type: post.Type,
+          filtered: postType === 'image'
+        });
+        return postType === 'image';
+      });
+      
+      console.log(`📋 [searchPosts] Filtered ${imagePosts.length} image posts from ${result.data.length} search results`);
+      return imagePosts;
+    }
+    return [];
   } catch (error) {
     console.error('Failed to search posts:', error);
     return [];

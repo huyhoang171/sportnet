@@ -172,11 +172,26 @@ export default function HomeScreen() {
       console.log('📋 [loadPosts] getAllPosts response:', response);
       
       if (response.success && response.data) {
+        // ✅ Filter only posts with Type "image", exclude "video" posts
+        const imagePosts = response.data.filter((post: any) => {
+          const postType = post.Type?.toLowerCase();
+          console.log('🔍 [loadPosts] Checking post type:', {
+            id: post.Id,
+            title: post.Title,
+            type: post.Type,
+            filtered: postType === 'image'
+          });
+          return postType === 'image';
+        });
+        
+        console.log(`📋 [loadPosts] Filtered ${imagePosts.length} image posts from ${response.data.length} total posts`);
+        
         // Transform API data to match component format
-        const transformedPosts = response.data.map((post: any) => {
+        const transformedPosts = imagePosts.map((post: any) => {
           console.log('🔄 [loadPosts] Transforming post:', {
             id: post.Id,
             title: post.Title,
+            type: post.Type,
             avatar: post.account?.Avatar,
             image: post.Image,
             images: post.images,
@@ -212,7 +227,7 @@ export default function HomeScreen() {
           return transformedPost;
         });
         setPosts(transformedPosts);
-        console.log(`✅ [loadPosts] Successfully loaded ${transformedPosts.length} posts`);
+        console.log(`✅ [loadPosts] Successfully loaded ${transformedPosts.length} image posts`);
       } else {
         console.error('[loadPosts] Failed to load posts from API');
         // Fallback to sample data if API fails
@@ -397,8 +412,22 @@ export default function HomeScreen() {
     console.log('Filtered posts received:', filteredPosts?.length || 0);
     
     if (filteredPosts && filteredPosts.length >= 0) {
+      // ✅ Filter only posts with Type "image", exclude "video" posts
+      const imageFilteredPosts = filteredPosts.filter((post: any) => {
+        const postType = post.Type?.toLowerCase();
+        console.log('🔍 [handleApplyFilter] Checking post type:', {
+          id: post.Id,
+          title: post.Title,
+          type: post.Type,
+          filtered: postType === 'image'
+        });
+        return postType === 'image';
+      });
+      
+      console.log(`📋 Filter - Filtered ${imageFilteredPosts.length} image posts from ${filteredPosts.length} filtered posts`);
+      
       // Cập nhật posts với kết quả filter từ API
-      const transformedPosts = filteredPosts.map((post: any) => ({
+      const transformedPosts = imageFilteredPosts.map((post: any) => ({
         id: post.Id?.toString() || 'unknown',
         userId: post.User_id || post.account?.Id,
         userName: post.account?.Fullname || post.account?.User_name || 'Unknown User',
@@ -420,7 +449,7 @@ export default function HomeScreen() {
       
       setPosts(transformedPosts);
       setIsFiltered(true);
-      console.log('📋 Filter - Updated posts with', transformedPosts.length, 'filtered posts');
+      console.log('📋 Filter - Updated posts with', transformedPosts.length, 'filtered image posts');
     } else {
       console.log('📋 Filter - No filtered posts received, keeping current posts');
     }
