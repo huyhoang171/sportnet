@@ -1,6 +1,7 @@
-import React from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import React from 'react';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { getFullUrl } from '../constants/Config'; // ✅ Import from config
 
 interface SharedPostItemProps {
   sharedPost: {
@@ -10,6 +11,8 @@ interface SharedPostItemProps {
     avatar: string;
     image?: string;
     images?: Array<{ Id: number; Url: string; Order: number }>;
+    videoUrl?: string; // ✅ Thêm videoUrl để phân biệt video
+    postType?: 'post' | 'video'; // ✅ Thêm postType
   };
   onPress: () => void;
 }
@@ -19,17 +22,19 @@ const SharedPostItem: React.FC<SharedPostItemProps> = ({ sharedPost, onPress }) 
   console.log('🔍 SharedPostItem URLs:', {
     image: sharedPost.image,
     avatar: sharedPost.avatar,
-    imagesArray: sharedPost.images
+    imagesArray: sharedPost.images,
+    videoUrl: sharedPost.videoUrl, // ✅ Log video URL
+    postType: sharedPost.postType // ✅ Log post type
   });
 
   // Get the first image from either single image or images array
   const getFirstImage = () => {
     if (sharedPost.image) {
-      return sharedPost.image;
+      return getFullUrl(sharedPost.image);
     }
     if (sharedPost.images && sharedPost.images.length > 0) {
       const sortedImages = sharedPost.images.sort((a, b) => a.Order - b.Order);
-      return sortedImages[0].Url;
+      return getFullUrl(sortedImages[0].Url);
     }
     return null;
   };
@@ -42,31 +47,51 @@ const SharedPostItem: React.FC<SharedPostItemProps> = ({ sharedPost, onPress }) 
         {/* Header with link icon */}
         <View style={styles.cardHeader}>
           <View style={styles.linkIconContainer}>
-            <Ionicons name="link-outline" size={14} color="#65676B" />
+            {/* ✅ Icon khác nhau cho video vs post */}
+            <Ionicons 
+              name={sharedPost.postType === 'video' ? 'play-outline' : 'link-outline'} 
+              size={14} 
+              color="#65676B" 
+            />
           </View>
-          <Text style={styles.linkLabel}>Bài viết được chia sẻ</Text>
+          <Text style={styles.linkLabel}>
+            {sharedPost.postType === 'video' ? 'Video được chia sẻ' : 'Bài viết được chia sẻ'}
+          </Text>
         </View>
 
         {/* Main content area */}
         <View style={styles.cardContent}>
-          {/* Left: Post thumbnail */}
+          {/* Left: Post/Video thumbnail */}
           <View style={styles.thumbnailContainer}>
             {firstImage ? (
-              <Image 
-                source={{ uri: firstImage }} 
-                style={styles.thumbnail} 
-                resizeMode="cover"
-                onError={(error) => {
-                  console.log('❌ Image load error:', error.nativeEvent.error);
-                  console.log('❌ Failed image URL:', firstImage);
-                }}
-                onLoad={() => {
-                  console.log('✅ Image loaded successfully:', firstImage);
-                }}
-              />
+              <View style={styles.thumbnailWrapper}>
+                <Image 
+                  source={{ uri: firstImage }} 
+                  style={styles.thumbnail} 
+                  resizeMode="cover"
+                  onError={(error) => {
+                    console.log('❌ Image load error:', error.nativeEvent.error);
+                    console.log('❌ Failed image URL:', firstImage);
+                  }}
+                  onLoad={() => {
+                    console.log('✅ Image loaded successfully:', firstImage);
+                  }}
+                />
+                {/* ✅ Play icon overlay for videos */}
+                {sharedPost.postType === 'video' && (
+                  <View style={styles.playOverlay}>
+                    <Ionicons name="play" size={20} color="#fff" />
+                  </View>
+                )}
+              </View>
             ) : (
               <View style={styles.placeholderThumbnail}>
-                <Ionicons name="image-outline" size={24} color="#BDC3C7" />
+                {/* ✅ Icon khác nhau cho video vs post */}
+                <Ionicons 
+                  name={sharedPost.postType === 'video' ? 'videocam-outline' : 'image-outline'} 
+                  size={24} 
+                  color="#BDC3C7" 
+                />
               </View>
             )}
             {sharedPost.images && sharedPost.images.length > 1 && (
@@ -85,14 +110,14 @@ const SharedPostItem: React.FC<SharedPostItemProps> = ({ sharedPost, onPress }) 
             <View style={styles.authorSection}>
               {sharedPost.avatar ? (
                 <Image 
-                  source={{ uri: sharedPost.avatar }} 
+                  source={{ uri: getFullUrl(sharedPost.avatar) }}
                   style={styles.authorAvatar}
                   onError={(error) => {
                     console.log('❌ Avatar load error:', error.nativeEvent.error);
-                    console.log('❌ Failed avatar URL:', sharedPost.avatar);
+                    console.log('❌ Failed avatar URL:', getFullUrl(sharedPost.avatar));
                   }}
                   onLoad={() => {
-                    console.log('✅ Avatar loaded successfully:', sharedPost.avatar);
+                    console.log('✅ Avatar loaded successfully:', getFullUrl(sharedPost.avatar));
                   }}
                 />
               ) : (
@@ -185,6 +210,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E4E6EA',
     borderStyle: 'dashed',
+  },
+  thumbnailWrapper: {
+    position: 'relative',
+  },
+  playOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    borderRadius: 8,
   },
   imageCountBadge: {
     position: 'absolute',

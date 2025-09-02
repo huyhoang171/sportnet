@@ -5,6 +5,17 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 
+// Disable console output to terminal (log, warn, error, info, debug)
+// Replaces console methods with no-ops to prevent terminal spam.
+// Adjust or remove this if you need logs during debugging.
+if (typeof console !== 'undefined') {
+  ['log', 'warn', 'error', 'info', 'debug'].forEach((m) => {
+    try {
+      (console as any)[m] = () => {};
+    } catch (_e) {}
+  });
+}
+
 import { AppThemeProvider, useAppTheme } from '@/contexts/AppThemeContext';
 import { NotificationProvider } from '@/contexts/NotificationContext';
 import { cacheService } from '@/services/cache.service';
