@@ -1,4 +1,4 @@
-import { ChatMessage, getConversation, getUserInfo ,updateMessageStatus, getPostById, API_BASE_URL } from '@/services/api.service';
+import { API_BASE_URL, ChatMessage, getConversation, getPostById, getUserInfo, updateMessageStatus } from '@/services/api.service';
 import { cacheService } from '@/services/cache.service';
 import { websocketService } from '@/services/websocket.service';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,11 +14,11 @@ import {
     Text,
     TextInput,
     TouchableOpacity,
-    View,
-    Modal,
+    View
 } from 'react-native';
-import SharedPostItem from './SharedPostItem';
 import PostDetailScreen from './PostDetailScreen';
+import SharedPostItem from './SharedPostItem';
+import VideoDetailScreen from './VideoDetailScreen'; // ✅ Import VideoDetailScreen
 
 interface ChatThreadProps {
   partnerId: number;
@@ -48,6 +48,9 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
   // ✅ Add post detail modal state
   const [showPostDetail, setShowPostDetail] = useState(false);
   const [selectedPost, setSelectedPost] = useState<any>(null);
+  // ✅ Add video detail modal state
+  const [showVideoDetail, setShowVideoDetail] = useState(false);
+  const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const flatListRef = useRef<FlatList>(null);
   const messageIdCounter = useRef(0);
   const tempIdCounter = useRef(0);
@@ -207,38 +210,99 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
     }
   };
 
-  // ✅ Handle shared post click
+  // ✅ Handle shared post/video click
   const handleSharedPostClick = async (postId: number) => {
     try {
-      console.log('Loading shared post:', postId);
+      console.log('Loading shared post/video:', postId);
       const response = await getPostById(postId);
       
       if (response.success && response.data) {
         const post = response.data;
+        console.log('📄 Post data:', post);
         
-        // Transform post data to match PostDetailScreen format
-        const transformedPost = {
-          id: post.Id.toString(),
-          author: post.account?.Fullname || post.account?.User_name || 'Unknown User',
-          avatar: post.account?.Avatar || 'https://i.pravatar.cc/150?img=1',
-          timeAgo: formatTimeAgo(post.Time),
-          title: post.Title,
-          content: post.Content,
-          image: post.Image || '',
-          images: post.images || [],
-          likes: post.Heart_count || 0,
-          comments: 0, // Will be loaded by PostDetailScreen
-          sport: post.Sports || 'Thể thao',
-          topic: post.Topic || 'Khác',
-          location: post.Address || 'Không xác định',
-          isLiked: false, // Will be checked by PostDetailScreen
-        };
+        // ✅ Enhanced video detection - check multiple possible field names
+        const isVideo = !!(
+          post.videoUrl || 
+          post.Video_url || 
+          post.video_url ||
+          post.VideoUrl ||
+          (post.Type && post.Type.toLowerCase().includes('video')) ||
+          (post.type && post.type.toLowerCase().includes('video'))
+        );
         
-        setSelectedPost(transformedPost);
-        setShowPostDetail(true);
+        console.log('🎥 Is video?', isVideo);
+        console.log('🔍 Video fields check:', {
+          videoUrl: post.videoUrl,
+          Video_url: post.Video_url, 
+          video_url: post.video_url,
+          VideoUrl: post.VideoUrl,
+          Type: post.Type,
+          type: post.type,
+          allKeys: Object.keys(post)
+        });
+        
+        if (isVideo) {
+          // ✅ Get video URL and ensure proper format
+          const rawVideoUrl = post.videoUrl || post.Video_url || post.video_url || post.VideoUrl;
+          let videoUrl = rawVideoUrl;
+          
+          // ✅ If relative URL, make it absolute
+          if (videoUrl && !videoUrl.startsWith('http')) {
+            videoUrl = `${API_BASE_URL}${videoUrl.startsWith('/') ? '' : '/'}${videoUrl}`;
+          }
+          
+          console.log('🎬 Raw video URL:', rawVideoUrl);
+          console.log('🎬 Final video URL:', videoUrl);
+          console.log('🎬 Post object keys:', Object.keys(post));
+          console.log('🎬 Full post object:', JSON.stringify(post, null, 2));
+          
+          // Transform video data for VideoDetailScreen
+          const transformedVideo = {
+            id: post.Id,
+            videoUrl: videoUrl,
+            description: post.Title,
+            Title: post.Title,
+            title: post.Title,
+            Content: post.Content,
+            content: post.Content,
+            user: {
+              id: post.account?.Id,
+              name: post.account?.Fullname || post.account?.User_name || 'Unknown User',
+              avatar: post.account?.Avatar || 'https://i.pravatar.cc/150?img=1',
+            },
+            likes: post.Heart_count || 0,
+            comments: 0, // Will be loaded by VideoDetailScreen
+          };
+          
+          console.log('🚀 Opening VideoDetailScreen with:', transformedVideo);
+          setSelectedVideo(transformedVideo);
+          setShowVideoDetail(true);
+        } else {
+          // Transform post data for PostDetailScreen
+          const transformedPost = {
+            id: post.Id.toString(),
+            author: post.account?.Fullname || post.account?.User_name || 'Unknown User',
+            avatar: post.account?.Avatar || 'https://i.pravatar.cc/150?img=1',
+            timeAgo: formatTimeAgo(post.Time),
+            title: post.Title,
+            content: post.Content,
+            image: post.Image || '',
+            images: post.images || [],
+            likes: post.Heart_count || 0,
+            comments: 0, // Will be loaded by PostDetailScreen
+            sport: post.Sports || 'Thể thao',
+            topic: post.Topic || 'Khác',
+            location: post.Address || 'Không xác định',
+            isLiked: false, // Will be checked by PostDetailScreen
+          };
+          
+          console.log('📝 Opening PostDetailScreen with:', transformedPost);
+          setSelectedPost(transformedPost);
+          setShowPostDetail(true);
+        }
       }
     } catch (error) {
-      console.error('Error loading shared post:', error);
+      console.error('Error loading shared post/video:', error);
     }
   };
 
@@ -348,7 +412,9 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
                   author: item.sharedPost.author,
                   avatar: item.sharedPost.avatar || `https://i.pravatar.cc/150?u=${item.sharedPost.author}`,
                   image: item.sharedPost.image,
-                  images: item.sharedPost.images || []
+                  images: item.sharedPost.images || [],
+                  videoUrl: item.sharedPost.videoUrl, // ✅ Thêm videoUrl
+                  postType: item.sharedPost.postType || (item.sharedPost.videoUrl ? 'video' : 'post') // ✅ Detect type
                 }}
                 onPress={() => handleSharedPostClick(item.sharedPost!.id)}
               />
@@ -565,6 +631,18 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
             setSelectedPost(null);
           }}
           post={selectedPost}
+        />
+      )}
+      
+      {/* ✅ Video Detail Modal */}
+      {selectedVideo && (
+        <VideoDetailScreen
+          visible={showVideoDetail}
+          onClose={() => {
+            setShowVideoDetail(false);
+            setSelectedVideo(null);
+          }}
+          post={selectedVideo}
         />
       )}
     </SafeAreaView>

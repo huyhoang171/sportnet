@@ -1,11 +1,10 @@
 
 import axios from 'axios';
-import { cacheService } from './cache.service';
-import * as FileSystem from 'expo-file-system';
 import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý assets
+import * as FileSystem from 'expo-file-system';
+import { cacheService } from './cache.service';
 
-// const API_BASE_URL = 'https://c7ac0946d710.ngrok-free.app'; // For Android emulator - HẾT BANDWIDTH
-export const API_BASE_URL = 'http://192.168.1.29:3000'; // For Android emulator (localhost mapping)
+export const API_BASE_URL = 'http://192.168.1.21:3000'; // For Android emulator
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
@@ -67,7 +66,7 @@ export interface LoginResponse {
   message: string;
   username?: string;
   email?: string;
-  userid?: number; 
+  userid?: number;
   fullname?: string;
   role?: string; 
   story?:string;
@@ -92,10 +91,7 @@ export const checkLogin = async (username: string, password: string): Promise<Lo
       story: data.story || '',
       isLoggedIn: true,
     };
-    
-    console.log('Saving user data to cache:', userDataToSave);
-    await cacheService.saveUserData(userDataToSave);
-
+    console.log('Rendering avatarUri:', data.avatar);
   }
   return data;
 };
@@ -559,6 +555,15 @@ export const getPostById = async (id: number): Promise<{ success: boolean; data?
         ...data.data.account,
         Avatar: data.data.account.Avatar ? `${API_BASE_URL}${data.data.account.Avatar}` : null
       } : null,
+      // ✅ Process video URL
+      videoUrl: (data.data.videoUrl ?? data.data.Video ?? data.data.Video_url ?? data.data.video_url ?? data.data.VideoUrl) ? 
+        ((data.data.videoUrl ?? data.data.Video ?? data.data.Video_url ?? data.data.video_url ?? data.data.VideoUrl).startsWith('http') ? (data.data.videoUrl ?? data.data.Video ?? data.data.Video_url ?? data.data.video_url ?? data.data.VideoUrl) : `${API_BASE_URL}${(data.data.videoUrl ?? data.data.Video ?? data.data.Video_url ?? data.data.video_url ?? data.data.VideoUrl)}`) : undefined,
+      Video_url: (data.data.Video_url ?? data.data.Video ?? data.data.video_url ?? data.data.videoUrl ?? data.data.VideoUrl) ? 
+        ((data.data.Video_url ?? data.data.Video ?? data.data.video_url ?? data.data.videoUrl ?? data.data.VideoUrl).startsWith('http') ? (data.data.Video_url ?? data.data.Video ?? data.data.video_url ?? data.data.videoUrl ?? data.data.VideoUrl) : `${API_BASE_URL}${(data.data.Video_url ?? data.data.Video ?? data.data.video_url ?? data.data.videoUrl ?? data.data.VideoUrl)}`) : undefined,
+      video_url: (data.data.video_url ?? data.data.Video ?? data.data.Video_url ?? data.data.videoUrl ?? data.data.VideoUrl) ? 
+        ((data.data.video_url ?? data.data.Video ?? data.data.Video_url ?? data.data.videoUrl ?? data.data.VideoUrl).startsWith('http') ? (data.data.video_url ?? data.data.Video ?? data.data.Video_url ?? data.data.videoUrl ?? data.data.VideoUrl) : `${API_BASE_URL}${(data.data.video_url ?? data.data.Video ?? data.data.Video_url ?? data.data.videoUrl ?? data.data.VideoUrl)}`) : undefined,
+      VideoUrl: (data.data.VideoUrl ?? data.data.Video ?? data.data.video_url ?? data.data.videoUrl ?? data.data.Video_url) ? 
+        ((data.data.VideoUrl ?? data.data.Video ?? data.data.video_url ?? data.data.videoUrl ?? data.data.Video_url).startsWith('http') ? (data.data.VideoUrl ?? data.data.Video ?? data.data.video_url ?? data.data.videoUrl ?? data.data.Video_url) : `${API_BASE_URL}${(data.data.VideoUrl ?? data.data.Video ?? data.data.video_url ?? data.data.videoUrl ?? data.data.Video_url)}`) : undefined,
       // Process multiple images
       images: data.data.images && Array.isArray(data.data.images) ? 
         data.data.images.map((image: any) => ({
@@ -1110,6 +1115,8 @@ export interface ChatMessage {
     author: string;
     avatar?: string;
     timeAgo: string;
+    videoUrl?: string; // ✅ Add videoUrl
+    postType?: 'post' | 'video'; // ✅ Add postType
   };
 }
 
@@ -1149,7 +1156,88 @@ export function normalizeRawMessage(raw: any): ChatMessage {
     receiver,
     // ✅ Handle shared post data
     sharedPostId: raw.shared_post_id ?? raw.sharedPostId ?? raw.SharedPostId ?? undefined,
-    sharedPost: raw.shared_post ?? raw.sharedPost ?? raw.SharedPost ?? undefined,
+    sharedPost: raw.shared_post ?? raw.sharedPost ?? raw.SharedPost ? (() => {
+      const sharedPostRaw = raw.shared_post ?? raw.sharedPost ?? raw.SharedPost;
+      
+      console.log('🔍 Raw shared post data:', sharedPostRaw);
+      console.log('🔍 Type of shared post data:', typeof sharedPostRaw);
+      
+      // ✅ Helper: ensure a URL uses the current API_BASE_URL
+      // If the stored value is a full URL (possibly with old host), replace its origin
+      // with the current `API_BASE_URL`. If it's a relative path, prefix it with
+      // `API_BASE_URL`. Returns full URL string.
+      const resolveToApiBase = (url?: string | null): string | undefined => {
+        if (!url) return undefined;
+        try {
+          const normalizedBase = API_BASE_URL.replace(/\/$/, '');
+          // full absolute URL -> replace origin with current API_BASE_URL
+          if (url.startsWith('http://') || url.startsWith('https://')) {
+            const parsed = new URL(url);
+            const path = parsed.pathname + parsed.search + parsed.hash;
+            return normalizedBase + path;
+          }
+          // already a path starting with / -> just prefix
+          if (url.startsWith('/')) return normalizedBase + url;
+          // no leading slash -> add one
+          return normalizedBase + '/' + url;
+    } catch (e) {
+          // fallback: if something unexpected, try a simple replace of host
+          try {
+            const match = url.match(/https?:\/\/[^\/]+(.*)$/);
+            const path = match ? match[1] : url;
+      return API_BASE_URL.replace(/\/$/, '') + path;
+          } catch (e2) {
+      return undefined;
+          }
+        }
+      };
+      
+      // ✅ Parse shared post data if it's a string
+      let parsedSharedPost = sharedPostRaw;
+      if (typeof sharedPostRaw === 'string') {
+        try {
+          parsedSharedPost = JSON.parse(sharedPostRaw);
+          console.log('✅ Parsed JSON shared post:', parsedSharedPost);
+        } catch (e) {
+          console.warn('❌ Failed to parse shared post JSON:', e);
+          parsedSharedPost = sharedPostRaw;
+        }
+      }
+      
+      // Determine normalized post type (video vs post)
+      const normalizedPostType = parsedSharedPost.postType ?? ((parsedSharedPost.videoUrl || parsedSharedPost.Video || parsedSharedPost.Video_url || parsedSharedPost.video_url || parsedSharedPost.VideoUrl) ? 'video' : 'post');
+
+      // If this is a shared video, force the image to the fixed pause thumbnail path
+      const FIXED_VIDEO_PAUSE_PATH = '/uploads/const/pause.jpg';
+      let imageCandidate = parsedSharedPost.image ?? parsedSharedPost.Image ?? null;
+      if (normalizedPostType === 'video') {
+        imageCandidate = FIXED_VIDEO_PAUSE_PATH;
+      }
+
+      const result = {
+        id: parsedSharedPost.id ?? parsedSharedPost.Id ?? 0,
+        title: parsedSharedPost.title ?? parsedSharedPost.Title ?? '',
+        // ensure image fields are re-based to current API_BASE_URL
+        image: resolveToApiBase(imageCandidate),
+        images: Array.isArray(parsedSharedPost.images ?? parsedSharedPost.Images) ? (parsedSharedPost.images ?? parsedSharedPost.Images).map((img: any) => ({
+          ...img,
+          Url: typeof img.Url === 'string' ? resolveToApiBase(img.Url) : img.Url
+        })) : [],
+        author: parsedSharedPost.author ?? parsedSharedPost.Title ?? parsedSharedPost.account?.Fullname ?? parsedSharedPost.account?.User_name ?? 'Unknown',
+        avatar: resolveToApiBase(parsedSharedPost.avatar ?? parsedSharedPost.Avatar ?? parsedSharedPost.account?.Avatar ?? null),
+        timeAgo: parsedSharedPost.timeAgo ?? parsedSharedPost.TimeAgo ?? 'Vừa xong',
+        // Support several possible server field names used by video APIs.
+        videoUrl: (() => {
+          const raw = parsedSharedPost.videoUrl ?? parsedSharedPost.Video ?? parsedSharedPost.Video_url ?? parsedSharedPost.video_url ?? parsedSharedPost.VideoUrl ?? '';
+          const conv = resolveToApiBase(raw as string);
+          return conv && conv.length > 0 ? conv : undefined;
+        })(),
+        postType: normalizedPostType
+      };
+      
+      console.log('🚀 Final normalized shared post:', result);
+      return result;
+    })() : undefined,
     ...(raw.tempId ?? raw.TempId ?? raw.temp_id ? { tempId: raw.tempId ?? raw.TempId ?? raw.temp_id } : {}),
   };
 }
@@ -1220,16 +1308,18 @@ export const sharePostViaChat = async (
   senderId: number, 
   receiverId: number, 
   postId: number, 
-  message?: string
+  message?: string,
+  postType?: 'post' | 'video' // ✅ Thêm param để phân biệt type
 ): Promise<ChatMessage | null> => {
   try {
-    console.log('📤 Sharing post via chat:', { senderId, receiverId, postId, message });
+    console.log('📤 Sharing post via chat:', { senderId, receiverId, postId, message, postType });
     
     const response = await api.post('/chat/share-post', {
       senderId,
       receiverId,
       postId,
-      message: message || `đã chia sẻ một bài viết`
+      postType: postType || 'post', // ✅ Gửi type lên server
+      message: message || (postType === 'video' ? `đã chia sẻ một video` : `đã chia sẻ một bài viết`)
     });
     
     const raw = response.data;

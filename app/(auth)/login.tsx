@@ -1,9 +1,9 @@
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, useFonts } from '@expo-google-fonts/poppins';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -47,6 +47,27 @@ const LoginScreen = () => {
     Poppins_600SemiBold,
     Poppins_700Bold,
   });
+
+  // Try to prefill from SecureStore
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const savedUsername = await SecureStore.getItemAsync('username');
+        const savedPassword = await SecureStore.getItemAsync('password');
+        if (mounted) {
+          if (savedUsername) setUsername(savedUsername);
+          if (savedPassword) setPassword(savedPassword);
+        }
+      } catch (err) {
+        console.warn('SecureStore read error:', err);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     // Animation on component mount
@@ -103,9 +124,29 @@ const LoginScreen = () => {
       console.log('Login response:', response);
       
       if (response.success) {
-        router.push('/(tabs)/home');
+        // Persist user data so the global auth check sees the user as logged in
+        try {
+          await cacheService.saveUserData({
+            id: response.userid,
+            username: response.username || username,
+            email: response.email || '',
+            fullname: response.fullname || '',
+            role: response.role || '',
+            avatar: response.avatar || '',
+            isLoggedIn: true,
+          });
+
+          // Also persist credentials for prefill (used elsewhere)
+          await SecureStore.setItemAsync('username', username);
+          await SecureStore.setItemAsync('password', password);
+        } catch (e) {
+          console.warn('Failed to persist login state:', e);
+        }
+
+        // Replace navigation to avoid history/back issues while AppStack checks auth
+        router.replace('/(tabs)/home');
       } else {
-        alert(response.message || 'Đăng nhập thất bại');
+        alert(response?.message || 'Đăng nhập thất bại');
       }
     } catch (error) {
       console.error('Login error:', error);
