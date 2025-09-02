@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import * as VideoThumbnails from 'expo-video-thumbnails';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import CommentUI from '../app/(tabs)/video/CommentUI';
 import * as apivideo from '../services/apivideo';
 import cacheService from '../services/cache.service';
+import SharePostModal from './SharePostModal'; // ✅ Import SharePostModal
 
 // match the API base used in apivideo.ts for resolving relative avatar paths
 const API_BASE_URL = 'http://192.168.1.21:3000';
@@ -33,9 +33,17 @@ export default function VideoDetailScreen({ visible, onClose, post, showUserInfo
 
   const videoHTML = useMemo(() => {
     const src = post?.videoUrl || '';
+    console.log('🎬 VideoDetailScreen - Video URL:', src);
+    console.log('🎬 VideoDetailScreen - Post data:', post);
+    
+    if (!src) {
+      console.warn('⚠️ No video URL provided to VideoDetailScreen');
+      return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" /></head><body><div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;color:white;font-family:sans-serif;padding:20px;text-align:center;"><h3>Không tìm thấy video</h3><p>Post ID: ${post?.id || 'N/A'}</p></div></body></html>`;
+    }
+
     // ensure the HTML layout forces the video to fill the WebView viewport
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" /><style>html,body{height:100%;margin:0;padding:0;background:#000;}#player{width:100vw;height:100vh;object-fit:cover;background:#000;border:0;margin:0;padding:0;}</style></head><body><video id="player" src="${src}" controls playsinline webkit-playsinline></video></body></html>`;
-  }, [post?.videoUrl]);
+    return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" /><style>html,body{height:100%;margin:0;padding:0;background:#000;}#player{width:100vw;height:100vh;object-fit:cover;background:#000;border:0;margin:0;padding:0;}</style></head><body><video id="player" src="${src}" controls playsinline webkit-playsinline onerror="console.error('Video load error:', this.error)" onloadstart="console.log('Video loading started')" onloadeddata="console.log('Video data loaded')" oncanplay="console.log('Video can play')"></video><script>document.getElementById('player').onerror = function(e) { console.error('Video error:', e, this.error); };</script></body></html>`;
+  }, [post?.videoUrl, post?.id]);
 
   // helper to escape user-provided strings for RegExp
   const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -279,36 +287,14 @@ export default function VideoDetailScreen({ visible, onClose, post, showUserInfo
     }
   };
 
-  // share / more modal state to mirror index UI
+  // share / more modal state
   const [shareVisible, setShareVisible] = useState(false);
   const [moreVisible, setMoreVisible] = useState(false);
   const [blocking, setBlocking] = useState(false);
-  const [videoThumbUri, setVideoThumbUri] = useState<string | undefined>(undefined);
-  const [thumbError, setThumbError] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
 
-  const openShareModal = async () => {
-  setShareVisible(true);
-  setVideoThumbUri(undefined);
-    setThumbError(false);
-    try {
-      const videoUri = post?.videoUrl;
-      if (videoUri) {
-        try {
-          const { uri, width, height } = await VideoThumbnails.getThumbnailAsync(videoUri, { time: 1000 });
-          // use extracted frame as thumbnail; cropping requires expo-image-manipulator and is optional
-          setVideoThumbUri(uri);
-          return;
-        } catch (err) {
-          console.warn('video thumbnail extraction failed', err);
-        }
-      }
-      const thumb = post?.thumbnail ?? post?.user?.avatar ?? null;
-      if (thumb) setVideoThumbUri(thumb);
-    } catch (e) {
-      console.warn('openShareModal thumbnail failed', e);
-      setThumbError(true);
-    }
+  const openShareModal = () => {
+    setShareVisible(true);
   };
 
   const submitComment = async (text: string, parentId?: string) => {
@@ -531,11 +517,27 @@ export default function VideoDetailScreen({ visible, onClose, post, showUserInfo
             ref={webRef}
             source={{ html: videoHTML }}
             style={styles.videoPlayer}
-            onLoadEnd={() => setLoading(false)}
+            onLoadEnd={() => {
+              console.log('🎬 WebView load ended');
+              setLoading(false);
+            }}
+            onLoadStart={() => {
+              console.log('🎬 WebView load started');
+              setLoading(true);
+            }}
+            onError={(syntheticEvent) => {
+              const { nativeEvent } = syntheticEvent;
+              console.error('🚨 WebView error:', nativeEvent);
+            }}
+            onMessage={(event) => {
+              console.log('🎬 WebView message:', event.nativeEvent.data);
+            }}
             allowsInlineMediaPlayback
             mediaPlaybackRequiresUserAction={false}
             scrollEnabled={false}
             bounces={false}
+            javaScriptEnabled={true}
+            domStorageEnabled={true}
           />
 
           {/* top navigation with back button instead of search */}
@@ -654,41 +656,23 @@ export default function VideoDetailScreen({ visible, onClose, post, showUserInfo
             onLike={(id) => { likeComment(id); }}
         />
 
-        {/* Share modal - simplified to match index look */}
-  <Modal visible={shareVisible} transparent animationType="slide" onRequestClose={() => { setShareVisible(false); setVideoThumbUri(undefined); }}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.shareModalContent}>
-              <View style={styles.shareHeader}>
-                <Text style={styles.shareTitle}>Chia sẻ video</Text>
-                <Pressable onPress={() => { setShareVisible(false); setVideoThumbUri(undefined); }} style={styles.closeButton}>
-                  <Ionicons name="close" size={24} color="#000" />
-                </Pressable>
-              </View>
-
-              <View style={styles.videoPreviewContainer}>
-                <Image source={ videoThumbUri ? { uri: videoThumbUri } : undefined } style={styles.videoThumbnail} resizeMode="cover" onError={() => setThumbError(true)} />
-                <View style={styles.videoInfo}>
-                  <Text style={styles.videoTitle} numberOfLines={2}>{post?.description ?? ''}</Text>
-                  <Text style={styles.videoAuthor}>{post?.user?.name ?? ''}</Text>
-                </View>
-              </View>
-
-              <View style={styles.shareSection}>
-                <Text style={styles.sectionTitle}>Gửi tin nhắn riêng</Text>
-                <ScrollView style={styles.usersList}>
-                  {/* Simplified placeholder users */}
-                </ScrollView>
-              </View>
-
-              <View style={styles.shareActions}>
-                <TouchableOpacity style={styles.addUserButton}>
-                  <Ionicons name="add" size={24} color="#4CAF50" />
-                  <Text style={styles.addUserText}>Thêm tin nhắn</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
+        {/* ✅ SharePostModal cho video */}
+        <SharePostModal
+          visible={shareVisible}
+          onClose={() => setShareVisible(false)}
+          post={{
+            id: String(post?.id || ''),
+            title: post?.description || post?.Title || post?.title || '',
+            author: post?.user?.name || '',
+            avatar: avatarSource ? (typeof avatarSource === 'string' ? avatarSource : avatarSource.uri || '') : '',
+            videoUrl: post?.videoUrl || '',
+            postType: 'video' // ✅ Đánh dấu đây là video
+          }}
+          onShare={() => {
+            // Callback khi chia sẻ thành công
+            console.log('Video đã được chia sẻ thành công!');
+          }}
+        />
 
         {/* More modal - options matching index */}
         <Modal visible={moreVisible} transparent animationType="fade" onRequestClose={() => setMoreVisible(false)}>

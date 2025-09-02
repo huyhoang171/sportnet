@@ -22,6 +22,7 @@ import {
   View
 } from 'react-native';
 import { checkLogin } from '../../services/api.service';
+import { cacheService } from '../../services/cache.service';
 
 const { width, height } = Dimensions.get('window');
 
@@ -123,7 +124,27 @@ const LoginScreen = () => {
       console.log('Login response:', response);
       
       if (response.success) {
-        router.push('/(tabs)/home');
+        // Persist user data so the global auth check sees the user as logged in
+        try {
+          await cacheService.saveUserData({
+            id: response.userid,
+            username: response.username || username,
+            email: response.email || '',
+            fullname: response.fullname || '',
+            role: response.role || '',
+            avatar: response.avatar || '',
+            isLoggedIn: true,
+          });
+
+          // Also persist credentials for prefill (used elsewhere)
+          await SecureStore.setItemAsync('username', username);
+          await SecureStore.setItemAsync('password', password);
+        } catch (e) {
+          console.warn('Failed to persist login state:', e);
+        }
+
+        // Replace navigation to avoid history/back issues while AppStack checks auth
+        router.replace('/(tabs)/home');
       } else {
         alert(response?.message || 'Đăng nhập thất bại');
       }

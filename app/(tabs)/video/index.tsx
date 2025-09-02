@@ -20,6 +20,7 @@ import {
   View
 } from 'react-native';
 import { WebView } from 'react-native-webview';
+import SharePostModal from '../../../components/SharePostModal';
 import * as apivideo from '../../../services/apivideo';
 import cacheService from '../../../services/cache.service';
 import CommentUI, { Comment } from './CommentUI';
@@ -110,6 +111,8 @@ export default function VideoScreen() {
   const [thumbError, setThumbError] = useState(false);
   const [videoThumbUri, setVideoThumbUri] = useState<string | null>(null);
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [mutualUsers, setMutualUsers] = useState<any[]>([]);
+  const [mutualLoading, setMutualLoading] = useState(false);
   const [postDescription, setPostDescription] = useState('');
   const [customTag, setCustomTag] = useState('');
   const [tags, setTags] = useState<string[]>(['Bóng đá','Basketball','Tennis','Cầu lông','Pickleball','Bóng chuyền','Bóng bàn']);
@@ -333,6 +336,14 @@ export default function VideoScreen() {
                 Alert.alert('Vui lòng đăng nhập', 'Bạn cần đăng nhập để chặn người dùng.');
                 return;
               }
+
+              // Prevent blocking yourself
+              if (Number(currentVideo.user.id) === uid) {
+                Alert.alert('Không thể chặn', 'Bạn không thể chặn chính mình.');
+                setMoreVisible(false);
+                return;
+              }
+
               await apivideo.blockUser(uid, Number(currentVideo.user.id));
               Alert.alert('Đã chặn', 'Tác giả đã bị chặn.');
               setMoreVisible(false);
@@ -484,6 +495,20 @@ export default function VideoScreen() {
     } catch (err) {
       console.warn('generate video thumbnail failed', err);
       setThumbError(true);
+    }
+    // fetch mutual-following users (limit 2) for share recipients
+    try {
+      const u = myUserId;
+      if (u) {
+        setMutualLoading(true);
+        const list = await apivideo.getMutualFollowing(u, 2);
+        setMutualUsers(Array.isArray(list) ? list : []);
+      }
+    } catch (e) {
+      console.warn('fetch mutual following failed', e);
+      setMutualUsers([]);
+    } finally {
+      setMutualLoading(false);
     }
   };
 
@@ -644,68 +669,25 @@ export default function VideoScreen() {
         </View>
       </Modal>
 
-      {/* Share modal */}
-      <Modal visible={shareVisible} transparent animationType="slide" onRequestClose={() => { setShareVisible(false); setVideoThumbUri(null); }}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.shareModalContent}>
-            <View style={styles.shareHeader}>
-              <Text style={styles.shareTitle}>Chia sẻ video</Text>
-              <Pressable onPress={() => { setShareVisible(false); setVideoThumbUri(null); }} style={styles.closeButton}>
-                <Ionicons name="close" size={24} color="#000" />
-              </Pressable>
-            </View>
-
-            <View style={styles.videoPreviewContainer}>
-              <Image 
-                source={
-                  videoThumbUri
-                    ? { uri: videoThumbUri }
-                    : thumbnailSource
-                }
-                style={styles.videoThumbnail}
-                resizeMode="cover"
-                onError={() => setThumbError(true)}
-              />
-              <View style={styles.videoInfo}>
-                <Text style={styles.videoTitle} numberOfLines={2}>{currentVideo?.description ?? ''}</Text>
-                <Text style={styles.videoAuthor}>{currentVideo?.user?.name ?? ''}</Text>
-              </View>
-            </View>
-
-            <View style={styles.shareSection}>
-              <Text style={styles.sectionTitle}>Gửi tin nhắn riêng</Text>
-              <ScrollView style={styles.usersList}>
-                {shareUsers.map(user => {
-                  const selected = selectedUsers.includes(user.id);
-                  return (
-                    <Pressable
-                      key={user.id}
-                      style={styles.userItem}
-                      onPress={() => {
-                        setSelectedUsers(prev => prev.includes(user.id) ? prev.filter(id => id !== user.id) : [...prev, user.id]);
-                      }}
-                    >
-                      <View style={[styles.shareUserAvatar, selected && styles.shareUserAvatarSelected]}>
-                        <Text style={styles.userAvatarText}>{user.avatar}</Text>
-                      </View>
-                      <View style={styles.userInfo}>
-                        <Text style={styles.shareUserName}>{user.name}</Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            <View style={styles.shareActions}>
-              <TouchableOpacity style={styles.addUserButton}>
-                <Ionicons name="add" size={24} color="#4CAF50" />
-                <Text style={styles.addUserText}>Thêm tin nhắn</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      {/* Share modal (use centralized SharePostModal for consistency with VideoDetailScreen) */}
+      <SharePostModal
+        visible={shareVisible}
+        onClose={() => {
+          setShareVisible(false);
+          setVideoThumbUri(null);
+          setSelectedUsers([]);
+        }}
+        post={{
+          id: String(((currentVideo as any)?.id ?? (currentVideo as any)?.Id ?? '')),
+          title: (currentVideo as any)?.description ?? (currentVideo as any)?.Title ?? 'Video thể thao',
+          author: currentVideo?.user?.name ?? 'Người dùng',
+          avatar: currentVideo?.user?.avatar ?? thumbnailSource?.uri ?? '',
+          image: videoThumbUri ?? undefined,
+          videoUrl: (currentVideo as any)?.videoUrl ?? (currentVideo as any)?.Video ?? undefined,
+          postType: 'video',
+        }}
+      />
+      
 
       {/* More modal */}
       <Modal visible={moreVisible} transparent animationType="fade" onRequestClose={() => setMoreVisible(false)}>
@@ -845,13 +827,24 @@ const styles = StyleSheet.create({
     backgroundColor: 'black',
   },
   shareModalContent: {
-  backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    height: '90%',
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    height: '92%',
     width: '100%',
     position: 'absolute',
     bottom: 0,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 12,
+      },
+      android: {
+        elevation: 8,
+      },
+    }),
   },
   createSheet: {
     backgroundColor: '#fff',
@@ -1088,56 +1081,367 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
+    padding: 20,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: 'rgba(0,0,0,0.06)',
+    backgroundColor: '#fff',
   },
+  
+  shareHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  
   shareTitle: {
-    color: '#111',
+    color: '#1f2937',
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '700',
   },
+  
   closeButton: {
     padding: 4,
   },
-  videoPreviewContainer: {
-    flexDirection: 'row',
-    padding: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.1)',
+  
+  closeButtonContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#f3f4f6',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  videoThumbnail: {
+  
+  videoPreviewContainer: { 
+    flexDirection: 'row', 
+    padding: 16, 
+    borderBottomWidth: StyleSheet.hairlineWidth, 
+    borderBottomColor: 'rgba(0,0,0,0.08)',
+    backgroundColor: '#fff',
+  },
+  
+  videoThumbnailContainer: {
+    position: 'relative',
     width: 120,
     height: 160,
-    borderRadius: 8,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#f3f4f6',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
+  },
+  
+  videoThumbnail: {
+    width: '100%',
+    height: '100%',
     backgroundColor: '#f0f0f0',
   },
+  
+  playIconOverlay: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    width: 48,
+    height: 48,
+    marginTop: -24,
+    marginLeft: -24,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  
   videoInfo: {
     flex: 1,
-    marginLeft: 12,
-    justifyContent: 'center',
+    marginLeft: 16,
+    justifyContent: 'flex-start',
+    paddingVertical: 4,
   },
+  
   videoTitle: {
-    color: '#111',
-    fontSize: 16,
-    fontWeight: '500',
-    marginBottom: 8,
-  },
-  videoAuthor: {
-    color: '#666',
-    fontSize: 14,
-  },
-  shareSection: {
-    padding: 16,
-  },
-  sectionTitle: {
-    color: '#111',
+    color: '#1f2937',
     fontSize: 16,
     fontWeight: '600',
-    marginBottom: 12,
+    marginBottom: 8,
+    lineHeight: 22,
   },
+  
+  videoAuthorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  
+  videoAuthor: {
+    color: '#6b7280',
+    fontSize: 14,
+    marginLeft: 6,
+    fontWeight: '500',
+  },
+  
+  videoStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  
+  videoStat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  
+  videoStatText: {
+    color: '#6b7280',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  
+  shareSection: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    backgroundColor: '#fff',
+  },
+  
+  sectionTitle: {
+    color: '#1f2937',
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 16,
+  },
+  
   usersList: {
-    maxHeight: 240,
+    flex: 1,
+    paddingBottom: 20,
+  },
+  
+  // New improved user card styles
+  userCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    marginHorizontal: 4,
+    marginVertical: 6,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.06)',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
+  },
+  
+  userCardSelected: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#34a853',
+    borderWidth: 2,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#34a853',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 12,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
+  },
+  
+  shareUserAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#4CAF50',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  
+  shareUserAvatarSelected: {
+    borderColor: '#34a853',
+    backgroundColor: '#dcfce7',
+  },
+  
+  avatarImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+  },
+  
+  userAvatarText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  
+  userAvatarTextSelected: {
+    color: '#166534',
+  },
+  
+  userInfo: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  
+  shareUserName: {
+    color: '#1f2937',
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  
+  shareUserNameSelected: {
+    color: '#166534',
+  },
+  
+  userStatus: {
+    fontSize: 13,
+    color: '#6b7280',
+  },
+  
+  checkboxContainer: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#d1d5db',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+  },
+  
+  checkboxSelected: {
+    backgroundColor: '#34a853',
+    borderColor: '#34a853',
+  },
+  
+  // Loading state styles
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  
+  loadingText: {
+    marginLeft: 12,
+    fontSize: 14,
+    color: '#6b7280',
+  },
+  
+  // Empty state styles
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+  },
+  
+  emptyText: {
+    fontSize: 16,
+    color: '#374151',
+    fontWeight: '600',
+    marginTop: 16,
+    textAlign: 'center',
+  },
+  
+  emptySubtext: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginTop: 8,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  
+  shareActions: {
+    padding: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(0,0,0,0.06)',
+    backgroundColor: '#fafafa',
+  },
+  
+  selectedUsersPreview: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    marginBottom: 16,
+    alignItems: 'center',
+  },
+  
+  selectedUsersText: {
+    color: '#166534',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  
+  shareButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#34a853',
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    marginBottom: 12,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#34a853',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 6,
+      },
+    }),
+  },
+  
+  shareButtonDisabled: {
+    backgroundColor: '#f3f4f6',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
+  },
+  
+  shareButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  
+  shareButtonTextDisabled: {
+    color: '#9ca3af',
   },
   userItem: {
     flexDirection: 'row',
@@ -1146,52 +1450,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginBottom: 8,
     backgroundColor: 'rgba(255,255,255,0.05)',
-  },
-  shareUserAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#4CAF50',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  shareUserAvatarSelected: {
-    borderWidth: 2,
-    borderColor: '#1E90FF',
-  },
-  userAvatarText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  userInfo: {
-    marginLeft: 12,
-    flex: 1,
-  },
-  shareUserName: {
-  color: '#111',
-    fontSize: 15,
-    fontWeight: '500',
-    marginBottom: 4,
-  },
-  
-  shareActions: {
-    padding: 16,
-  },
-  addUserButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 12,
-    borderRadius: 8,
-    backgroundColor: 'rgba(76,175,80,0.08)',
-    marginBottom: 24,
-  },
-  addUserText: {
-    color: '#4CAF50',
-    fontSize: 15,
-    fontWeight: '600',
-    marginLeft: 8,
   },
   videoWrapper: {
     flex: 1,

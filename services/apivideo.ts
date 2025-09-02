@@ -336,6 +336,33 @@ export async function unfollowUser(followerId: number, followingId: number) {
   }
 }
 
+// Get users that the given user mutually follows (both follow each other)
+export async function getMutualFollowing(userId: number, limit = 50) {
+  try {
+    const params: any = { userId };
+    if (limit) params.limit = limit;
+    const resp = await client.get('/video/mutual-following', { params });
+    const payload = resp.data && resp.data.data ? resp.data.data : resp.data;
+    if (!payload) return [];
+
+    const mapUser = (u: any) => {
+      const avatar = u.Avatar ? (u.Avatar.startsWith('http') ? u.Avatar : API_BASE_URL + u.Avatar) : undefined;
+      return {
+        id: u.Id ?? u.id ?? u.Id_account ?? u.userId ?? u.User_id ?? null,
+        name: u.Fullname ?? u.fullname ?? u.User_name ?? u.UserName ?? u.email ?? 'Người dùng',
+        avatar,
+      };
+    };
+
+    const list = Array.isArray(payload) ? payload.map(mapUser) : [mapUser(payload)];
+    console.log('[apivideo] getMutualFollowing', { userId, resultCount: list.length });
+    return list;
+  } catch (e) {
+    console.warn('getMutualFollowing error', e);
+    return [];
+  }
+}
+
 // Block a user (idempotent)
 export async function blockUser(userId: number, blockedId: number) {
   try {
