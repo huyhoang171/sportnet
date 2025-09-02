@@ -5,7 +5,7 @@ import * as FileSystem from 'expo-file-system';
 import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý assets
 
 // const API_BASE_URL = 'https://c7ac0946d710.ngrok-free.app'; // For Android emulator - HẾT BANDWIDTH
-export const API_BASE_URL = 'http://192.168.1.29:3000'; // For Android emulator (localhost mapping)
+export const API_BASE_URL = 'http://192.168.1.25:3000'; // For Android emulator (localhost mapping)
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
