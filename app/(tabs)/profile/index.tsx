@@ -424,7 +424,7 @@ export default function ProfileScreen() {
         <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.headerCard}>
           <View style={styles.headerRow}>
             <View style={styles.avatarWrap}>
-              {avatarUri ? (
+              {avatarUri ? (             
                 <Image source={{ uri: avatarUri }} style={styles.avatar} resizeMode="cover" />
               ) : (
                 <Image source={require('../../../assets/images/icon.png')} style={styles.avatar} resizeMode="cover" />

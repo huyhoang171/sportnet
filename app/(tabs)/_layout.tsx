@@ -93,12 +93,36 @@ function TabLayoutContent() {
         }}
       />
       <Tabs.Screen
+        name="video/CommentUI"
+        options={{
+          headerShown: false,
+          tabBarIcon: () => null,
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="profile/index"
         options={{
           title: 'Hồ sơ',
           tabBarIcon: ({ color }) => (
             <Ionicons size={28} name="person-circle-outline" color={color} />
           ),
+        }}
+      />
+      <Tabs.Screen
+        name="video/search"
+        options={{
+          headerShown: false,
+          tabBarIcon: () => null,
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="video/[userId]"
+        options={{
+          headerShown: false,
+          tabBarIcon: () => null,
+          href: null,
         }}
       />
     </Tabs>
