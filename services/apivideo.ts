@@ -1,7 +1,6 @@
+import { API_BASE_URL } from './api.service';
 import axios from 'axios';
 import { VideoItem } from '../app/(tabs)/video/data';
-
-const API_BASE_URL = 'http://192.168.1.21:3000';
 
 const client = axios.create({
   baseURL: API_BASE_URL,
@@ -49,7 +48,7 @@ export async function getRandomVideo(options?: { excludeIds?: Array<string | num
       videoUrl,
       thumbnail: avatarUrl || undefined,
     };
-
+    
     return mapped;
   } catch (e) {
     console.warn('getRandomVideo error', e);

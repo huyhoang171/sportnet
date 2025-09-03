@@ -63,7 +63,6 @@ interface PostCardProps {
   onViewDetail?: () => void;
   onShowDetail?: () => void;
   onFollow?: (userId: number) => void; // Added for follow functionality
-  hideAuthor?: boolean;
 }
 
 export default function PostCard({
@@ -94,7 +93,6 @@ export default function PostCard({
   onViewDetail,
   onShowDetail,
   onFollow, // Added to props
-  hideAuthor = false,
 }: PostCardProps) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -548,9 +546,9 @@ export default function PostCard({
               )}
             </View>
             <View>
-              {!hideAuthor && (
+              
                 <Text style={styles.postUserName}>{userName}</Text>
-              )}
+              
               <Text style={styles.postTime}>{postTime}</Text>
             </View>
           </View>

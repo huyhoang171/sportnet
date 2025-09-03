@@ -131,6 +131,25 @@ export default function ProfileScreen() {
     }
   }, []);
 
+  // Helper: detect if a post object represents a video post
+  const isVideoPost = (p: any): boolean => {
+    if (!p) return false;
+    // Common API shapes: p.type, p.postType, p.mediaType, or presence of video fields
+    const t = (p.type ?? p.postType ?? p.mediaType ?? '').toString().toLowerCase();
+    if (t === 'video' || t === 'clip' || t === 'movie') return true;
+    // If API returns a `videoUrl` / `video` / `video_id` field, treat as video
+    if (p.videoUrl || p.video || p.Video || p.videos || p.video_id || p.videoId) return true;
+    // Some payloads put media info under `media` or `attachments`
+    const media = p.media ?? p.Media ?? p.attachments ?? p.Attachments;
+    if (Array.isArray(media) && media.some((m: any) => (m.type || m.mediaType || '').toString().toLowerCase() === 'video')) return true;
+    return false;
+  };
+
+  // Memoized list of non-video posts
+  const filteredPosts = useMemo(() => {
+    return Array.isArray(profilePosts) ? profilePosts.filter(p => !isVideoPost(p)) : [];
+  }, [profilePosts]);
+
   // Load cached user data and settings on mount
   useEffect(() => {
     const loadCachedData = async () => {
@@ -254,7 +273,7 @@ export default function ProfileScreen() {
   };
 
   const tabs = useMemo(() => ([
-    { key: 'activity', label: 'Hoạt động' as const, icon: 'pulse-outline' as const },
+    { key: 'activity', label: 'Bài viết' as const, icon: 'pulse-outline' as const },
     { key: 'schedule', label: 'Đặt lịch' as const, icon: 'calendar-outline' as const },
     { key: 'video', label: 'Video' as const, icon: 'play-circle-outline' as const },
   ]), []);
@@ -517,12 +536,12 @@ export default function ProfileScreen() {
               <View style={{ padding: 20, alignItems: 'center' }}>
                 <ActivityIndicator size="small" color={themePalette.hex} />
               </View>
-            ) : profilePosts.length === 0 ? (
+            ) : filteredPosts.length === 0 ? (
               <View style={{ paddingHorizontal: 16 }}>
-                <Text style={{ color: '#6a6a6a' }}>Chưa có hoạt động.</Text>
+                <Text style={{ color: '#6a6a6a' }}>Không có bài viết nào</Text>
               </View>
             ) : (
-              profilePosts.map((p) => {
+              filteredPosts.map((p) => {
                 const postId = String(p.Id ?? p.id ?? p.postId ?? p.Post_id ?? p.PostId ?? '') || Math.random().toString(36).slice(2, 9);
                 const account = p.account || p.Account || {};
                 return (
@@ -532,15 +551,20 @@ export default function ProfileScreen() {
                     userId={account.Id ?? account.Id_account ?? account.Id}
                     userAvatar={account.Avatar}
                     userName={account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng'}
-                    hideAuthor={true}
                     postTime={p.CreateAt ?? p.createdAt ?? ''}
                     postImages={p.images ?? p.Images ?? []}
                     tags={p.tags ?? p.Tags ?? p.hashTags ?? p.hashtags ?? []}
                     postTitle={p.Title ?? p.title ?? ''}
                     postContent={p.Content ?? p.content ?? ''}
-                    sport={p.sports ?? p.sport ?? ''}
-                    topic={p.topic ?? ''}
-                    location={p.address ?? ''}
+                    sport={
+                      p.sports ?? p.Sports ?? p.sport ?? p.Sport ?? p.sport_name ?? p.sportName ?? ''
+                    }
+                    topic={
+                      p.topic ?? p.Topic ?? p.topicId ?? p.TopicId ?? p.topic_name ?? p.topicName ?? ''
+                    }
+                    location={
+                      p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? ''
+                    }
                     likes={p.like_count ?? p.Like_count ?? 0}
                     comments={p.comment_count ?? p.CommentCount ?? 0}
                   />

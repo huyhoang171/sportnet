@@ -5,7 +5,7 @@ import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
 // const API_BASE_URL = 'https://c7ac0946d710.ngrok-free.app'; // For Android emulator - HẾT BANDWIDTH
-export const API_BASE_URL = 'http://192.168.1.3:3000'; // For Android emulator (localhost mapping)
+export const API_BASE_URL = 'http://10.10.58.249:3000'; // For Android emulator (localhost mapping)
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
@@ -1222,6 +1222,7 @@ export const updateMessageStatus = async (userId: number, otherId: number): Prom
 export const getUserInfo = async (userId: number): Promise<UserInfo | null> => {
   try {
     const response = await api.get(`/chat/user-info`, { params: { userId } });
+    response.data.Avatar = API_BASE_URL + response.data.Avatar;
     return response.data as UserInfo;
   } catch (error) {
     console.error('Failed to get user info:', error);

@@ -7,9 +7,8 @@ import CommentUI from '../app/(tabs)/video/CommentUI';
 import * as apivideo from '../services/apivideo';
 import cacheService from '../services/cache.service';
 import SharePostModal from './SharePostModal'; // ✅ Import SharePostModal
-
+import { API_BASE_URL } from '@/services/api.service';
 // match the API base used in apivideo.ts for resolving relative avatar paths
-const API_BASE_URL = 'http://192.168.1.21:3000';
 
 type Props = {
   visible: boolean;
