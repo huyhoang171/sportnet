@@ -16,6 +16,7 @@ import {
     TouchableOpacity,
     View
 } from 'react-native';
+import { getFullUrl } from '../constants/Config'; // ✅ Import standardized getFullUrl
 import PostDetailScreen from './PostDetailScreen';
 import SharedPostItem from './SharedPostItem';
 import VideoDetailScreen from './VideoDetailScreen'; // ✅ Import VideoDetailScreen
@@ -24,19 +25,6 @@ interface ChatThreadProps {
   partnerId: number;
   onClose: () => void;
 }
-
-// Helper function to create full URL for images
-const getFullImageUrl = (relativePath: string): string => {
-  if (!relativePath) return '';
-  
-  // If it's already a full URL, return as is
-  if (relativePath.startsWith('http://') || relativePath.startsWith('https://')) {
-    return relativePath;
-  }
-  
-  // Add base URL for relative paths
-  return `${API_BASE_URL}${relativePath.startsWith('/') ? '' : '/'}${relativePath}`;
-};
 
 export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -244,12 +232,7 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
         if (isVideo) {
           // ✅ Get video URL and ensure proper format
           const rawVideoUrl = post.videoUrl || post.Video_url || post.video_url || post.VideoUrl;
-          let videoUrl = rawVideoUrl;
-          
-          // ✅ If relative URL, make it absolute
-          if (videoUrl && !videoUrl.startsWith('http')) {
-            videoUrl = `${API_BASE_URL}${videoUrl.startsWith('/') ? '' : '/'}${videoUrl}`;
-          }
+          const videoUrl = rawVideoUrl ? getFullUrl(rawVideoUrl) : '';
           
           console.log('🎬 Raw video URL:', rawVideoUrl);
           console.log('🎬 Final video URL:', videoUrl);
@@ -268,7 +251,7 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
             user: {
               id: post.account?.Id,
               name: post.account?.Fullname || post.account?.User_name || 'Unknown User',
-              avatar: post.account?.Avatar || 'https://i.pravatar.cc/150?img=1',
+              avatar: post.account?.Avatar ? getFullUrl(post.account.Avatar) : 'https://i.pravatar.cc/150?img=1',
             },
             likes: post.Heart_count || 0,
             comments: 0, // Will be loaded by VideoDetailScreen
@@ -282,12 +265,15 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
           const transformedPost = {
             id: post.Id.toString(),
             author: post.account?.Fullname || post.account?.User_name || 'Unknown User',
-            avatar: post.account?.Avatar || 'https://i.pravatar.cc/150?img=1',
+            avatar: post.account?.Avatar ? getFullUrl(post.account.Avatar) : 'https://i.pravatar.cc/150?img=1',
             timeAgo: formatTimeAgo(post.Time),
             title: post.Title,
             content: post.Content,
-            image: post.Image || '',
-            images: post.images || [],
+            image: post.Image ? getFullUrl(post.Image) : '',
+            images: post.images?.map((img: any) => ({
+              ...img,
+              Url: img.Url ? getFullUrl(img.Url) : img.Url
+            })) || [],
             likes: post.Heart_count || 0,
             comments: 0, // Will be loaded by PostDetailScreen
             sport: post.Sports || 'Thể thao',
@@ -358,7 +344,7 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
             {/* Use sender's avatar from message, fallback to partnerInfo */}
             {(() => {
               const rawAvatarUrl = item.sender?.Avatar || partnerInfo?.Avatar;
-              const avatarUrl = rawAvatarUrl ? getFullImageUrl(rawAvatarUrl) : '';
+              const avatarUrl = rawAvatarUrl ? getFullUrl(rawAvatarUrl) : '';
               const displayName = item.sender?.User_name || partnerInfo?.User_name || 'User';
               
               console.log('🖼️ Avatar processing:', {
@@ -410,10 +396,13 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
                   id: String(item.sharedPost.id),
                   title: item.sharedPost.title,
                   author: item.sharedPost.author,
-                  avatar: item.sharedPost.avatar || `https://i.pravatar.cc/150?u=${item.sharedPost.author}`,
-                  image: item.sharedPost.image,
-                  images: item.sharedPost.images || [],
-                  videoUrl: item.sharedPost.videoUrl, // ✅ Thêm videoUrl
+                  avatar: item.sharedPost.avatar ? getFullUrl(item.sharedPost.avatar) : `https://i.pravatar.cc/150?u=${item.sharedPost.author}`,
+                  image: item.sharedPost.image ? getFullUrl(item.sharedPost.image) : undefined,
+                  images: item.sharedPost.images?.map((img: any) => ({
+                    ...img,
+                    Url: img.Url ? getFullUrl(img.Url) : img.Url
+                  })) || [],
+                  videoUrl: item.sharedPost.videoUrl ? getFullUrl(item.sharedPost.videoUrl) : undefined, // ✅ Ensure full URL
                   postType: item.sharedPost.postType || (item.sharedPost.videoUrl ? 'video' : 'post') // ✅ Detect type
                 }}
                 onPress={() => handleSharedPostClick(item.sharedPost!.id)}
@@ -505,7 +494,7 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
         }}>
           {(() => {
             const rawAvatarUrl = partnerInfo?.Avatar;
-            const avatarUrl = rawAvatarUrl ? getFullImageUrl(rawAvatarUrl) : '';
+            const avatarUrl = rawAvatarUrl ? getFullUrl(rawAvatarUrl) : '';
             
             console.log('🔧 Header avatar processing:', {
               raw: rawAvatarUrl,

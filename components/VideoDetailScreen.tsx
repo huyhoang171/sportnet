@@ -9,7 +9,7 @@ import cacheService from '../services/cache.service';
 import SharePostModal from './SharePostModal'; // ✅ Import SharePostModal
 
 // match the API base used in apivideo.ts for resolving relative avatar paths
-const API_BASE_URL = 'http://192.168.1.21:3000';
+const API_BASE_URL = 'http://10.10.58.254:3000';
 
 type Props = {
   visible: boolean;
@@ -510,7 +510,7 @@ export default function VideoDetailScreen({ visible, onClose, post, showUserInfo
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="overFullScreen">
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       <View style={styles.container}>
         <View style={styles.videoWrapper}>
           <WebView
