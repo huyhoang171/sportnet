@@ -1,15 +1,16 @@
 
+import { NotificationBadge } from '@/components/NotificationBadge';
+import NotificationModal from '@/components/NotificationModal';
+import PostCard from '@/components/PostCard';
 import { useAppTheme } from '@/contexts/AppThemeContext';
-import { updateFullname, updatePassword, updateStory, uploadAvatar , getnumberfollow} from '@/services/api.service';
+import { getnumberfollow, getPostsByUserId, updateFullname, updatePassword, updateStory, uploadAvatar } from '@/services/api.service';
 import { cacheService, UserSettings } from '@/services/cache.service';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Image, Platform, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
-import NotificationModal from '@/components/NotificationModal';
-import { NotificationBadge } from '@/components/NotificationBadge';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 
 export default function ProfileScreen() {
   const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
@@ -98,6 +99,38 @@ export default function ProfileScreen() {
   const [language, setLanguage] = useState<'vi' | 'en'>('vi');
   const [fontSize, setFontSize] = useState<'small' | 'normal' | 'large'>('normal');
 
+  // Profile posts state
+  const [profilePosts, setProfilePosts] = useState<any[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingPosts, setLoadingPosts] = useState(false);
+
+  // Loader for profile posts (reusable)
+  const loadProfilePosts = useCallback(async () => {
+    try {
+      setLoadingPosts(true);
+      const userData = await cacheService.getUserData();
+      const possibleId = userData?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
+      const userIdNum = typeof possibleId === 'string' ? parseInt(possibleId, 10) : possibleId;
+      console.log('[Profile] loadProfilePosts userId:', userIdNum);
+      if (userIdNum && !isNaN(userIdNum)) {
+        const res = await getPostsByUserId(Number(userIdNum));
+        if (res && res.success && Array.isArray(res.data)) {
+          setProfilePosts(res.data);
+        } else {
+          setProfilePosts([]);
+        }
+      } else {
+        setProfilePosts([]);
+      }
+    } catch (error) {
+      console.error('Error loading profile posts:', error);
+      setProfilePosts([]);
+    } finally {
+      setLoadingPosts(false);
+      setRefreshing(false);
+    }
+  }, []);
+
   // Load cached user data and settings on mount
   useEffect(() => {
     const loadCachedData = async () => {
@@ -128,8 +161,8 @@ export default function ProfileScreen() {
       } catch (error) {
         console.error('Error loading cached data:', error);
       }
-    };
-    const loadFollowingData = async () => {
+  };
+  const loadFollowingData = async () => {
       try {
         const userData = await cacheService.getUserData();
         const userId = (userData?.id ?? (userData as any)?.userid);
@@ -143,8 +176,10 @@ export default function ProfileScreen() {
         console.error('Error loading following data:', error);
       }
     };
-    loadCachedData();
-    loadFollowingData();
+  loadCachedData();
+  loadFollowingData();
+  // load posts on mount
+  loadProfilePosts();
   }, []);
 
   // Save settings to cache when they change
@@ -389,7 +424,11 @@ export default function ProfileScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: topInset + 4, backgroundColor: isDark ? '#101214' : '#f4f7f5' }] }>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadProfilePosts(); }} />}
+      >
         {/* Top bar */}
         <View style={styles.topBar}>
           <View style={styles.brandWrap}>
@@ -471,52 +510,43 @@ export default function ProfileScreen() {
           ))}
         </View>
 
-        {/* Feed cards (sample) */}
+        {/* Feed cards (user activity) */}
         {activeTab === 'activity' && (
           <View style={styles.feedWrap}>
-            {[1, 2].map((i) => (
-              <View key={i} style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardHeaderLeft}>
-                    <Ionicons name="chatbox-ellipses-outline" size={16} color="#6a6a6a" style={{ marginRight: 6 }} />
-                    <Text style={styles.cardHeaderText}>Tìm 2 người chơi tennis buổi tối</Text>
-                  </View>
-                  <TouchableOpacity style={styles.cardMenu}>
-                    <Ionicons name="ellipsis-horizontal" size={18} color="#7f7f7f" />
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.cardSubText}>Ai muốn chơi sân này không? Sân Landmark 81, 19h30. Sẵn sàng cho một trận đấu bùng nổ!</Text>
-                <View style={styles.cardImage}>
-                  <Image source={require('../../../assets/images/react-logo.png')} style={{ width: '100%', height: '100%', borderRadius: 14 }} resizeMode="cover" />
-                </View>
-                <View style={styles.cardMetaRow}>
-                  <View style={styles.metaItemRow}>
-                    <Ionicons name="location-outline" size={15} color="#7f7f7f" style={{ marginRight: 4 }} />
-                    <Text style={styles.metaItemText}>Sân Tennis Landmark 81</Text>
-                  </View>
-                  <Text style={styles.metaTime}>2 giờ trước</Text>
-                </View>
-                <View style={styles.cardActionsRow}>
-                  <View style={styles.actionsLeft}>
-                    <View style={styles.iconWithText}>
-                      <Ionicons name="heart-outline" size={18} color="#777" style={{ marginRight: 4 }} />
-                      <Text style={styles.actionText}>15</Text>
-                    </View>
-                    <View style={styles.iconWithText}>
-                      <Ionicons name="chatbubble-ellipses-outline" size={18} color="#777" style={{ marginRight: 4 }} />
-                      <Text style={styles.actionText}>3</Text>
-                    </View>
-                    <View style={styles.iconWithText}>
-                      <Ionicons name="arrow-redo-outline" size={18} color="#777" style={{ marginRight: 4 }} />
-                      <Text style={styles.actionText}>Chia sẻ</Text>
-                    </View>
-                  </View>
-                  <TouchableOpacity>
-                    <Ionicons name="bookmark-outline" size={20} color="#6a6a6a" />
-                  </TouchableOpacity>
-                </View>
+            {loadingPosts ? (
+              <View style={{ padding: 20, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={themePalette.hex} />
               </View>
-            ))}
+            ) : profilePosts.length === 0 ? (
+              <View style={{ paddingHorizontal: 16 }}>
+                <Text style={{ color: '#6a6a6a' }}>Chưa có hoạt động.</Text>
+              </View>
+            ) : (
+              profilePosts.map((p) => {
+                const postId = String(p.Id ?? p.id ?? p.postId ?? p.Post_id ?? p.PostId ?? '') || Math.random().toString(36).slice(2, 9);
+                const account = p.account || p.Account || {};
+                return (
+                  <PostCard
+                    key={postId}
+                    id={postId}
+                    userId={account.Id ?? account.Id_account ?? account.Id}
+                    userAvatar={account.Avatar}
+                    userName={account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng'}
+                    hideAuthor={true}
+                    postTime={p.CreateAt ?? p.createdAt ?? ''}
+                    postImages={p.images ?? p.Images ?? []}
+                    tags={p.tags ?? p.Tags ?? p.hashTags ?? p.hashtags ?? []}
+                    postTitle={p.Title ?? p.title ?? ''}
+                    postContent={p.Content ?? p.content ?? ''}
+                    sport={p.sports ?? p.sport ?? ''}
+                    topic={p.topic ?? ''}
+                    location={p.address ?? ''}
+                    likes={p.like_count ?? p.Like_count ?? 0}
+                    comments={p.comment_count ?? p.CommentCount ?? 0}
+                  />
+                );
+              })
+            )}
           </View>
         )}
 

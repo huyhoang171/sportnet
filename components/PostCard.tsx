@@ -1,28 +1,28 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Alert,
+  Dimensions,
   Image,
+  Platform,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  View,
-  StyleSheet,
-  Dimensions,
-  Alert,
-  Platform
+  View
 } from 'react-native';
 import { styles } from '../app/styles/PostCardStyles';
-import ImageViewer from './ImageViewer';
-import SharePostModal from './SharePostModal';
 import {
-  likePost,
-  unlikePost,
+  checkFollowStatus,
   checkUserLikedPost,
-  getCommentsByPostId,
   followUser,
+  getCommentsByPostId,
+  likePost,
   unfollowUser,
-  checkFollowStatus
+  unlikePost
 } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
+import ImageViewer from './ImageViewer';
+import SharePostModal from './SharePostModal';
 
 const { width: screenWidth } = Dimensions.get('window');
 const imageContainerWidth = screenWidth - 32; // Account for card padding
@@ -55,6 +55,7 @@ interface PostCardProps {
   onViewDetail?: () => void;
   onShowDetail?: () => void;
   onFollow?: (userId: number) => void; // Added for follow functionality
+  hideAuthor?: boolean;
 }
 
 export default function PostCard({
@@ -85,6 +86,7 @@ export default function PostCard({
   onViewDetail,
   onShowDetail,
   onFollow, // Added to props
+  hideAuthor = false,
 }: PostCardProps) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -497,7 +499,9 @@ export default function PostCard({
               )}
             </View>
             <View>
-              <Text style={styles.postUserName}>{userName}</Text>
+              {!hideAuthor && (
+                <Text style={styles.postUserName}>{userName}</Text>
+              )}
               <Text style={styles.postTime}>{postTime}</Text>
             </View>
           </View>
