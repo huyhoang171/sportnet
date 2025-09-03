@@ -1,5 +1,4 @@
 import ChatThread from '@/components/ChatThread';
-import CreatePostScreen from '@/components/CreatePostScreen';
 import CreateTextPostScreen from '@/components/CreateTextPostScreen';
 import FilterModal, { FilterOptions } from '@/components/FilterModal';
 import NotificationModal from '@/components/NotificationModal';
@@ -7,7 +6,9 @@ import { NotificationBadge } from '@/components/NotificationBadge';
 import PostCard from '@/components/PostCard';
 import PostDetailScreen from '@/components/PostDetailScreen';
 import SearchResultsScreen from '@/components/SearchResultsScreen';
-import { API_BASE_URL, ChatMessage, FollowingItem, getChatHistory, getFollowing, getAllPosts } from '@/services/api.service';
+import UserProfileScreen from '@/components/UserProfileScreen';
+import VideoDetailScreen from '@/components/VideoDetailScreen';
+import { API_BASE_URL, ChatMessage, FollowingItem, getChatHistory, getFollowing, getAllPosts, getUserProfileSimple } from '@/services/api.service';
 import { cacheService } from '@/services/cache.service';
 import { ConversationSummary, groupByPartner } from '@/services/chat.utils';
 import { websocketService } from '@/services/websocket.service';
@@ -39,7 +40,6 @@ export default function HomeScreen() {
   const [posts, setPosts] = useState<any[]>([]);
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchText, setSearchText] = useState('');
-  const [showCreatePost, setShowCreatePost] = useState(false);
   const [showCreateTextPost, setShowCreateTextPost] = useState(false);
   const [showPostDetail, setShowPostDetail] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
@@ -55,6 +55,10 @@ export default function HomeScreen() {
   const [followingList, setFollowingList] = useState<FollowingItem[]>([]);
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [isFiltered, setIsFiltered] = useState(false);
+  const [showUserProfile, setShowUserProfile] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [showVideoDetail, setShowVideoDetail] = useState(false);
+  const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const lastRefreshTime = useRef<number>(0);
 
   // 🔄 Function để refresh posts (có thể gọi từ tab press hoặc focus effect)
@@ -172,11 +176,26 @@ export default function HomeScreen() {
       console.log('📋 [loadPosts] getAllPosts response:', response);
       
       if (response.success && response.data) {
+        // ✅ Filter only posts with Type "image", exclude "video" posts
+        const imagePosts = response.data.filter((post: any) => {
+          const postType = post.Type?.toLowerCase();
+          console.log('🔍 [loadPosts] Checking post type:', {
+            id: post.Id,
+            title: post.Title,
+            type: post.Type,
+            filtered: postType === 'image'
+          });
+          return postType === 'image';
+        });
+        
+        console.log(`📋 [loadPosts] Filtered ${imagePosts.length} image posts from ${response.data.length} total posts`);
+        
         // Transform API data to match component format
-        const transformedPosts = response.data.map((post: any) => {
+        const transformedPosts = imagePosts.map((post: any) => {
           console.log('🔄 [loadPosts] Transforming post:', {
             id: post.Id,
             title: post.Title,
+            type: post.Type,
             avatar: post.account?.Avatar,
             image: post.Image,
             images: post.images,
@@ -189,6 +208,7 @@ export default function HomeScreen() {
             userName: post.account?.Fullname || post.account?.User_name || 'Unknown User',
             userAvatarText: (post.account?.Fullname || post.account?.User_name || 'U').charAt(0).toUpperCase(),
             userAvatar: post.account?.Avatar || null,
+            userInfo: post.account, // Thêm thông tin user đầy đủ
             postTime: formatTimeAgo(post.Time),
             postImage: post.Image || '', // Legacy support
             postImages: post.images || [], // Multiple images support
@@ -212,7 +232,7 @@ export default function HomeScreen() {
           return transformedPost;
         });
         setPosts(transformedPosts);
-        console.log(`✅ [loadPosts] Successfully loaded ${transformedPosts.length} posts`);
+        console.log(`✅ [loadPosts] Successfully loaded ${transformedPosts.length} image posts`);
       } else {
         console.error('[loadPosts] Failed to load posts from API');
         // Fallback to sample data if API fails
@@ -289,16 +309,7 @@ export default function HomeScreen() {
   ];
 
   const handleAddPost = () => {
-    setShowCreatePost(true);
-  };
-
-  const handleCloseCreatePost = () => {
-    setShowCreatePost(false);
-  };
-
-  const handleShowCreateTextPost = () => {
-    setShowCreatePost(false);
-    setShowCreateTextPost(true);
+    setShowCreateTextPost(true); // ✅ Hiển thị trực tiếp CreateTextPostScreen
   };
 
   const handleCloseCreateTextPost = () => {
@@ -319,28 +330,6 @@ export default function HomeScreen() {
     setIsFiltered(false); // Reset filter state khi có bài viết mới
     await loadPosts();
     setShowCreateTextPost(false);
-  };
-
-  const handleCreateVideoPost = async () => {
-    // Demo thêm bài viết video - trong tương lai có thể tích hợp API
-    const newPost = {
-      id: (posts.length + 1).toString(),
-      userName: "Nguyễn Thị C",
-      userAvatarText: "TC",
-      userAvatar: "https://i.pravatar.cc/150?img=4",
-      postTime: "Vừa xong",
-      postImage: "https://images.unsplash.com/photo-1551698618-1dfe5d97d256?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80",
-      postTitle: "VIDEO HƯỚNG DẪN KỸ THUẬT TENNIS CƠ BẢN 🎾📹",
-      postContent: "Video hướng dẫn các kỹ thuật cơ bản trong tennis cho người mới bắt đầu.",
-      sport: "Tennis",
-      topic: "Tìm bạn",
-      location: "Hà Nội",
-      tags: [],
-      likes: 0,
-      comments: 0,
-    };
-    setPosts([newPost, ...posts]);
-    setShowCreatePost(false);
   };
 
   const getTopicLabel = (topicId: string): string => {
@@ -397,8 +386,22 @@ export default function HomeScreen() {
     console.log('Filtered posts received:', filteredPosts?.length || 0);
     
     if (filteredPosts && filteredPosts.length >= 0) {
+      // ✅ Filter only posts with Type "image", exclude "video" posts
+      const imageFilteredPosts = filteredPosts.filter((post: any) => {
+        const postType = post.Type?.toLowerCase();
+        console.log('🔍 [handleApplyFilter] Checking post type:', {
+          id: post.Id,
+          title: post.Title,
+          type: post.Type,
+          filtered: postType === 'image'
+        });
+        return postType === 'image';
+      });
+      
+      console.log(`📋 Filter - Filtered ${imageFilteredPosts.length} image posts from ${filteredPosts.length} filtered posts`);
+      
       // Cập nhật posts với kết quả filter từ API
-      const transformedPosts = filteredPosts.map((post: any) => ({
+      const transformedPosts = imageFilteredPosts.map((post: any) => ({
         id: post.Id?.toString() || 'unknown',
         userId: post.User_id || post.account?.Id,
         userName: post.account?.Fullname || post.account?.User_name || 'Unknown User',
@@ -420,7 +423,7 @@ export default function HomeScreen() {
       
       setPosts(transformedPosts);
       setIsFiltered(true);
-      console.log('📋 Filter - Updated posts with', transformedPosts.length, 'filtered posts');
+      console.log('📋 Filter - Updated posts with', transformedPosts.length, 'filtered image posts');
     } else {
       console.log('📋 Filter - No filtered posts received, keeping current posts');
     }
@@ -439,6 +442,61 @@ export default function HomeScreen() {
     if (searchText.trim()) {
       setShowSearchResults(true);
     }
+  };
+
+  const handleUserPress = async (userId: number, userInfo: any) => {
+    console.log('🔍 [handleUserPress] User pressed:', { userId, userInfo });
+    
+    try {
+      // Show loading state
+      setSelectedUser({
+        ...userInfo,
+        _count: { posts: 0, followers: 0, following: 0 }
+      });
+      setShowUserProfile(true);
+      
+      console.log('📡 [handleUserPress] Calling getUserProfile for userId:', userId);
+      
+      // Load full user profile with statistics
+      const response = await getUserProfileSimple(userId);
+      
+      console.log('📊 [handleUserPress] getUserProfile response:', response);
+      
+      if (response.success && response.data) {
+        console.log('✅ [handleUserPress] Loaded full user profile:', response.data);
+        console.log('📊 [handleUserPress] User counts:', response.data._count);
+        setSelectedUser(response.data);
+      } else {
+        console.error('❌ [handleUserPress] Failed to load user profile:', response);
+        // Keep the basic user info if API fails
+      }
+    } catch (error) {
+      console.error('❌ [handleUserPress] Error loading user profile:', error);
+      // Keep the basic user info if API fails
+    }
+  };
+
+  const handleCloseUserProfile = () => {
+    setShowUserProfile(false);
+    setSelectedUser(null);
+  };
+
+  const handleShowVideoDetail = (video: any) => {
+    console.log('🎥 [Home] handleShowVideoDetail called with:', video);
+    setSelectedVideo(video);
+    setShowVideoDetail(true);
+  };
+
+  const handleCloseVideoDetail = () => {
+    console.log('🎥 [Home] handleCloseVideoDetail called');
+    setShowVideoDetail(false);
+    setSelectedVideo(null);
+  };
+
+  const handleShowPostDetailFromProfile = (post: any) => {
+    console.log('📝 [Home] handleShowPostDetailFromProfile called with:', post);
+    setSelectedPost(post);
+    setShowPostDetail(true);
   };
 
   return (
@@ -705,6 +763,7 @@ export default function HomeScreen() {
             userName={post.userName}
             userAvatarText={post.userAvatarText}
             userAvatar={post.userAvatar}
+            userInfo={post.userInfo} // Truyền thông tin user đầy đủ
             postTime={post.postTime}
             postImage={post.postImage}
             postImages={post.postImages} // Add this missing prop
@@ -722,6 +781,7 @@ export default function HomeScreen() {
             onMenuPress={() => console.log('Menu pressed for post', post.id)}
             onViewDetail={() => handleViewDetail(post)}
             onShowDetail={() => handleViewDetail(post)}
+            onUserPress={handleUserPress}
           />
         ))}
       </ScrollView>
@@ -730,19 +790,6 @@ export default function HomeScreen() {
       <TouchableOpacity style={styles.floatingCenterButton} onPress={handleAddPost}>
         <Ionicons name="add" size={24} color="white" />
       </TouchableOpacity>
-
-      {/* Create Post Modal */}
-      <Modal
-        visible={showCreatePost}
-        animationType="slide"
-        presentationStyle="fullScreen"
-      >
-        <CreatePostScreen
-          onClose={handleCloseCreatePost}
-          onCreateTextPost={handleShowCreateTextPost}
-          onCreateVideoPost={handleCreateVideoPost}
-        />
-      </Modal>
 
       {/* Create Text Post Modal */}
       <Modal
@@ -1013,6 +1060,34 @@ export default function HomeScreen() {
         onClose={() => setShowSearchResults(false)}
         initialSearchText={searchText}
       />
+
+      {/* User Profile Screen */}
+      {selectedUser && (
+        <UserProfileScreen
+          visible={showUserProfile}
+          onClose={handleCloseUserProfile}
+          user={selectedUser}
+        />
+      )}
+
+      {/* Video Detail Screen */}
+      {selectedVideo && (
+        <VideoDetailScreen
+          visible={showVideoDetail}
+          onClose={handleCloseVideoDetail}
+          post={selectedVideo}
+        />
+      )}
+
+      {/* Post Detail Screen from Profile */}
+      {selectedPost && showPostDetail && (
+        <PostDetailScreen
+          visible={showPostDetail}
+          onClose={handleClosePostDetail}
+          onCommentsUpdated={handleCommentsUpdated}
+          post={selectedPost}
+        />
+      )}
     </SafeAreaView>
   );
 }

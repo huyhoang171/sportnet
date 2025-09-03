@@ -451,7 +451,21 @@ export const getAllPosts = async (): Promise<{ success: boolean; data?: any[] }>
   
   // Process URLs for avatars and post images
   if (data.success && data.data && Array.isArray(data.data)) {
-    data.data = data.data.map((post: any) => ({
+    // ✅ Filter only posts with Type "image", exclude "video" posts
+    const imagePosts = data.data.filter((post: any) => {
+      const postType = post.Type?.toLowerCase();
+      console.log('🔍 [getAllPosts] Checking post type:', {
+        id: post.Id,
+        title: post.Title,
+        type: post.Type,
+        filtered: postType === 'image'
+      });
+      return postType === 'image';
+    });
+    
+    console.log(`📋 [getAllPosts] Filtered ${imagePosts.length} image posts from ${data.data.length} total posts`);
+    
+    data.data = imagePosts.map((post: any) => ({
       ...post,
       // Fix avatar URL
       account: post.account ? {
@@ -473,22 +487,15 @@ export const getAllPosts = async (): Promise<{ success: boolean; data?: any[] }>
   
   return data;
 };
-
-// ✅ Filter Posts API
-export interface FilterPostsDto {
-  sports?: string[];
-  topics?: string[];
-  locations?: string[];
-  limit?: number;
-  offset?: number;
-}
-
-export const filterPosts = async (filterCriteria: FilterPostsDto): Promise<{ success: boolean; data?: any[]; total?: number; hasMore?: boolean }> => {
-  const response = await api.post('/post/filter', filterCriteria);
+export const getAllPostForUserProfile = async (): Promise<{ success: boolean; data?: any[] }> => {
+  const response = await api.get('/post/all');
   const data = response.data;
   
-  // Process URLs for avatars and post images (same as getAllPosts)
+  // Process URLs for avatars and post images
   if (data.success && data.data && Array.isArray(data.data)) {
+    // ✅ Include ALL posts (both "image" and "video" types)
+    console.log(`📋 [getAllPostForUserProfile] Processing ${data.data.length} total posts (including videos)`);
+    
     data.data = data.data.map((post: any) => ({
       ...post,
       // Fix avatar URL
@@ -504,9 +511,69 @@ export const filterPosts = async (filterCriteria: FilterPostsDto): Promise<{ suc
         })) : [],
       // Keep legacy Image field for backward compatibility
       Image: post.images && post.images.length > 0 ? 
-        post.images[0].Url :
+        `${API_BASE_URL}${post.images[0].Url}` : 
+        (post.Image ? `${API_BASE_URL}${post.Image}` : null),
+      // ✅ Process video URL for video posts
+      videoUrl: (post.videoUrl ?? post.Video ?? post.Video_url ?? post.video_url ?? post.VideoUrl) ? 
+        ((post.videoUrl ?? post.Video ?? post.Video_url ?? post.video_url ?? post.VideoUrl).startsWith('http') ? 
+          (post.videoUrl ?? post.Video ?? post.Video_url ?? post.video_url ?? post.VideoUrl) : 
+          `${API_BASE_URL}${(post.videoUrl ?? post.Video ?? post.Video_url ?? post.video_url ?? post.VideoUrl)}`) : 
+        undefined,
+    }));
+  }
+  
+  return data;
+};
+// ✅ Filter Posts API
+export interface FilterPostsDto {
+  sports?: string[];
+  topics?: string[];
+  locations?: string[];
+  limit?: number;
+  offset?: number;
+}
+
+export const filterPosts = async (filterCriteria: FilterPostsDto): Promise<{ success: boolean; data?: any[]; total?: number; hasMore?: boolean }> => {
+  const response = await api.post('/post/filter', filterCriteria);
+  const data = response.data;
+  
+  // Process URLs for avatars and post images (same as getAllPosts)
+  if (data.success && data.data && Array.isArray(data.data)) {
+    // ✅ Filter only posts with Type "image", exclude "video" posts
+    const imagePosts = data.data.filter((post: any) => {
+      const postType = post.Type?.toLowerCase();
+      console.log('🔍 [filterPosts] Checking post type:', {
+        id: post.Id,
+        title: post.Title,
+        type: post.Type,
+        filtered: postType === 'image'
+      });
+      return postType === 'image';
+    });
+    
+    console.log(`📋 [filterPosts] Filtered ${imagePosts.length} image posts from ${data.data.length} filtered posts`);
+    
+    data.data = imagePosts.map((post: any) => ({
+      ...post,
+      // Fix avatar URL
+      account: post.account ? {
+        ...post.account,
+        Avatar: post.account.Avatar ? `${API_BASE_URL}${post.account.Avatar}` : null
+      } : null,
+      // Process multiple images
+      images: post.images && Array.isArray(post.images) ? 
+        post.images.map((image: any) => ({
+          ...image,
+          Url: image.Url ? `${API_BASE_URL}${image.Url}` : null
+        })) : [],
+      // Keep legacy Image field for backward compatibility
+      Image: post.images && post.images.length > 0 ? 
+        `${API_BASE_URL}${post.images[0].Url}` : 
         (post.Image ? `${API_BASE_URL}${post.Image}` : null)
     }));
+    
+    // Update total count to reflect filtered image posts
+    data.total = imagePosts.length;
   }
   
   return data;
@@ -561,7 +628,21 @@ export const getPostsByUserId = async (userId: number): Promise<{ success: boole
   
   // Process URLs for avatars and post images
   if (data.success && data.data && Array.isArray(data.data)) {
-    data.data = data.data.map((post: any) => ({
+    // ✅ Filter only posts with Type "image", exclude "video" posts
+    const imagePosts = data.data.filter((post: any) => {
+      const postType = post.Type?.toLowerCase();
+      console.log('🔍 [getPostsByUserId] Checking post type:', {
+        id: post.Id,
+        title: post.Title,
+        type: post.Type,
+        filtered: postType === 'image'
+      });
+      return postType === 'image';
+    });
+    
+    console.log(`📋 [getPostsByUserId] Filtered ${imagePosts.length} image posts from ${data.data.length} user posts`);
+    
+    data.data = imagePosts.map((post: any) => ({
       ...post,
       // Fix avatar URL
       account: post.account ? {
@@ -1289,12 +1370,18 @@ export const sharePostViaChat = async (
 
 export const getnumberfollow = async (userId: number): Promise<UserFollow> => {
   try {
+    console.log('📡 [getnumberfollow] Getting follow stats for userId:', userId);
     const response = await api.get(`/profile/getnumberfollow`, { params: { userId } });
     
-    return response.data  as UserFollow || { numberfollower: 0, numberfollowing: 0 } as UserFollow;
+    console.log('📊 [getnumberfollow] Raw response:', response.data);
+    
+    const result = response.data as UserFollow || { numberfollower: 0, numberfollowing: 0 } as UserFollow;
+    console.log('📊 [getnumberfollow] Processed result:', result);
+    
+    return result;
 
   } catch (error) {
-    console.error('Failed to get following count:', error);
+    console.error('❌ [getnumberfollow] Failed to get following count:', error);
     return { numberfollower: 0, numberfollowing: 0 } as UserFollow;
   }
 };
@@ -1334,6 +1421,126 @@ export const getUserNotifications = async (userId: number): Promise<{ success: b
   } catch (error) {
     console.error('Failed to get notifications:', error);
     return { success: false, data: [] };
+  }
+};
+
+// ✅ Get user profile with full statistics - Alternative approach
+export const getUserProfileSimple = async (userId: number): Promise<{ success: boolean; data?: any }> => {
+  try {
+    console.log('📡 [getUserProfileSimple] Getting user profile for userId:', userId);
+    
+    // Get follow statistics
+    const followStats = await getnumberfollow(userId);
+    console.log('📊 [getUserProfileSimple] Follow stats:', followStats);
+    
+    // Get user's posts count
+    const postsResponse = await getAllPostForUserProfile();
+    let postsCount = 0;
+    let userBasicInfo = null;
+    
+    if (postsResponse.success && postsResponse.data) {
+      const userPosts = postsResponse.data.filter((post: any) => post.User_id === userId);
+      postsCount = userPosts.length;
+      
+      // Get user basic info from first post's account
+      if (userPosts.length > 0 && userPosts[0].account) {
+        userBasicInfo = userPosts[0].account;
+      }
+      
+      console.log('📝 [getUserProfileSimple] User posts:', userPosts.length, 'out of', postsResponse.data.length, 'total posts');
+      console.log('👤 [getUserProfileSimple] User basic info from posts:', userBasicInfo);
+    }
+    
+    // If we don't have user basic info from posts, create a minimal one
+    if (!userBasicInfo) {
+      userBasicInfo = {
+        Id: userId,
+        User_name: `User_${userId}`,
+        Fullname: `User ${userId}`,
+        Avatar: null,
+      };
+    }
+    
+    // Combine all information
+    const fullUserProfile = {
+      ...userBasicInfo,
+      _count: {
+        posts: postsCount,
+        followers: followStats.numberfollower || 0,
+        following: followStats.numberfollowing || 0,
+      }
+    };
+    
+    console.log('✅ [getUserProfileSimple] Full user profile:', fullUserProfile);
+    
+    return {
+      success: true,
+      data: fullUserProfile
+    };
+  } catch (error) {
+    console.error('❌ [getUserProfileSimple] Failed to get user profile:', error);
+    return { success: false };
+  }
+};
+
+// ✅ Get user profile with full statistics
+export const getUserProfile = async (userId: number): Promise<{ success: boolean; data?: any }> => {
+  try {
+    console.log('📡 [getUserProfile] Getting full user profile for userId:', userId);
+    
+    // Get user basic info from search API (which has user account info)
+    const searchResponse = await api.get('/search/users', { 
+      params: { query: '' } // Empty query to get all users, then filter
+    });
+    
+    console.log('📡 [getUserProfile] Search response:', searchResponse.data);
+    
+    if (!searchResponse.data.success) {
+      throw new Error('Failed to get user info from search');
+    }
+    
+    // Find the user by ID
+    const user = searchResponse.data.data.find((u: any) => u.Id === userId);
+    console.log('👤 [getUserProfile] Found user:', user);
+    
+    if (!user) {
+      throw new Error('User not found');
+    }
+    
+    // Get follow statistics
+    console.log('📊 [getUserProfile] Getting follow stats...');
+    const followStats = await getnumberfollow(userId);
+    console.log('📊 [getUserProfile] Follow stats:', followStats);
+    
+    // Get user's posts count
+    console.log('📝 [getUserProfile] Getting posts count...');
+    const postsResponse = await getAllPosts();
+    let postsCount = 0;
+    if (postsResponse.success && postsResponse.data) {
+      const userPosts = postsResponse.data.filter((post: any) => post.User_id === userId);
+      postsCount = userPosts.length;
+      console.log('📝 [getUserProfile] User posts:', userPosts.length, 'out of', postsResponse.data.length, 'total posts');
+    }
+    
+    // Combine all information
+    const fullUserProfile = {
+      ...user,
+      _count: {
+        posts: postsCount,
+        followers: followStats.numberfollower || 0,
+        following: followStats.numberfollowing || 0,
+      }
+    };
+    
+    console.log('✅ [getUserProfile] Full user profile:', fullUserProfile);
+    
+    return {
+      success: true,
+      data: fullUserProfile
+    };
+  } catch (error) {
+    console.error('❌ [getUserProfile] Failed to get user profile:', error);
+    return { success: false };
   }
 };
 
@@ -1395,6 +1602,27 @@ export const searchAll = async (query: string, postLimit: number = 10, userLimit
     let users = result.success ? result.data.users : [];
     let userPosts = result.success ? result.data.userPosts : [];
     
+    // ✅ Filter only posts with Type "image", exclude "video" posts
+    posts = posts.filter((post: any) => {
+      const postType = post.Type?.toLowerCase();
+      console.log('🔍 [searchAll] Checking post type:', {
+        id: post.Id,
+        title: post.Title,
+        type: post.Type,
+        filtered: postType === 'image'
+      });
+      return postType === 'image';
+    });
+    
+    // ✅ Filter userPosts as well
+    userPosts = userPosts.filter((post: any) => {
+      const postType = post.Type?.toLowerCase();
+      return postType === 'image';
+    });
+    
+    console.log(`📋 [searchAll] Filtered ${posts.length} image posts from search results`);
+    console.log(`📋 [searchAll] Filtered ${userPosts.length} image user posts from search results`);
+    
     // Xử lý posts từ search
     posts = posts.map((post: any) => ({
       ...post,
@@ -1454,7 +1682,23 @@ export const searchPosts = async (query: string, limit: number = 20): Promise<an
     });
     
     const result = response.data;
-    return result.success ? result.data : [];
+    if (result.success && result.data && Array.isArray(result.data)) {
+      // ✅ Filter only posts with Type "image", exclude "video" posts
+      const imagePosts = result.data.filter((post: any) => {
+        const postType = post.Type?.toLowerCase();
+        console.log('🔍 [searchPosts] Checking post type:', {
+          id: post.Id,
+          title: post.Title,
+          type: post.Type,
+          filtered: postType === 'image'
+        });
+        return postType === 'image';
+      });
+      
+      console.log(`📋 [searchPosts] Filtered ${imagePosts.length} image posts from ${result.data.length} search results`);
+      return imagePosts;
+    }
+    return [];
   } catch (error) {
     console.error('Failed to search posts:', error);
     return [];
