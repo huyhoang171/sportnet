@@ -509,7 +509,7 @@ export default function VideoDetailScreen({ visible, onClose, post, showUserInfo
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="overFullScreen">
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       <View style={styles.container}>
         <View style={styles.videoWrapper}>
           <WebView

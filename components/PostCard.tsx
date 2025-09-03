@@ -41,6 +41,7 @@ interface PostCardProps {
   userAvatar?: string;
   userName: string;
   userAvatarText?: string;
+  userInfo?: any; // Thông tin user đầy đủ từ API
   postTime: string;
   postImage?: string;
   postImages?: { Id: number; Url: string; Order: number }[];
@@ -63,6 +64,7 @@ interface PostCardProps {
   onViewDetail?: () => void;
   onShowDetail?: () => void;
   onFollow?: (userId: number) => void; // Added for follow functionality
+  onUserPress?: (userId: number, userInfo: any) => void; // Added for user profile navigation
 }
 
 export default function PostCard({
@@ -71,6 +73,7 @@ export default function PostCard({
   userAvatar,
   userName,
   userAvatarText = 'CT',
+  userInfo, // Thông tin user đầy đủ từ API
   postTime,
   postImage,
   postImages = [],
@@ -93,6 +96,7 @@ export default function PostCard({
   onViewDetail,
   onShowDetail,
   onFollow, // Added to props
+  onUserPress, // Added for user profile navigation
 }: PostCardProps) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -269,6 +273,20 @@ export default function PostCard({
     } catch (error: any) {
       console.error('Error in handleFollow:', error);
       Alert.alert('Lỗi', `Không thể thực hiện thao tác: ${error?.message || 'Unknown error'}`);
+    }
+  };
+
+  const handleUserPress = () => {
+    if (userId && onUserPress) {
+      // Sử dụng userInfo đầy đủ nếu có, nếu không tạo object cơ bản
+      const fullUserInfo = userInfo || {
+        Id: userId,
+        User_name: userName,
+        Fullname: userName,
+        Avatar: userAvatar,
+      };
+      console.log('🔍 [PostCard] handleUserPress - User info:', fullUserInfo);
+      onUserPress(userId, fullUserInfo);
     }
   };
 
@@ -529,7 +547,7 @@ export default function PostCard({
     <View style={styles.postCard}>
       <View style={styles.postContent}>
         <View style={styles.postHeader}>
-          <View style={styles.postUserInfo}>
+          <TouchableOpacity style={styles.postUserInfo} onPress={handleUserPress}>
             <View style={styles.smallAvatar}>
               {userAvatar ? (
                 <Image
@@ -549,7 +567,7 @@ export default function PostCard({
               <Text style={styles.postUserName}>{userName}</Text>
               <Text style={styles.postTime}>{postTime}</Text>
             </View>
-          </View>
+          </TouchableOpacity>
           <View style={modernStyles.headerRightActions}>
             {/* Chỉ hiển thị nút follow khi không phải là bài viết của người dùng hiện tại */}
             {currentUser?.id && userId && currentUser.id !== userId && (
