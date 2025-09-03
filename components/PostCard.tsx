@@ -4,7 +4,9 @@ import {
   Alert,
   Dimensions,
   Image,
+  Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -23,6 +25,12 @@ import {
 import { cacheService } from '../services/cache.service';
 import ImageViewer from './ImageViewer';
 import SharePostModal from './SharePostModal';
+
+// Add this import or define API_BASE_URL here
+import { API_BASE_URL } from '../services/api.service'; // Adjust path if needed
+import { blockUser } from '../services/apivideo';
+// If not exported from api.service, you can define it directly:
+// const API_BASE_URL = 'https://your-api-base-url.com';
 
 const { width: screenWidth } = Dimensions.get('window');
 const imageContainerWidth = screenWidth - 32; // Account for card padding
@@ -96,6 +104,7 @@ export default function PostCard({
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [shareModalVisible, setShareModalVisible] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false); // State for follow button
+  const [moreVisible, setMoreVisible] = useState(false); // Modal for "more" menu
 
   const getTotalCommentsCount = (comments: any[]): number => {
     return comments.reduce((total, comment) => {
@@ -281,6 +290,46 @@ export default function PostCard({
   const handleShareComplete = () => {
     setShareModalVisible(false);
     Alert.alert('Thành công', 'Đã chia sẻ bài viết!');
+  };
+
+  const handleOpenMore = () => setMoreVisible(true);
+  const handleCloseMore = () => setMoreVisible(false);
+
+  const handleBlockAuthorFromPost = async () => {
+    try {
+      if (!currentUser?.id) {
+        Alert.alert('Đăng nhập', 'Vui lòng đăng nhập để chặn người dùng.');
+        return;
+      }
+
+      if (!userId) {
+        Alert.alert('Lỗi', 'Không thể xác định tác giả.');
+        return;
+      }
+
+      if (Number(currentUser.id) === Number(userId)) {
+        Alert.alert('Lỗi', 'Không thể chặn chính mình.');
+        handleCloseMore();
+        return;
+      }
+
+      // Call block API from apivideo
+      const resp = await blockUser(Number(currentUser.id), Number(userId));
+
+      // Many apivideo helpers return resp.data or a raw payload; consider truthy as success.
+      const ok = resp && (resp.success === true || resp.ok === true || resp === true || !!resp);
+
+      if (ok) {
+        Alert.alert('Đã chặn', 'Bạn đã chặn tác giả này.');
+      } else {
+        Alert.alert('Lỗi', (resp && resp.message) ? resp.message : 'Không thể chặn tác giả.');
+      }
+
+      handleCloseMore();
+    } catch (e: any) {
+      console.warn('block error', e);
+      Alert.alert('Lỗi', `Không thể chặn tác giả: ${e?.message || String(e)}`);
+    }
   };
 
   const getTopicLabel = (topicId: string): string => {
@@ -534,7 +583,7 @@ export default function PostCard({
                 </Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity style={modernStyles.menuButton} onPress={onMenuPress}>
+            <TouchableOpacity style={modernStyles.menuButton} onPress={handleOpenMore}>
               <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
             </TouchableOpacity>
           </View>
@@ -629,10 +678,68 @@ export default function PostCard({
           author: userName,
           avatar: userAvatar || 'https://i.pravatar.cc/150?img=1',
           image: postImage,
-          images: postImages
+          images: postImages,
+          postType: 'post' // ✅ Đánh dấu đây là post thường
         }}
         onShare={handleShareComplete}
       />
+
+      {/* More options modal - matches video index styling */}
+      <Modal visible={moreVisible} transparent animationType="fade" onRequestClose={handleCloseMore}>
+        <Pressable style={modernStyles.modalOverlay} onPress={handleCloseMore}>
+          <View style={modernStyles.modalContent}>
+            <Pressable style={modernStyles.modalOptionRow} onPress={() => { /* Quan tâm */ handleCloseMore(); }}>
+              <View style={[modernStyles.optionIconWrap, { backgroundColor: 'rgba(52,168,83,0.12)' }]}>
+                <Ionicons name="heart" size={20} color="#34a853" />
+              </View>
+              <View style={modernStyles.optionTextWrap}>
+                <Text style={modernStyles.optionTitle}>Quan tâm</Text>
+                <Text style={modernStyles.optionSubtitle}>Xem thêm nội dung tương tự</Text>
+              </View>
+            </Pressable>
+
+            <Pressable style={modernStyles.modalOptionRow} onPress={() => { /* Không quan tâm */ handleCloseMore(); }}>
+              <View style={[modernStyles.optionIconWrap, { backgroundColor: 'rgba(0,0,0,0.06)' }]}>
+                <Ionicons name="eye-off" size={20} color="#6b7280" />
+              </View>
+              <View style={modernStyles.optionTextWrap}>
+                <Text style={modernStyles.optionTitle}>Không quan tâm</Text>
+                <Text style={modernStyles.optionSubtitle}>Ít hiển thị nội dung như thế này</Text>
+              </View>
+            </Pressable>
+
+            <Pressable style={modernStyles.modalOptionRow} onPress={() => { /* Sao chép liên kết */ handleCloseMore(); }}>
+              <View style={[modernStyles.optionIconWrap, { backgroundColor: 'rgba(52,168,83,0.12)' }]}>
+                <Ionicons name="link" size={20} color="#34a853" />
+              </View>
+              <View style={modernStyles.optionTextWrap}>
+                <Text style={modernStyles.optionTitle}>Sao chép liên kết</Text>
+                <Text style={modernStyles.optionSubtitle}>Chia sẻ bài viết này</Text>
+              </View>
+            </Pressable>
+
+            <Pressable style={modernStyles.modalOptionRow} onPress={() => { /* Báo cáo */ handleCloseMore(); }}>
+              <View style={[modernStyles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)' }]}>
+                <Ionicons name="flag" size={20} color="#FF3040" />
+              </View>
+              <View style={modernStyles.optionTextWrap}>
+                <Text style={[modernStyles.optionTitle, { color: '#FF3040' }]}>Báo cáo</Text>
+                <Text style={modernStyles.optionSubtitle}>Vi phạm quy định cộng đồng</Text>
+              </View>
+            </Pressable>
+
+            <Pressable style={modernStyles.blockAction} onPress={handleBlockAuthorFromPost}>
+              <View style={modernStyles.blockInner}>
+                <View style={[modernStyles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)', marginRight: 10 }]}>
+                  <Ionicons name="close-circle" size={20} color="#FF3040" />
+                </View>
+                <Text style={modernStyles.blockTitle}>Chặn tác giả</Text>
+              </View>
+              <Text style={modernStyles.blockSubtitle}>Không hiển thị bài viết từ tác giả này</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -1021,4 +1128,121 @@ const modernStyles = StyleSheet.create({
     color: '#4CAF50',
     fontWeight: '500',
   },
+  /* Modal / More menu styles */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    paddingVertical: 12,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+  },
+  modalOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  optionIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  optionTextWrap: {
+    flex: 1,
+  },
+  optionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  optionSubtitle: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 2,
+  },
+  blockAction: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#f2f2f2',
+  },
+  blockInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  blockTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  blockSubtitle: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 8,
+    marginLeft: 52,
+  },
 });
+
+// Helper: remove API_BASE_URL prefix if có
+const stripApiBaseFromUrl = (u?: string | null) => {
+  if (!u) return u;
+  try {
+    // Nếu bắt đầu bằng API_BASE_URL, cắt phần đó
+    if (u.startsWith(API_BASE_URL)) {
+      return u.substring(API_BASE_URL.length);
+    }
+    // Nếu là absolute URL có cùng origin, trả về pathname + search + hash
+    const parsed = new URL(u);
+    if (parsed.origin === API_BASE_URL.replace(/\/$/, '')) {
+      return parsed.pathname + parsed.search + parsed.hash;
+    }
+  } catch (e) {
+    // ignore invalid URL parsing
+  }
+  return u;
+};
+
+// Normalizer: xử lý shared_post_data để loại bỏ base URL
+const normalizeSharedPostData = (shared: any) => {
+  if (!shared) return shared;
+
+  const copy = { ...shared };
+
+  if (typeof copy.avatar === 'string') {
+    copy.avatar = stripApiBaseFromUrl(copy.avatar);
+  }
+  if (typeof copy.image === 'string') {
+    copy.image = stripApiBaseFromUrl(copy.image);
+  }
+  if (Array.isArray(copy.images)) {
+    copy.images = copy.images.map((img: any) => ({
+      ...img,
+      Url: typeof img.Url === 'string' ? stripApiBaseFromUrl(img.Url) : img.Url
+    }));
+  }
+
+  // Nếu vẫn có nested fields chứa API_BASE_URL, expand xử lý ở đây nếu cần
+  return copy;
+};
+
+// Trong normalizeRawMessage (hoặc nơi trả về raw message), áp dụng:
+const normalizeRawMessage = (raw: any) => {
+  // ...existing normalization logic...
+
+  // Nếu server trả về shared_post_data với absolute URLs, loại bỏ phần base URL
+  if (raw && raw.shared_post_data) {
+    try {
+      raw.shared_post_data = normalizeSharedPostData(raw.shared_post_data);
+    } catch (e) {
+      console.warn('Failed to strip API base URL from shared_post_data', e);
+    }
+  }
+
+  // ...existing code...
+  return raw;
+};

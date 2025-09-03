@@ -1,21 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-    Modal,
-    View,
-    Text,
-    TouchableOpacity,
+    ActivityIndicator,
+    Alert,
     FlatList,
     Image,
-    TextInput,
-    StyleSheet,
-    Alert,
-    ActivityIndicator,
+    Modal,
     SafeAreaView,
-    StatusBar
+    StatusBar,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View
 } from 'react-native';
+import { getFollowers, getFollowing, sharePostViaChat } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
-import { getFollowers, getFollowing, sharePostToUsers, sharePostViaChat } from '../services/api.service';
 
 interface User {
     Id: number;
@@ -36,6 +36,8 @@ interface SharePostModalProps {
         avatar: string;
         image?: string;
         images?: { Id: number; Url: string; Order: number }[];
+        videoUrl?: string; // ✅ Thêm videoUrl để phân biệt video
+        postType?: 'post' | 'video'; // ✅ Thêm type
     };
     onShare?: () => void; // Callback when share is completed
 }
@@ -57,8 +59,9 @@ const SharePostModal: React.FC<SharePostModalProps> = ({
         if (visible) {
             loadCurrentUser();
             loadShareableUsers();
-            // Pre-fill message with post info
-            setMessage(`Xem bài viết này: "${post.title}" từ ${post.author}`);
+            // Pre-fill message with post info - phân biệt video vs post
+            const contentType = post.postType === 'video' ? 'video' : 'bài viết';
+            setMessage(`Xem ${contentType} này: "${post.title}" từ ${post.author}`);
         }
     }, [visible, post]);
 
@@ -189,21 +192,27 @@ const SharePostModal: React.FC<SharePostModalProps> = ({
             setLoading(true);
             
             const userIds = Array.from(selectedUsers);
-            const shareMessage = message || `đã chia sẻ bài viết: ${post.title}`;
+            const contentType = post.postType === 'video' ? 'video' : 'bài viết';
+            const shareMessage = message || `đã chia sẻ ${contentType}: ${post.title}`;
             
-            // ✅ Share post via chat to each selected user
+            // ✅ Share post via chat to each selected user với postType
             const sharePromises = userIds.map(receiverId => 
                 sharePostViaChat(
                     Number(currentUser.id), 
                     receiverId, 
                     Number(post.id), 
-                    shareMessage
+                    shareMessage,
+                    post.postType || 'post' // ✅ Truyền postType
                 )
             );
             
             await Promise.all(sharePromises);
 
-            Alert.alert('Thành công', `Đã chia sẻ bài viết qua tin nhắn đến ${selectedUsers.size} người`, [
+            const successMessage = post.postType === 'video' 
+                ? `Đã chia sẻ video qua tin nhắn đến ${selectedUsers.size} người`
+                : `Đã chia sẻ bài viết qua tin nhắn đến ${selectedUsers.size} người`;
+
+            Alert.alert('Thành công', successMessage, [
                 {
                     text: 'OK',
                     onPress: () => {
@@ -218,7 +227,10 @@ const SharePostModal: React.FC<SharePostModalProps> = ({
             ]);
         } catch (error) {
             console.error('Error sharing post via chat:', error);
-            Alert.alert('Lỗi', 'Không thể chia sẻ bài viết qua tin nhắn');
+            const errorMessage = post.postType === 'video' 
+                ? 'Không thể chia sẻ video qua tin nhắn'
+                : 'Không thể chia sẻ bài viết qua tin nhắn';
+            Alert.alert('Lỗi', errorMessage);
         } finally {
             setLoading(false);
         }
