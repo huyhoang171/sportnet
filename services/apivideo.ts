@@ -1,7 +1,8 @@
 import axios from 'axios';
 import { VideoItem } from '../app/(tabs)/video/data';
+import {API_BASE_URL} from './api.service'
 
-const API_BASE_URL = 'http://10.10.58.254:3000';
+
 
 const client = axios.create({
   baseURL: API_BASE_URL,

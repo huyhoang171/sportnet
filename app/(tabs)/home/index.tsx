@@ -8,7 +8,7 @@ import PostDetailScreen from '@/components/PostDetailScreen';
 import SearchResultsScreen from '@/components/SearchResultsScreen';
 import UserProfileScreen from '@/components/UserProfileScreen';
 import VideoDetailScreen from '@/components/VideoDetailScreen';
-import { API_BASE_URL, ChatMessage, FollowingItem, getChatHistory, getFollowing, getAllPosts, getUserProfileSimple } from '@/services/api.service';
+import { API_BASE_URL, ChatMessage, FollowingItem, getChatHistory, getFollowing, getAllPosts, getUserProfileSimple, checkFollowStatus } from '@/services/api.service';
 import { cacheService } from '@/services/cache.service';
 import { ConversationSummary, groupByPartner } from '@/services/chat.utils';
 import { websocketService } from '@/services/websocket.service';
@@ -33,6 +33,7 @@ import {
   View,
 } from "react-native";
 import { styles } from '../../styles/HomeStyles';
+import { min } from 'date-fns';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -120,7 +121,7 @@ export default function HomeScreen() {
     };
 
     const subscription = AppState.addEventListener('change', handleAppStateChange);
-    
+
     return () => subscription?.remove();
   }, []);
 
@@ -168,13 +169,116 @@ export default function HomeScreen() {
     return () => { mounted = false; };
   }, []);
 
+  // ✅ Function để lọc bài viết theo mode (public/friends/private)
+  const filterPostsByMode = async (posts: any[], currentUserId?: number): Promise<any[]> => {
+    if (!posts || posts.length === 0) return [];
+
+    console.log('🔒 [filterPostsByMode] Filtering posts by mode for user:', currentUserId);
+    console.log('🔒 [filterPostsByMode] Total input posts:', posts.length);
+
+    const filteredPosts = [];
+
+    for (const post of posts) {
+      const postMode = post.Mode?.toLowerCase() || 'public';
+      const postAuthorId = post.Id_account || post.User_id || post.account?.Id;
+
+      console.log('🔍 [filterPostsByMode] Checking post:', {
+        id: post.Id,
+        title: post.Title,
+        mode: postMode,
+        authorId: postAuthorId,
+        currentUserId
+      });
+
+      // mode = "public": Hiển thị cho tất cả user (kể cả chưa đăng nhập)
+      if (postMode === 'public') {
+        console.log('✅ [filterPostsByMode] Public post - showing to all users');
+        filteredPosts.push(post);
+        continue;
+      }
+
+      // Nếu user chưa đăng nhập, chỉ hiển thị public posts
+      if (!currentUserId) {
+        console.log('❌ [filterPostsByMode] User not logged in - skipping non-public post');
+        continue;
+      }
+
+      // Nếu không có thông tin tác giả, skip để đảm bảo an toàn
+      if (!postAuthorId) {
+        console.log('❌ [filterPostsByMode] No author info - skipping post for safety');
+        continue;
+      }
+
+      // mode = "private": Chỉ hiển thị cho chính tác giả của bài viết
+      if (postMode === 'private') {
+        if (currentUserId === postAuthorId) {
+          console.log('✅ [filterPostsByMode] Private post from current user - showing');
+          filteredPosts.push(post);
+        } else {
+          console.log('❌ [filterPostsByMode] Private post from other user - hiding');
+        }
+        continue;
+      }
+
+      // mode = "friends": Chỉ hiển thị cho user đã đăng nhập và mutual following
+      if (postMode === 'friends') {
+        // Nếu là bài viết của chính mình, luôn hiển thị
+        if (currentUserId === postAuthorId) {
+          console.log('✅ [filterPostsByMode] Friends post from current user - showing');
+          filteredPosts.push(post);
+          continue;
+        }
+
+        try {
+          // Kiểm tra mutual following
+          const [userFollowsAuthor, authorFollowsUser] = await Promise.all([
+            checkFollowStatus(currentUserId, postAuthorId),
+            checkFollowStatus(postAuthorId, currentUserId)
+          ]);
+
+          const isMutualFollowing = userFollowsAuthor?.data?.isFollowing && authorFollowsUser?.data?.isFollowing;
+
+          console.log('🤝 [filterPostsByMode] Mutual following check:', {
+            userFollowsAuthor: userFollowsAuthor?.data?.isFollowing,
+            authorFollowsUser: authorFollowsUser?.data?.isFollowing,
+            isMutualFollowing
+          });
+
+          if (isMutualFollowing) {
+            console.log('✅ [filterPostsByMode] Friends post with mutual following - showing');
+            filteredPosts.push(post);
+          } else {
+            console.log('❌ [filterPostsByMode] Friends post without mutual following - hiding');
+          }
+        } catch (error) {
+          console.error('❌ [filterPostsByMode] Error checking follow status:', error);
+          // Nếu có lỗi, không hiển thị bài viết để đảm bảo an toàn
+        }
+        continue;
+      }
+
+      // Default: nếu mode không xác định, coi như public
+      console.log('⚠️ [filterPostsByMode] Unknown mode, treating as public:', postMode);
+      filteredPosts.push(post);
+    }
+
+    console.log(`🔒 [filterPostsByMode] ✅ Filtered ${filteredPosts.length} posts from ${posts.length} total posts`);
+    return filteredPosts;
+  };
+
   const loadPosts = async () => {
     try {
       setIsLoading(true);
       console.log('📋 [loadPosts] Starting to load posts from API...');
+
+      // Get current user data
+      const currentUser = await cacheService.getUserData();
+      const currentUserId = currentUser?.id;
+      console.log('📋 [loadPosts] Current user ID:', currentUserId);
+
       const response = await getAllPosts();
       console.log('📋 [loadPosts] getAllPosts response:', response);
-      
+
       if (response.success && response.data) {
         // ✅ Filter only posts with Type "image", exclude "video" posts
         const imagePosts = response.data.filter((post: any) => {
@@ -187,21 +291,26 @@ export default function HomeScreen() {
           });
           return postType === 'image';
         });
-        
+
         console.log(`📋 [loadPosts] Filtered ${imagePosts.length} image posts from ${response.data.length} total posts`);
-        
+
+        // ✅ Apply mode-based filtering
+        const filteredByMode = await filterPostsByMode(imagePosts, currentUserId);
+        console.log(`📋 [loadPosts] After mode filtering: ${filteredByMode.length} posts`);
+
         // Transform API data to match component format
-        const transformedPosts = imagePosts.map((post: any) => {
+        const transformedPosts = filteredByMode.map((post: any) => {
           console.log('🔄 [loadPosts] Transforming post:', {
             id: post.Id,
             title: post.Title,
             type: post.Type,
+            mode: post.Mode,
             avatar: post.account?.Avatar,
             image: post.Image,
             images: post.images,
             imageCount: post.images?.length || 0
           });
-          
+
           const transformedPost = {
             id: post.Id.toString(),
             userId: post.account?.Id, // Thêm userId để kiểm tra follow status
@@ -220,15 +329,17 @@ export default function HomeScreen() {
             tags: [],
             likes: post.Heart_count || 0,
             comments: post.comments?.length || 0,
+            mode: post.Mode || 'public', // Thêm mode
           };
-          
+
           console.log('✅ [loadPosts] Transformed post:', {
             id: transformedPost.id,
             title: transformedPost.postTitle,
+            mode: transformedPost.mode,
             postImages: transformedPost.postImages,
             imageCount: transformedPost.postImages?.length || 0
           });
-          
+
           return transformedPost;
         });
         setPosts(transformedPosts);
@@ -289,6 +400,7 @@ export default function HomeScreen() {
       tags: [] as string[],
       likes: 24,
       comments: 10,
+      mode: "public", // ✅ Thêm mode
     },
     {
       id: '2',
@@ -305,6 +417,7 @@ export default function HomeScreen() {
       tags: [] as string[],
       likes: 15,
       comments: 5,
+      mode: "public", // ✅ Thêm mode
     }
   ];
 
@@ -370,9 +483,9 @@ export default function HomeScreen() {
   const handleCommentsUpdated = (newCount: number) => {
     // Update the comment count in posts array
     if (selectedPost) {
-      setPosts(prevPosts => 
-        prevPosts.map(post => 
-          post.id === selectedPost.id 
+      setPosts(prevPosts =>
+        prevPosts.map(post =>
+          post.id === selectedPost.id
             ? { ...post, comments: newCount }
             : post
         )
@@ -380,11 +493,11 @@ export default function HomeScreen() {
     }
   };
 
-  const handleApplyFilter = (filters: FilterOptions, filteredPosts?: any[]) => {
+  const handleApplyFilter = async (filters: FilterOptions, filteredPosts?: any[]) => {
     // Xử lý áp dụng filter ở đây
     console.log('Applied filters:', filters);
     console.log('Filtered posts received:', filteredPosts?.length || 0);
-    
+
     if (filteredPosts && filteredPosts.length >= 0) {
       // ✅ Filter only posts with Type "image", exclude "video" posts
       const imageFilteredPosts = filteredPosts.filter((post: any) => {
@@ -397,11 +510,17 @@ export default function HomeScreen() {
         });
         return postType === 'image';
       });
-      
+
       console.log(`📋 Filter - Filtered ${imageFilteredPosts.length} image posts from ${filteredPosts.length} filtered posts`);
-      
+
+      // ✅ Apply mode-based filtering to filtered posts
+      const currentUser = await cacheService.getUserData();
+      const currentUserId = currentUser?.id;
+      const modeFilteredPosts = await filterPostsByMode(imageFilteredPosts, currentUserId);
+      console.log(`📋 Filter - After mode filtering: ${modeFilteredPosts.length} posts`);
+
       // Cập nhật posts với kết quả filter từ API
-      const transformedPosts = imageFilteredPosts.map((post: any) => ({
+      const transformedPosts = modeFilteredPosts.map((post: any) => ({
         id: post.Id?.toString() || 'unknown',
         userId: post.User_id || post.account?.Id,
         userName: post.account?.Fullname || post.account?.User_name || 'Unknown User',
@@ -419,15 +538,16 @@ export default function HomeScreen() {
         likes: post._count?.likes || 0,
         comments: post._count?.comments || 0,
         isLiked: false,
+        mode: post.Mode || 'public', // Thêm mode
       }));
-      
+
       setPosts(transformedPosts);
       setIsFiltered(true);
       console.log('📋 Filter - Updated posts with', transformedPosts.length, 'filtered image posts');
     } else {
       console.log('📋 Filter - No filtered posts received, keeping current posts');
     }
-    
+
     // Đóng filter modal
     setShowFilterModal(false);
   };
@@ -446,7 +566,7 @@ export default function HomeScreen() {
 
   const handleUserPress = async (userId: number, userInfo: any) => {
     console.log('🔍 [handleUserPress] User pressed:', { userId, userInfo });
-    
+
     try {
       // Show loading state
       setSelectedUser({
@@ -454,14 +574,14 @@ export default function HomeScreen() {
         _count: { posts: 0, followers: 0, following: 0 }
       });
       setShowUserProfile(true);
-      
+
       console.log('📡 [handleUserPress] Calling getUserProfile for userId:', userId);
-      
+
       // Load full user profile with statistics
       const response = await getUserProfileSimple(userId);
-      
+
       console.log('📊 [handleUserPress] getUserProfile response:', response);
-      
+
       if (response.success && response.data) {
         console.log('✅ [handleUserPress] Loaded full user profile:', response.data);
         console.log('📊 [handleUserPress] User counts:', response.data._count);
@@ -509,7 +629,7 @@ export default function HomeScreen() {
       >
         <StatusBar backgroundColor="#6bbe92" barStyle="light-content" />
       </LinearGradient>
-      
+
       {/* Header */}
       <LinearGradient
         colors={['#6bbe92', '#7ed08f']}
@@ -555,7 +675,7 @@ export default function HomeScreen() {
 
         {/* Icons với notification badges */}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={{ marginRight: 16, position: 'relative' }}
             onPress={async () => {
               setShowChatModal(true);
@@ -563,17 +683,17 @@ export default function HomeScreen() {
                 const me = await cacheService.getUserData();
                 if (!me?.id) return;
                 setMeId(me.id ?? null);
-                
+
                 // Connect to WebSocket if not already connected
                 if (!websocketService.isSocketConnected()) {
                   await websocketService.connect(me.id);
                 }
-                
+
                 const [hist, following] = await Promise.all([
                   getChatHistory(me.id),
                   getFollowing(me.id),
                 ]);
-        
+
                 setChatHistory(hist || []);
                 setFollowingList(following || []);
                 // group into conversations for display
@@ -588,51 +708,81 @@ export default function HomeScreen() {
               }
             }}
           >
-            <Ionicons name="chatbubble-outline" size={24} color="white" />
-              {/** show total unread count computed from conversations */}
-              {(() => {
-                const totalUnread = conversations.reduce((s, c) => s + (c.unreadCount || 0), 0);
-                if (totalUnread <= 0) return null;
-                return (
-                  <View style={{
-                    position: 'absolute',
-                    top: -2,
-                    right: -2,
-                    backgroundColor: 'red',
-                    borderRadius: 8,
-                    minWidth: 16,
-                    height: 16,
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    paddingHorizontal: 4,
+            <Ionicons name="chatbubble-outline" size={28} color="white" />
+            {/** show total unread count computed from conversations */}
+            {(() => {
+              const totalUnread = conversations.reduce((s, c) => s + (c.unreadCount || 0), 0);
+              if (totalUnread <= 0) return null;
+              return (
+                <View style={{
+                  position: 'absolute',
+                  top: -2,
+                  right: -2,
+                  backgroundColor: 'red',
+                  borderRadius: 8, // Giảm từ 20 về 8
+                  minWidth: 16,    // Giảm kích thước
+                  height: 16,      // Giảm kích thước
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  paddingHorizontal: 3, // Giảm padding
+                }}>
+                  <Text style={{
+                    color: 'white',
+                    fontSize: 9,      // Giảm từ 10 về 9
+                    fontWeight: '600',
+                    textAlign: 'center',
+                    lineHeight: 14,   // Giảm từ 16 về 14
+                    alignContent: 'center',
                   }}>
-                    <Text style={{ color: 'white', fontSize: 10, fontWeight: '600' }}>{totalUnread > 99 ? '99+' : totalUnread}</Text>
-                  </View>
-                );
-              })()}
+                    {totalUnread > 99 ? '99+' : totalUnread}
+                  </Text>
+                </View>
+              );
+            })()}
           </TouchableOpacity>
-          
-          <TouchableOpacity 
+
+          <TouchableOpacity
             style={{ position: 'relative' }}
             onPress={() => setShowNotificationModal(true)}
           >
-            <Ionicons name="notifications-outline" size={24} color="white" />
-            <NotificationBadge 
-              style={{ 
-                position: 'absolute', 
-                top: -2, 
+            <Ionicons name="notifications-outline" size={30} color="white" />
+            <NotificationBadge
+              style={{
+                position: 'absolute',
+                top: -2,
                 right: -2,
-                minWidth: 16,
-                height: 16,
-              }} 
-              textStyle={{ fontSize: 10 }}
+                minWidth: 14,
+                borderRadius: 15, // Giảm từ 10 về 8
+                ...Platform.select({
+                  ios: {
+                    height: 18,
+                    paddingHorizontal: 4,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  },
+                  android: {
+                    height: 16,
+                  },
+                }),
+
+              }}
+              textStyle={{
+                ...Platform.select({
+                  ios: {
+                    fontSize: 8,
+                    textAlign: 'center',
+                    alignContent: 'center',
+                  }, // Giảm từ 10 về 9
+                  android: { fontSize: 9 }, // Giảm từ 10 về 9
+                }),
+              }} // Giảm từ 10 về 9
             />
           </TouchableOpacity>
         </View>
       </LinearGradient>
-      
+
       {/* Search Bar */}
-      <TouchableOpacity 
+      <TouchableOpacity
         style={[
           styles.searchContainer,
           searchFocused && {
@@ -645,11 +795,11 @@ export default function HomeScreen() {
         onPress={() => setShowSearchResults(true)}
         activeOpacity={0.8}
       >
-        <Ionicons 
-          name="search" 
-          size={22} 
+        <Ionicons
+          name="search"
+          size={22}
           color="#999"
-          style={[styles.searchIcon, { opacity: 0.7 }]} 
+          style={[styles.searchIcon, { opacity: 0.7 }]}
         />
         <Text style={[styles.searchPlaceholder]}>
           {searchText || "Tìm kiếm hoạt động thể thao..."}
@@ -706,7 +856,7 @@ export default function HomeScreen() {
         </View>
       )} */}
 
-      <ScrollView 
+      <ScrollView
         style={styles.content}
         refreshControl={
           <RefreshControl
@@ -733,20 +883,20 @@ export default function HomeScreen() {
               </View>
             </TouchableOpacity>
           </View>
-          
+
           {/* Loading indicator khi đang load posts lần đầu */}
           {isLoading && !refreshing && (
-            <View style={{ 
-              flexDirection: 'row', 
-              alignItems: 'center', 
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
               justifyContent: 'center',
               paddingTop: 8
             }}>
               <ActivityIndicator size="small" color="#4CAF50" />
-              <Text style={{ 
-                marginLeft: 8, 
-                color: '#666', 
-                fontSize: 12 
+              <Text style={{
+                marginLeft: 8,
+                color: '#666',
+                fontSize: 12
               }}>
                 Đang tải bài viết...
               </Text>
@@ -817,13 +967,13 @@ export default function HomeScreen() {
       <Modal visible={showChatModal} animationType="slide">
         <SafeAreaView style={{ flex: 1, backgroundColor: '#f5f5f5' }}>
           {activePartner ? (
-            <ChatThread 
-              partnerId={activePartner} 
+            <ChatThread
+              partnerId={activePartner}
               onClose={() => {
                 setActivePartner(null);
                 // Optionally disconnect WebSocket when closing chat
                 // websocketService.disconnect();
-              }} 
+              }}
             />
           ) : (
             <SafeAreaView style={{ flex: 1 }}>
@@ -832,10 +982,10 @@ export default function HomeScreen() {
                 colors={['#6bbe92', '#7ed08f']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={{ 
-                  paddingHorizontal: 16, 
-                  paddingVertical: 16, 
-                  flexDirection: 'row', 
+                style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 16,
+                  flexDirection: 'row',
                   alignItems: 'center',
                   borderBottomLeftRadius: 20,
                   borderBottomRightRadius: 20,
@@ -857,12 +1007,12 @@ export default function HomeScreen() {
 
               {/* Search */}
               <View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
-                <View style={{ 
-                  backgroundColor: 'white', 
-                  borderRadius: 20, 
-                  paddingHorizontal: 16, 
-                  paddingVertical: 12, 
-                  flexDirection: 'row', 
+                <View style={{
+                  backgroundColor: 'white',
+                  borderRadius: 20,
+                  paddingHorizontal: 16,
+                  paddingVertical: 12,
+                  flexDirection: 'row',
                   alignItems: 'center',
                   shadowColor: '#000',
                   shadowOffset: { width: 0, height: 1 },
@@ -871,15 +1021,15 @@ export default function HomeScreen() {
                   elevation: 2,
                 }}>
                   <Ionicons name="search" size={18} color="#666" />
-                  <TextInput 
-                    placeholder="Tìm kiếm bạn bè..." 
-                    placeholderTextColor="#999" 
-                    style={{ 
-                      marginLeft: 12, 
-                      flex: 1, 
+                  <TextInput
+                    placeholder="Tìm kiếm bạn bè..."
+                    placeholderTextColor="#999"
+                    style={{
+                      marginLeft: 12,
+                      flex: 1,
                       fontSize: 16,
                       color: '#000',
-                    }} 
+                    }}
                   />
                 </View>
               </View>
@@ -894,11 +1044,11 @@ export default function HomeScreen() {
                       const name = f.User_name || 'Người dùng';
                       const avatar = f.Avatar || '';
                       return (
-                        <TouchableOpacity 
-                          key={id} 
-                          onPress={() => setActivePartner(id)} 
-                          style={{ 
-                            alignItems: 'center', 
+                        <TouchableOpacity
+                          key={id}
+                          onPress={() => setActivePartner(id)}
+                          style={{
+                            alignItems: 'center',
                             marginRight: 16,
                             backgroundColor: 'white',
                             padding: 12,
@@ -910,15 +1060,15 @@ export default function HomeScreen() {
                             elevation: 2,
                           }}
                         >
-                          <View style={{ 
-                            width: 64, 
-                            height: 64, 
-                            borderRadius: 32, 
-                            backgroundColor: '#f0f0f0', 
-                            justifyContent: 'center', 
-                            alignItems: 'center', 
-                            overflow: 'hidden', 
-                            borderWidth: 2, 
+                          <View style={{
+                            width: 64,
+                            height: 64,
+                            borderRadius: 32,
+                            backgroundColor: '#f0f0f0',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            overflow: 'hidden',
+                            borderWidth: 2,
                             borderColor: '#6bbe92',
                             marginBottom: 8,
                           }}>
@@ -926,18 +1076,18 @@ export default function HomeScreen() {
                               <Image source={{ uri: avatar }} style={{ width: 64, height: 64 }} />
                             ) : (
                               <Text style={{ color: '#6bbe92', fontWeight: '700', fontSize: 20 }}>
-                                {String(name).split(' ').map((s:any) => s[0]).slice(0,2).join('').toUpperCase()}
+                                {String(name).split(' ').map((s: any) => s[0]).slice(0, 2).join('').toUpperCase()}
                               </Text>
                             )}
                           </View>
-                          <Text style={{ 
-                            fontSize: 13, 
+                          <Text style={{
+                            fontSize: 13,
                             fontWeight: '500',
                             color: '#000',
                             textAlign: 'center',
                             maxWidth: 80,
                           }}>
-                            {String(name).length > 10 ? String(name).slice(0,10) + '...' : String(name)}
+                            {String(name).length > 10 ? String(name).slice(0, 10) + '...' : String(name)}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -965,26 +1115,26 @@ export default function HomeScreen() {
                   const timeText = last?.createdAt ? (() => { const d = new Date(String(last.createdAt)); return isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); })() : '';
 
                   return (
-                    <TouchableOpacity 
-                      key={String(conv.partnerId)} 
-                      style={{ 
-                        backgroundColor: 'white', 
-                        padding: 16, 
-                        flexDirection: 'row', 
-                        alignItems: 'center', 
+                    <TouchableOpacity
+                      key={String(conv.partnerId)}
+                      style={{
+                        backgroundColor: 'white',
+                        padding: 16,
+                        flexDirection: 'row',
+                        alignItems: 'center',
                         marginBottom: 1,
                         borderBottomWidth: 0.5,
                         borderBottomColor: '#f0f0f0',
-                      }} 
+                      }}
                       onPress={() => setActivePartner(conv.partnerId)}
                     >
                       <View style={{ position: 'relative', marginRight: 16 }}>
-                        <View style={{ 
-                          width: 56, 
-                          height: 56, 
-                          borderRadius: 28, 
-                          backgroundColor: '#6bbe92', 
-                          justifyContent: 'center', 
+                        <View style={{
+                          width: 56,
+                          height: 56,
+                          borderRadius: 28,
+                          backgroundColor: '#6bbe92',
+                          justifyContent: 'center',
                           alignItems: 'center',
                           overflow: 'hidden'
                         }}>
@@ -992,7 +1142,7 @@ export default function HomeScreen() {
                             <Image source={{ uri: avatar.startsWith('http') ? avatar : API_BASE_URL + avatar }} style={{ width: 56, height: 56 }} />
                           ) : (
                             <Text style={{ color: 'white', fontWeight: '700', fontSize: 18 }}>
-                              {String(name).split(' ').map((s:any) => s[0]).slice(0,2).join('').toUpperCase()}
+                              {String(name).split(' ').map((s: any) => s[0]).slice(0, 2).join('').toUpperCase()}
                             </Text>
                           )}
                         </View>
@@ -1017,17 +1167,25 @@ export default function HomeScreen() {
                         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
                           <Text style={{ color: '#666', flex: 1, fontSize: 14 }} numberOfLines={1}>{last?.content}</Text>
                           {conv.unreadCount > 0 && (
-                            <View style={{ 
-                              marginLeft: 12, 
-                              backgroundColor: '#6bbe92', 
-                              minWidth: 20, 
-                              height: 20, 
-                              borderRadius: 10, 
-                              justifyContent: 'center', 
+                            <View style={{
+                              marginLeft: 12,
+                              backgroundColor: '#6bbe92',
+                              minWidth: 20,
+                              height: 20,
+                              borderRadius: 10,
+                              justifyContent: 'center',
                               alignItems: 'center',
                               paddingHorizontal: 6,
                             }}>
-                              <Text style={{ color: 'white', fontSize: 11, fontWeight: '600' }}>{conv.unreadCount}</Text>
+                              <Text style={{
+                                color: 'white',
+                                fontSize: 11,
+                                fontWeight: '600',
+                                textAlign: 'center',
+                                lineHeight: 16,
+                              }}>
+                                {conv.unreadCount}
+                              </Text>
                             </View>
                           )}
                         </View>

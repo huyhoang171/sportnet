@@ -21,6 +21,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import SharePostModal from '../../../components/SharePostModal';
+import UserProfileScreen from '../../../components/UserProfileScreen';
 import * as apivideo from '../../../services/apivideo';
 import cacheService from '../../../services/cache.service';
 import CommentUI, { Comment } from './CommentUI';
@@ -61,16 +62,61 @@ export default function VideoScreen() {
   } = useVideoLogic();
   const router = useRouter();
 
-  const openUserProfile = (user: any) => {
+  const openUserProfile = async (user: any) => {
     try {
-      const uid = user?.id != null ? String(user.id) : '';
-      const name = user?.name ?? '';
+      const uid = user?.id != null ? Number(user.id) : undefined;
+      const name = user?.name ?? 'Người dùng';
       const avatar = typeof user?.avatar === 'string' ? user.avatar : undefined;
-      if (!uid) return;
-      router.push({ pathname: '/(tabs)/video/[userId]', params: { userId: uid, name, avatar } } as any);
-    } catch (e) {
-      console.warn('openUserProfile failed', e);
+      
+      if (!uid) {
+        console.warn('No user ID provided for profile');
+        return;
+      }
+      
+      console.log('🔍 [Video] Opening user profile for:', { uid, name, avatar });
+      
+      // Show loading state
+      setSelectedUser({
+        Id: uid,
+        Fullname: name,
+        User_name: name,
+        Avatar: avatar,
+        Story: '',
+        _count: { posts: 0, followers: 0, following: 0 }
+      });
+      setShowUserProfile(true);
+      
+      // Load full user profile with statistics
+      const me = await cacheService.getUserData();
+      const requesterId = me?.id != null ? Number(me.id) : undefined;
+      
+      const prof = await apivideo.getUserProfile(uid, requesterId);
+      
+      if (prof) {
+        const transformedUser = {
+          Id: prof.id || uid,
+          Fullname: prof.name || name,
+          User_name: prof.name || name,
+          Avatar: prof.avatar || avatar,
+          Story: prof.story || '',
+          _count: {
+            posts: prof.videos?.length || 0,
+            followers: prof.followerCount || 0,
+            following: prof.followingCount || 0,
+          },
+        };
+        
+        setSelectedUser(transformedUser);
+      }
+    } catch (error) {
+      console.error('❌ [Video] Error loading user profile:', error);
+      // Keep the basic user info if API fails
     }
+  };
+
+  const handleCloseUserProfile = () => {
+    setShowUserProfile(false);
+    setSelectedUser(null);
   };
 
   // Video data is provided by the useVideoLogic hook (which fetches from API)
@@ -123,6 +169,10 @@ export default function VideoScreen() {
   const [selectedVideoUri, setSelectedVideoUri] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [myUserId, setMyUserId] = useState<number | undefined>(undefined);
+  
+  // ✅ User Profile Modal states
+  const [showUserProfile, setShowUserProfile] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<any>(null);
 
   // load logged-in user id so we can hide follow button for own posts
   useEffect(() => {
@@ -817,6 +867,16 @@ export default function VideoScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* User Profile Modal */}
+      {selectedUser && (
+        <UserProfileScreen
+          visible={showUserProfile}
+          onClose={handleCloseUserProfile}
+          user={selectedUser}
+          defaultTab="video" // ✅ Mặc định hiển thị tab video
+        />
+      )}
     </View>
   );
 }

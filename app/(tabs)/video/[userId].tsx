@@ -15,7 +15,6 @@ export default function UserProfileVideos() {
 
   const [loading, setLoading] = useState(true);
   const [userProfile, setUserProfile] = useState<any>(null);
-  const [showProfile, setShowProfile] = useState(false);
 
   useEffect(() => {
     const loadUserProfile = async () => {
@@ -45,7 +44,6 @@ export default function UserProfileVideos() {
           };
           
           setUserProfile(transformedUser);
-          setShowProfile(true);
         } else {
           // Fallback: create user object from route params
           const fallbackUser = {
@@ -62,7 +60,6 @@ export default function UserProfileVideos() {
           };
           
           setUserProfile(fallbackUser);
-          setShowProfile(true);
         }
       } catch (error) {
         console.error('Error loading user profile:', error);
@@ -82,7 +79,6 @@ export default function UserProfileVideos() {
         };
         
         setUserProfile(fallbackUser);
-        setShowProfile(true);
       } finally {
         setLoading(false);
       }
@@ -92,7 +88,6 @@ export default function UserProfileVideos() {
   }, [userId, name, avatar]);
 
   const handleClose = () => {
-    setShowProfile(false);
     router.push('/(tabs)/video');
   };
 
@@ -106,7 +101,7 @@ export default function UserProfileVideos() {
 
   return (
     <UserProfileScreen
-      visible={showProfile}
+      visible={true}
       onClose={handleClose}
       user={userProfile}
       defaultTab="video" // ✅ Mặc định hiển thị tab video

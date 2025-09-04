@@ -112,12 +112,12 @@ export default function PostCard({
     return comments.reduce((total, comment) => {
       // Count the comment itself
       let count = 1;
-      
+
       // Recursively count all nested replies
       if (comment.replies && comment.replies.length > 0) {
         count += getTotalCommentsCount(comment.replies);
       }
-      
+
       return total + count;
     }, 0);
   };
@@ -250,12 +250,12 @@ export default function PostCard({
 
       if (response.success) {
         // Cập nhật trạng thái based on response hoặc toggle current state
-        const newFollowingState = response.isFollowing !== undefined 
-          ? response.isFollowing 
+        const newFollowingState = response.isFollowing !== undefined
+          ? response.isFollowing
           : !isFollowing;
-        
+
         setIsFollowing(newFollowingState);
-        
+
         // Chỉ hiển thị alert cho các thao tác thành công thực sự
         // if (response.message.includes('Successfully')) {
         //   Alert.alert(
@@ -263,7 +263,7 @@ export default function PostCard({
         //     newFollowingState ? 'Đã theo dõi thành công' : 'Đã bỏ theo dõi'
         //   );
         // }
-        
+
         if (onFollow) {
           onFollow(userId);
         }
@@ -563,8 +563,14 @@ export default function PostCard({
                 />
               )}
             </View>
-            <View>
-              <Text style={styles.postUserName}>{userName}</Text>
+            <View style={styles.userNameContainer}>
+              <Text
+                style={styles.postUserName}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {userName}
+              </Text>
               <Text style={styles.postTime}>{postTime}</Text>
             </View>
           </TouchableOpacity>
@@ -585,7 +591,7 @@ export default function PostCard({
                     color={isFollowing ? "#65676B" : "#4CAF50"}
                   />
                 </View>
-                <Text 
+                <Text
                   style={[
                     modernStyles.followButtonText,
                     isFollowing && modernStyles.followingButtonText
@@ -881,13 +887,12 @@ const modernStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    maxWidth: '50%', // Tăng lên để chứa nút "Đang theo dõi"
+    minWidth: 120, // Đặt width cố định để đảm bảo vị trí
     flexShrink: 0, // Không cho phép co lại
+    marginLeft: 8, // Khoảng cách với phần user info
   },
   menuButton: {
-    // padding: 6,
-    // marginLeft: 6,
-    marginRight: -15,
+    padding: 6,
     borderRadius: 16,
     minHeight: 32,
     minWidth: 32,
@@ -907,18 +912,16 @@ const modernStyles = StyleSheet.create({
     minHeight: 28,
     marginRight: 6,
     flexShrink: 0, // Không cho phép co lại để tránh text wrap
+    maxWidth: 100, // Giới hạn width để đảm bảo consistency
     ...Platform.select({
       ios: {
-        maxWidth: 140,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 2,
       },
       android: {
-        maxWidth: 110, // Tăng lên để chứa "Đang theo dõi"
         elevation: 1,
-        
       },
     }),
   },
@@ -927,15 +930,19 @@ const modernStyles = StyleSheet.create({
     borderColor: '#E4E6EA',
     ...Platform.select({
       ios: {
-        maxWidth: 140,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 1,
+        maxWidth: 120, // Cùng maxWidth với followButton
+        paddingHorizontal: 10, // Giảm padding để phù hợp với text dài hơn
       },
       android: {
-        maxWidth: 120, // Tăng thêm cho trạng thái following
-        marginLeft: 18,
-        paddingHorizontal: 6,
+        elevation: 1,
+        maxWidth: 110, // Cùng maxWidth với followButton
+        paddingHorizontal: 10, // Giảm padding để phù hợp với text dài hơn
       },
     }),
-
   },
   followIconContainer: {
     marginRight: 4,
@@ -946,16 +953,9 @@ const modernStyles = StyleSheet.create({
     fontWeight: '500',
     flexShrink: 0, // Không cho phép text bị co lại
     textAlign: 'center',
-    ...Platform.select({
-      ios: {
-        fontSize: 11,
-        color: '#4CAF50',
-      },
-      android: {
-        fontSize: 10, // Nhỏ hơn trên Android
-        color: '#4CAF50',
-      },
-    }),
+    fontSize: 11,
+    color: '#4CAF50',
+    letterSpacing: 0.1,
   },
   followingButtonText: {
     color: '#65676B',
