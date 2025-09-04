@@ -36,6 +36,7 @@ export default function VideoScreen() {
   const {
     currentVideo,
     currentVideoIndex,
+    initialLoading,
     isLiked,
     isFollowing,
     isPlaying,
@@ -560,6 +561,14 @@ export default function VideoScreen() {
 
   const videoHTML = effectiveVideo ? getVideoHTML(effectiveVideo as any) : '';
 
+  if (initialLoading && !effectiveVideo) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator style={{ marginTop: 100 }} size="large" color="#4CAF50" />
+        <Text style={styles.errorText}>Đang tải video...</Text>
+      </View>
+    );
+  }
   if (!effectiveVideo) {
     return (
       <View style={styles.container}>
@@ -585,6 +594,11 @@ export default function VideoScreen() {
         style={styles.videoPlayer}
         allowsInlineMediaPlayback={true}
         mediaPlaybackRequiresUserAction={false}
+  mixedContentMode="always"
+  allowingReadAccessToURL="*"
+  javaScriptEnabled
+  domStorageEnabled
+  thirdPartyCookiesEnabled
         scrollEnabled={false}
         bounces={false}
         showsHorizontalScrollIndicator={false}
@@ -677,21 +691,31 @@ export default function VideoScreen() {
   );
 
   const openShareModal = async () => {
-    // show modal immediately, generate thumbnail in background
+    // show modal immediately
     setShareVisible(true);
     setVideoThumbUri(null);
     setThumbError(false);
-    try {
-      // try several possible video url fields from the video object
-      const videoUri =
-        currentVideo?.videoUrl;
-      if (!videoUri) return;
-      const { uri } = await VideoThumbnails.getThumbnailAsync(videoUri, { time: 1000 });
-      setVideoThumbUri(uri);
-    } catch (err) {
-      console.warn('generate video thumbnail failed', err);
-      setThumbError(true);
-    }
+
+    // On Android, skip client-side thumbnail generation to avoid native crashes
+    // if (Platform.OS === 'android') {
+    //   const serverThumb = (effectiveVideo as any)?.thumbnail;
+    //   if (typeof serverThumb === 'string' && serverThumb) {
+    //     setVideoThumbUri(serverThumb);
+    //   }
+    // } else {
+      // iOS: try generating a 1s thumbnail
+      try {
+        const videoUri = (effectiveVideo as any)?.videoUrl ?? currentVideo?.videoUrl;
+        if (videoUri) {
+          const { uri } = await VideoThumbnails.getThumbnailAsync(videoUri, { time: 1000 });
+          setVideoThumbUri(uri);
+        }
+      } catch (err) {
+        console.warn('generate video thumbnail failed', err);
+        setThumbError(true);
+      }
+    // }
+
     // fetch mutual-following users (limit 2) for share recipients
     try {
       const u = myUserId;
@@ -875,7 +899,7 @@ export default function VideoScreen() {
       </Modal>
 
       {/* Share modal (use centralized SharePostModal for consistency with VideoDetailScreen) */}
-      <SharePostModal
+    <SharePostModal
         visible={shareVisible}
         onClose={() => {
           setShareVisible(false);
@@ -887,7 +911,7 @@ export default function VideoScreen() {
           title: (currentVideo as any)?.description ?? (currentVideo as any)?.Title ?? 'Video thể thao',
           author: currentVideo?.user?.name ?? 'Người dùng',
           avatar: currentVideo?.user?.avatar ?? thumbnailSource?.uri ?? '',
-          image: videoThumbUri ?? undefined,
+      image: videoThumbUri ?? (typeof (effectiveVideo as any)?.thumbnail === 'string' ? (effectiveVideo as any).thumbnail : undefined),
           videoUrl: (currentVideo as any)?.videoUrl ?? (currentVideo as any)?.Video ?? undefined,
           postType: 'video',
         }}
