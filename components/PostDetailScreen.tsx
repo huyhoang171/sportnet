@@ -782,7 +782,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
         <Modal
             visible={visible}
             animationType="slide"
-            presentationStyle="pageSheet"
+            presentationStyle="fullScreen"
         >
             <View style={styles.container}>
                 <StatusBar barStyle="dark-content" backgroundColor="#fff" />

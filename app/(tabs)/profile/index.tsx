@@ -9,8 +9,11 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import * as VideoThumbnails from 'expo-video-thumbnails';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { WebView } from 'react-native-webview';
+import * as apivideo from '../../../services/apivideo';
 
 export default function ProfileScreen() {
   const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
@@ -103,6 +106,11 @@ export default function ProfileScreen() {
   const [profilePosts, setProfilePosts] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingPosts, setLoadingPosts] = useState(false);
+  // Videos state
+  const [userVideos, setUserVideos] = useState<any[]>([]);
+  const [loadingVideos, setLoadingVideos] = useState(false);
+  const [videoModalVisible, setVideoModalVisible] = useState(false);
+  const [selectedVideo, setSelectedVideo] = useState<any | null>(null);
 
   // Loader for profile posts (reusable)
   const loadProfilePosts = useCallback(async () => {
@@ -130,6 +138,75 @@ export default function ProfileScreen() {
       setRefreshing(false);
     }
   }, []);
+
+  // Fetch user's videos when opening Video tab (apply same thumbnail logic as UserProfileScreen)
+  const loadUserVideos = useCallback(async () => {
+    try {
+      setLoadingVideos(true);
+      const userData = await cacheService.getUserData();
+      const uidRaw = userData?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
+      const uid = typeof uidRaw === 'string' ? parseInt(uidRaw, 10) : uidRaw;
+      if (!uid || isNaN(uid)) {
+        setUserVideos([]);
+        return;
+      }
+      const prof = await apivideo.getUserProfile(uid, uid);
+      const vids = Array.isArray((prof as any)?.videos) ? (prof as any).videos : [];
+
+      // On Android, skip client-side thumbnail generation to avoid native crashes on some devices/codecs.
+      if (Platform.OS === 'android') {
+        setUserVideos(vids);
+      } else {
+        // iOS-only: if a video lacks thumbnail, generate at 1s using expo-video-thumbnails
+        const enriched = await Promise.all(
+          vids.map(async (video: any) => {
+            try {
+              const hasThumb = !!video.thumbnail;
+              const src: string | undefined = (video.videoUrl ?? video.Video) as any;
+              if (!hasThumb && src) {
+                const { uri } = await VideoThumbnails.getThumbnailAsync(src, { time: 1000 });
+                return { ...video, thumbnail: uri };
+              }
+            } catch (e) {
+              // best-effort: keep original video if generation fails
+            }
+            return video;
+          })
+        );
+        setUserVideos(enriched);
+      }
+    } catch (e) {
+      console.warn('[Profile] loadUserVideos failed', e);
+      setUserVideos([]);
+    } finally {
+      setLoadingVideos(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'video') {
+      loadUserVideos();
+    }
+  }, [activeTab, loadUserVideos]);
+
+  const openVideo = (v: any) => {
+    setSelectedVideo(v);
+    setVideoModalVisible(true);
+  };
+  const closeVideo = () => {
+    setVideoModalVisible(false);
+    setSelectedVideo(null);
+  };
+
+  const resolveUri = (src: any): string => {
+    if (!src) return '';
+    if (typeof src === 'string') return src;
+    try { const r = Image.resolveAssetSource(src); return r?.uri ?? ''; } catch { return ''; }
+  };
+  const getVideoHTML = (videoUrl: any) => {
+    const uri = encodeURI(resolveUri(videoUrl));
+    return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>html,body{margin:0;padding:0;background:#000;height:100%}video{width:100%;height:100%;object-fit:cover;background:#000}</style></head><body><video id="v" src="${uri}" autoplay muted playsinline webkit-playsinline controls></video><script>try{var v=document.getElementById('v'); if(v){ v.muted=false; v.volume=1.0; }}</script></body></html>`;
+  };
 
   // Helper: detect if a post object represents a video post
   const isVideoPost = (p: any): boolean => {
@@ -446,7 +523,18 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadProfilePosts(); }} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { 
+          try { 
+            setRefreshing(true); 
+            if (activeTab === 'video') { 
+              await loadUserVideos(); 
+            } else { 
+              await loadProfilePosts(); 
+            } 
+          } finally { 
+            setRefreshing(false); 
+          } 
+        }} />}
       >
         {/* Top bar */}
         <View style={styles.topBar}>
@@ -581,8 +669,44 @@ export default function ProfileScreen() {
         )}
 
         {activeTab === 'video' && (
-          <View style={{ paddingHorizontal: 16 }}>
-            <Text style={{ color: '#6a6a6a' }}>Chưa có video nào.</Text>
+          <View style={{ paddingHorizontal: 12, paddingTop: 4 }}>
+            {loadingVideos ? (
+              <View style={{ padding: 20, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={themePalette.hex} />
+              </View>
+            ) : userVideos.length === 0 ? (
+              <Text style={{ color: '#6a6a6a', paddingHorizontal: 4 }}>Chưa có video nào.</Text>
+            ) : (
+              <View style={styles.videoGrid}>
+                {userVideos.map((v: any) => {
+                  const vid = String(v.Id ?? v.id ?? v.postId ?? '');
+                  const thumb = v.thumbnail ?? v.Thumbnail ?? v.Thumb ?? v.thumb ?? v.Image ?? v.image ?? v.Cover ?? v.cover ?? v.Avatar ?? v.avatar ?? null;
+                  return (
+                    <TouchableOpacity key={vid} style={styles.videoCell} activeOpacity={0.9} onPress={() => openVideo(v)}>
+                      <View style={styles.videoThumbWrap}>
+                        {thumb ? (
+                          <Image source={typeof thumb === 'string' ? { uri: thumb } : thumb} style={styles.videoThumb} resizeMode="cover" />
+                        ) : (
+                          <Image source={require('../../../assets/images/partial-react-logo.png')} style={styles.videoThumb} resizeMode="cover" />
+                        )}
+                        <View style={styles.playOverlay}><Ionicons name="play" size={18} color="#fff" /></View>
+                        <View style={styles.videoStatBar}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <Ionicons name="heart" size={12} color="#fff" />
+                            <Text style={styles.videoStatText}>
+                              {String(v.likes ?? v.Heart_count ?? v.heart_count ?? '0')}
+                            </Text>
+                          </View>
+                          {v.duration ? (
+                            <Text style={styles.videoDuration}>{v.duration}</Text>
+                          ) : null}
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
           </View>
         )}
       </ScrollView>
@@ -1000,6 +1124,33 @@ export default function ProfileScreen() {
         visible={isNotificationModalOpen}
         onClose={() => setIsNotificationModalOpen(false)}
       />
+
+      {/* Video viewer modal */}
+      <Modal visible={videoModalVisible} transparent animationType="fade" onRequestClose={closeVideo}>
+        <View style={styles.viewerOverlay}>
+          <TouchableOpacity style={styles.viewerBackdrop} activeOpacity={1} onPress={closeVideo} />
+          <View style={styles.viewerContent}>
+            <TouchableOpacity style={styles.viewerClose} onPress={closeVideo}>
+              <Ionicons name="close" size={22} color="#fff" />
+            </TouchableOpacity>
+            {selectedVideo ? (
+              <WebView
+                source={{ html: getVideoHTML((selectedVideo as any).videoUrl ?? (selectedVideo as any).Video) }}
+                style={{ flex: 1, backgroundColor: 'black', width: '100%' }}
+                allowsInlineMediaPlayback
+                mediaPlaybackRequiresUserAction={false}
+                mixedContentMode="always"
+                javaScriptEnabled
+                domStorageEnabled
+              />
+            ) : (
+              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+                <ActivityIndicator size="large" color="#fff" />
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1544,4 +1695,77 @@ const styles = StyleSheet.create({
   optionChipTextActive: { color: '#1a1c1e', fontWeight: '700' },
   colorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
   colorSwatch: { width: 28, height: 28, borderRadius: 14, borderColor: '#1a1c1e' },
+  // Video grid styles
+  videoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  videoCell: {
+    width: '48%',
+    marginBottom: 10,
+  },
+  videoThumbWrap: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#0b0b0b',
+  },
+  videoThumb: {
+    width: '100%',
+    height: 160,
+  },
+  playOverlay: {
+    position: 'absolute',
+    top: '45%',
+    left: '45%',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoStatBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  videoStatText: {
+    color: '#fff',
+    fontSize: 11,
+    marginLeft: 4,
+  },
+  videoDuration: {
+    color: '#fff',
+    fontSize: 11,
+  },
+  viewerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  viewerBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  viewerContent: {
+    width: '96%',
+    height: '80%',
+    backgroundColor: 'black',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  viewerClose: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    zIndex: 10,
+  },
 });

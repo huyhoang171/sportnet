@@ -1,5 +1,6 @@
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { Ionicons } from '@expo/vector-icons';
+import { useIsFocused } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import * as VideoThumbnails from 'expo-video-thumbnails';
@@ -35,6 +36,7 @@ export default function VideoScreen() {
   const {
     currentVideo,
     currentVideoIndex,
+    initialLoading,
     isLiked,
     isFollowing,
     isPlaying,
@@ -60,6 +62,7 @@ export default function VideoScreen() {
     likeComment,
   } = useVideoLogic();
   const router = useRouter();
+  const isFocused = useIsFocused();
 
   const openUserProfile = (user: any) => {
     try {
@@ -72,6 +75,27 @@ export default function VideoScreen() {
       console.warn('openUserProfile failed', e);
     }
   };
+
+  // Pause/mute WebView video when screen is not focused (e.g. user switches tabs)
+  useEffect(() => {
+    try {
+      if (!webViewRef || !webViewRef.current) return;
+      if (!isFocused) {
+        const pauseScript = `
+          (function(){
+            var v = document.getElementById('videoPlayer') || document.querySelector('video');
+            if(v){ try { v.pause(); v.muted = true; } catch(e){} window.ReactNativeWebView.postMessage('paused'); }
+          })();
+          true;
+        `;
+        // @ts-ignore
+        webViewRef.current.injectJavaScript && webViewRef.current.injectJavaScript(pauseScript);
+      }
+    } catch (e) {
+      // swallow - non-critical
+      console.warn('pause-on-blur failed', e);
+    }
+  }, [isFocused, webViewRef]);
 
   // Video data is provided by the useVideoLogic hook (which fetches from API)
 
@@ -121,6 +145,7 @@ export default function VideoScreen() {
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
   const [selectedVideoName, setSelectedVideoName] = useState<string | null>(null);
   const [selectedVideoUri, setSelectedVideoUri] = useState<string | null>(null);
+  const [isPicking, setIsPicking] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [myUserId, setMyUserId] = useState<number | undefined>(undefined);
 
@@ -137,7 +162,70 @@ export default function VideoScreen() {
   }, []);
 
   const handlePickVideo = async () => {
-    try {
+    // When picking a video on iOS, try to ensure the picked file is an .mp4
+    // (use ffmpeg-kit if available, otherwise fallback to copy+rename).
+  const convertToMp4IfNeeded = async (uri: string | undefined, filename?: string, resolvedLocalUri?: string) => {
+      try {
+        if (!uri) return uri;
+        // lazy require to avoid hard native dependency if not installed
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const { Platform } = require('react-native');
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const FileSystem = require('expo-file-system');
+
+        if (Platform.OS !== 'ios') {
+          // no conversion needed on Android in this project
+          return uri;
+        }
+
+        // If caller provided a resolved local URI (e.g. asset.localUri from ImagePicker), prefer it
+        if (resolvedLocalUri) {
+          uri = resolvedLocalUri;
+        }
+
+        const lower = String(uri).toLowerCase();
+        if (lower.endsWith('.mp4')) return uri;
+
+        const cacheDir = FileSystem.cacheDirectory || FileSystem.documentDirectory || '';
+  const safeUri = String(uri || '');
+  const base = (filename || safeUri.split('/').pop() || 'video').replace(/\.[^/.]+$/, '');
+        const out = `${cacheDir}${base}-${Date.now()}.mp4`;
+
+  // NOTE: ffmpeg-kit native conversion is intentionally omitted here to avoid
+  // requiring a native dependency at runtime which can crash on devices
+  // where the native module isn't installed. If you want real transcoding
+  // on-device, install and configure `ffmpeg-kit-react-native` and add a
+  // guarded dynamic import here.
+
+        // Fallback: copy the picked file to cache and rename extension to .mp4
+        try {
+          const info = await FileSystem.getInfoAsync(uri);
+          if (info.exists) {
+            await FileSystem.copyAsync({ from: uri, to: out });
+            const outInfo = await FileSystem.getInfoAsync(out);
+            if (outInfo.exists) return out;
+          }
+        } catch (err) {
+          console.warn('copy fallback failed', err);
+        }
+
+        // final fallback: return original uri
+        return uri;
+      } catch (e) {
+        console.warn('convertToMp4IfNeeded error', e);
+        return uri;
+      }
+    };
+
+  setIsPicking(true);
+  try {
+  // clear current selection briefly to ensure picker can be opened again
+  // (helps on iOS where reopening picker immediately can fail)
+  setSelectedVideoId(null);
+  setSelectedVideoUri(null);
+  setSelectedVideoName(null);
+  // small delay to allow UI state to settle before opening native picker
+  await new Promise(res => setTimeout(res, 200));
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert('Quyền truy cập', 'Ứng dụng cần quyền truy cập thư viện để chọn video.');
@@ -154,12 +242,114 @@ export default function VideoScreen() {
         Alert.alert('Lỗi', 'Không lấy được đường dẫn video.');
         return;
       }
-      setSelectedVideoId('device');
-      setSelectedVideoUri(asset.uri);
-      const name = asset.fileName || asset.uri.split('/').pop() || 'video.mp4';
-      setSelectedVideoName(name);
-    } catch (e) {
-      Alert.alert('Lỗi', 'Không thể mở thư viện thiết bị.');
+
+      // If the picked asset is a PH / assets-library URI (iCloud), try to resolve
+      // a local file URI via expo-media-library before proceeding. If we cannot
+      // obtain a localUri after a short polling attempt, show a helpful alert.
+      let resolvedLocalUriFromMedia: string | undefined = undefined;
+      const uriLower = String(asset.uri).toLowerCase();
+      if (uriLower.startsWith('ph:') || uriLower.startsWith('assets-library:')) {
+        console.warn('Picked asset appears to be a PH/assets-library URI (iCloud):', asset);
+        const assetId = (asset as any).assetId || (asset as any).id || undefined;
+        if (!assetId) {
+          Alert.alert('Lỗi', 'Không thể xác định asset để tải. Vui lòng lưu video về thiết bị rồi thử lại.');
+          return;
+        }
+
+        try {
+          // lazy require so app doesn't crash on platforms without the module
+          // eslint-disable-next-line @typescript-eslint/no-var-requires
+          const MediaLibrary = require('expo-media-library');
+
+          // request permission to access media library (sometimes required to download)
+          try {
+            // requestPermissionsAsync returns { status }
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            const perm = await MediaLibrary.requestPermissionsAsync();
+          } catch (permErr) {
+            // continue even if permission request fails; getAssetInfoAsync may still work
+            console.warn('media-library permission request failed', permErr);
+          }
+
+          // poll getAssetInfoAsync for a short time until localUri appears
+          const MAX_ATTEMPTS = 6;
+          for (let i = 0; i < MAX_ATTEMPTS; i += 1) {
+            try {
+              // getAssetInfoAsync accepts either asset object or id
+              // it returns an object that may include localUri when available
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+              const info = await MediaLibrary.getAssetInfoAsync(assetId);
+              // @ts-ignore
+              if (info && info.localUri) {
+                // @ts-ignore
+                resolvedLocalUriFromMedia = info.localUri as string;
+                break;
+              }
+            } catch (infoErr) {
+              console.warn('getAssetInfoAsync failed (will retry)', infoErr);
+            }
+            // wait 1s before retrying to give Photos time to download
+            // eslint-disable-next-line no-await-in-loop
+            await new Promise(res => setTimeout(res, 1000));
+          }
+
+          if (!resolvedLocalUriFromMedia) {
+            console.warn('Could not obtain localUri for asset after polling', assetId);
+            Alert.alert(
+              'Lỗi',
+              'Không thể tải video từ iCloud tự động. Vui lòng mở Photos, lưu video về thiết bị (tap để tải) rồi thử lại.'
+            );
+            return;
+          }
+        } catch (err) {
+          console.warn('expo-media-library not available or failed resolving asset', err);
+          Alert.alert(
+            'Lỗi',
+            'Ứng dụng không thể truy cập thư viện để tải video tự động. Vui lòng lưu video về thiết bị rồi thử lại.'
+          );
+          return;
+        }
+      }
+
+  // Attempt to convert to mp4 on iOS (or at least copy/rename)
+  const nameGuess = asset.fileName || asset.uri.split('/').pop() || 'video';
+  const assetId = (asset as any).assetId || (asset as any).id || undefined;
+  // prefer any resolved localUri we obtained from MediaLibrary polling, then asset.localUri, then undefined
+  const resolvedLocal = (typeof resolvedLocalUriFromMedia === 'string' && resolvedLocalUriFromMedia)
+    || (asset as any).localUri
+    || undefined;
+  console.debug('handlePickVideo uris:', { assetUri: asset.uri, resolvedLocal, assetId });
+  const finalUri = await convertToMp4IfNeeded(asset.uri, nameGuess, resolvedLocal);
+
+  setSelectedVideoId('device');
+  setSelectedVideoUri(finalUri ?? null);
+  const finalName = finalUri ? finalUri.split('/').pop() : (asset.fileName || 'video.mp4');
+  setSelectedVideoName(finalName ?? null);
+
+  // OPTIONAL: enforce maximum duration (disabled by default)
+  // const MAX_DURATION_SECONDS = 300; // e.g. 5 minutes
+  // if (dur && dur > MAX_DURATION_SECONDS) {
+  //   Alert.alert('Lỗi', `Video dài hơn ${MAX_DURATION_SECONDS} giây. Vui lòng chọn video ngắn hơn.`);
+  //   // clear selection
+  //   setSelectedVideoId(null);
+  //   setSelectedVideoUri(null);
+  //   setSelectedVideoName(null);
+  //   setSelectedVideoDuration(null);
+  //   return;
+  // }
+  } catch (e) {
+      const err: any = e;
+      // log full error to developer console for debugging
+      console.warn('handlePickVideo error', err);
+      // prepare a safe message to show in the alert
+      let errMsg = 'Unknown error';
+      if (typeof err === 'string') errMsg = err;
+      else if (err && typeof err === 'object') errMsg = err.message ?? JSON.stringify(err);
+      else errMsg = String(err);
+      Alert.alert('Lỗi', `Không thể mở thư viện thiết bị.\n${errMsg}`);
+    }
+    finally {
+      setIsPicking(false);
     }
   };
 
@@ -188,12 +378,17 @@ export default function VideoScreen() {
       const title = postDescription?.trim() || 'Video mới';
       const content = selectedTags.length ? selectedTags.map(t => `#${t.replace(/\s+/g,'')}`).join(' ') : '';
       const mode = selectedPrivacy;
+      // determine filename and mime type from selectedVideoName if available
+      const name = selectedVideoName || (selectedVideoUri ? selectedVideoUri.split('/').pop() : 'upload.mp4');
+      const ext = String(name).split('.').pop()?.toLowerCase() || 'mp4';
+      const mime = ext === 'mov' ? 'video/quicktime' : (ext === 'mp4' ? 'video/mp4' : 'video/mp4');
+
       await apivideo.uploadVideo({
         userId: uid,
         title,
         content,
         mode,
-        file: { uri: selectedVideoUri, name: 'upload.mp4', type: 'video/mp4' },
+        file: { uri: selectedVideoUri, name: name, type: mime },
       });
       Alert.alert('Thành công', 'Đăng video thành công.');
       closeUpload();
@@ -203,6 +398,8 @@ export default function VideoScreen() {
       setIsUploading(false);
     }
   };
+
+  // duration formatting removed per request
 
   const shareUsers = [
     { id: 'NVA', name: 'Nguyễn Văn A', status: 'Đang hoạt động', avatar: 'NY' },
@@ -364,6 +561,14 @@ export default function VideoScreen() {
 
   const videoHTML = effectiveVideo ? getVideoHTML(effectiveVideo as any) : '';
 
+  if (initialLoading && !effectiveVideo) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator style={{ marginTop: 100 }} size="large" color="#4CAF50" />
+        <Text style={styles.errorText}>Đang tải video...</Text>
+      </View>
+    );
+  }
   if (!effectiveVideo) {
     return (
       <View style={styles.container}>
@@ -389,6 +594,11 @@ export default function VideoScreen() {
         style={styles.videoPlayer}
         allowsInlineMediaPlayback={true}
         mediaPlaybackRequiresUserAction={false}
+  mixedContentMode="always"
+  allowingReadAccessToURL="*"
+  javaScriptEnabled
+  domStorageEnabled
+  thirdPartyCookiesEnabled
         scrollEnabled={false}
         bounces={false}
         showsHorizontalScrollIndicator={false}
@@ -481,21 +691,31 @@ export default function VideoScreen() {
   );
 
   const openShareModal = async () => {
-    // show modal immediately, generate thumbnail in background
+    // show modal immediately
     setShareVisible(true);
     setVideoThumbUri(null);
     setThumbError(false);
-    try {
-      // try several possible video url fields from the video object
-      const videoUri =
-        currentVideo?.videoUrl;
-      if (!videoUri) return;
-      const { uri } = await VideoThumbnails.getThumbnailAsync(videoUri, { time: 1000 });
-      setVideoThumbUri(uri);
-    } catch (err) {
-      console.warn('generate video thumbnail failed', err);
-      setThumbError(true);
+
+    // On Android, skip client-side thumbnail generation to avoid native crashes
+    if (Platform.OS === 'android') {
+      const serverThumb = (effectiveVideo as any)?.thumbnail;
+      if (typeof serverThumb === 'string' && serverThumb) {
+        setVideoThumbUri(serverThumb);
+      }
+    } else {
+      // iOS: try generating a 1s thumbnail
+      try {
+        const videoUri = (effectiveVideo as any)?.videoUrl ?? currentVideo?.videoUrl;
+        if (videoUri) {
+          const { uri } = await VideoThumbnails.getThumbnailAsync(videoUri, { time: 1000 });
+          setVideoThumbUri(uri);
+        }
+      } catch (err) {
+        console.warn('generate video thumbnail failed', err);
+        setThumbError(true);
+      }
     }
+
     // fetch mutual-following users (limit 2) for share recipients
     try {
       const u = myUserId;
@@ -581,7 +801,6 @@ export default function VideoScreen() {
                   </View>
                   <View style={{flex:1}}>
                     <Text style={styles.videoPickTitle}>{selectedVideoName ?? 'Chọn video từ thiết bị'}</Text>
-                    <Text style={styles.videoPickMeta}>Thời lượng: 0:30</Text>
                   </View>
                 </Pressable>
               </View>
@@ -669,8 +888,18 @@ export default function VideoScreen() {
         </View>
       </Modal>
 
+      {/* Picking spinner */}
+      <Modal visible={isPicking} transparent animationType="none">
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' }}>
+          <View style={{ padding: 20, backgroundColor: '#fff', borderRadius: 8, alignItems: 'center' }}>
+            <ActivityIndicator size="large" color="#34a853" />
+            <Text style={{ marginTop: 12 }}>Đang xử lý video...</Text>
+          </View>
+        </View>
+      </Modal>
+
       {/* Share modal (use centralized SharePostModal for consistency with VideoDetailScreen) */}
-      <SharePostModal
+    <SharePostModal
         visible={shareVisible}
         onClose={() => {
           setShareVisible(false);
@@ -682,7 +911,7 @@ export default function VideoScreen() {
           title: (currentVideo as any)?.description ?? (currentVideo as any)?.Title ?? 'Video thể thao',
           author: currentVideo?.user?.name ?? 'Người dùng',
           avatar: currentVideo?.user?.avatar ?? thumbnailSource?.uri ?? '',
-          image: videoThumbUri ?? undefined,
+      image: videoThumbUri ?? (typeof (effectiveVideo as any)?.thumbnail === 'string' ? (effectiveVideo as any).thumbnail : undefined),
           videoUrl: (currentVideo as any)?.videoUrl ?? (currentVideo as any)?.Video ?? undefined,
           postType: 'video',
         }}

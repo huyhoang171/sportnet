@@ -1,3 +1,4 @@
+import { API_BASE_URL } from '@/services/api.service';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -7,8 +8,7 @@ import CommentUI from '../app/(tabs)/video/CommentUI';
 import * as apivideo from '../services/apivideo';
 import cacheService from '../services/cache.service';
 import SharePostModal from './SharePostModal'; // ✅ Import SharePostModal
-import { API_BASE_URL } from '@/services/api.service';
-// match the API base used in apivideo.ts for resolving relative avatar paths
+
 
 type Props = {
   visible: boolean;
@@ -509,7 +509,7 @@ export default function VideoDetailScreen({ visible, onClose, post, showUserInfo
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="overFullScreen">
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       <View style={styles.container}>
         <View style={styles.videoWrapper}>
           <WebView
