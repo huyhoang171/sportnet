@@ -1,11 +1,12 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from 'expo-router';
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   FlatList,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -14,20 +15,133 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import scheduleData from '../../../data/scheduleData.json';
 
 const { DATES, MATCHES } = scheduleData;
 
 const SANS_SERIF = Platform.OS === "ios" ? "Inter" : "Roboto";
 
+// Helper: normalize strings for case- and accent-insensitive matching
+const norm = (v?: string) =>
+  (v || "")
+    .toLowerCase()
+    .normalize("NFD")
+    // strip Vietnamese/Unicode diacritics
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+
+// Determine sport/scope for a group and build display label
+const isScopeType = (t?: string) => t === "Trong nước" || t === "Quốc tế";
+const getSportAndScope = (group: any) => {
+  const type = group?.type as string | undefined;
+  if (isScopeType(type)) {
+    return { sport: "Bóng đá", scope: type! };
+  }
+  const sport = type || "Khác";
+  // Heuristics to infer scope for non-football sports
+  const leagues: string[] = (group?.matches || [])
+    .map((m: any) => String(m?.league || ""));
+  const isDomesticBasketball = sport === "Bóng rổ" && leagues.some((l) => /vba/i.test(l));
+  const scope = isDomesticBasketball ? "Trong nước" : "Quốc tế";
+  return { sport, scope };
+};
+const getGroupLabel = (group: any) => {
+  const { sport, scope } = getSportAndScope(group);
+  return `${sport} - ${scope}`;
+};
+
 export default function ScheduleScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [search, setSearch] = useState("");
   const [selectedDate, setSelectedDate] = useState(DATES[0].value);
   const [showFilter, setShowFilter] = useState(false);
+  // Advanced filter states
+  const [timePreset, setTimePreset] = useState<"none" | "today" | "tomorrow" | "week" | "custom">("none");
+  const [selectedSport, setSelectedSport] = useState<string>("Tất cả");
+  const [selectedScope, setSelectedScope] = useState<"Tất cả" | "Trong nước" | "Quốc tế">("Tất cả");
+  const [leagueFilter, setLeagueFilter] = useState<string>("");
+  const [regionFilter, setRegionFilter] = useState<string>("");
 
-  // Lọc match theo ngày
-  const matchesToday = MATCHES.filter((g) => g.date === selectedDate);
+  // Helper date utils
+  const toDate = (iso: string) => new Date(iso + "T00:00:00");
+  const yyyyMmDd = (d: Date) => d.toISOString().slice(0, 10);
+  const todayISO = yyyyMmDd(new Date());
+  const tomorrowISO = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return yyyyMmDd(d);
+  })();
+  const inThisWeek = (iso: string) => {
+    const now = new Date();
+    const day = now.getDay(); // 0 Sun - 6 Sat
+    const diffToMon = (day + 6) % 7; // days since Monday
+    const monday = new Date(now);
+    monday.setHours(0, 0, 0, 0);
+    monday.setDate(now.getDate() - diffToMon);
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    const dt = toDate(iso);
+    return dt >= monday && dt <= sunday;
+  };
+
+  // Lọc match theo ngày/phạm vi thời gian (memoized)
+  const matchesInRange = useMemo(() => {
+    switch (timePreset) {
+      case "today":
+        return MATCHES.filter((g) => g.date === todayISO);
+      case "tomorrow":
+        return MATCHES.filter((g) => g.date === tomorrowISO);
+      case "week":
+        return MATCHES.filter((g) => inThisWeek(g.date));
+      case "custom":
+      case "none":
+      default:
+        return MATCHES.filter((g) => g.date === selectedDate);
+    }
+  }, [selectedDate, timePreset]);
+
+  // Lọc theo ô tìm kiếm (giải đấu, đội, sân, kênh, ...)
+  const filteredData = useMemo(() => {
+    const q = norm(search);
+    const leagueQ = norm(leagueFilter);
+    const regionQ = norm(regionFilter);
+
+    const base = matchesInRange;
+    if (!q && !leagueQ && !regionQ && selectedSport === "Tất cả" && selectedScope === "Tất cả") {
+      return base;
+    }
+
+    return base
+      .map((group) => ({
+        ...group,
+        matches: group.matches.filter((m) => {
+          const { sport, scope } = getSportAndScope(group);
+          if (selectedSport !== "Tất cả" && norm(sport) !== norm(selectedSport)) return false;
+          if (selectedScope !== "Tất cả" && scope !== selectedScope) return false;
+
+          const haystack = [
+            group.type,
+            getGroupLabel(group),
+            m.league,
+            m.time,
+            m.status,
+            m.stadium,
+            m.channel,
+            m?.home?.name,
+            m?.away?.name,
+          ]
+            .map(norm)
+            .join(" ");
+          const passSearch = q ? haystack.includes(q) : true;
+          const passLeague = leagueQ ? norm(m.league).includes(leagueQ) : true;
+          const passRegion = regionQ ? norm(m.stadium).includes(regionQ) : true;
+          return passSearch && passLeague && passRegion;
+        }),
+      }))
+      .filter((g) => g.matches.length > 0);
+  }, [matchesInRange, search, leagueFilter, regionFilter, selectedSport, selectedScope]);
 
   return (
     <View style={{ flex: 1, backgroundColor: "#f7f8fc" }}>
@@ -88,7 +202,7 @@ export default function ScheduleScreen() {
 
       {/* Main Content */}
       <FlatList
-        data={matchesToday}
+        data={filteredData}
         keyExtractor={(item) => item.date + item.type}
         contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
         renderItem={({ item }) => (
@@ -96,7 +210,7 @@ export default function ScheduleScreen() {
             <Text style={styles.dayTitle}>
               {DATES.find((d) => d.value === item.date)?.label || item.date}
             </Text>
-            <Text style={styles.typeTitle}>{item.type}</Text>
+            <Text style={styles.typeTitle}>{getGroupLabel(item)}</Text>
             {item.matches.map((m, idx) => (
               <TouchableOpacity
                 key={m.league + m.time + idx}
@@ -157,15 +271,29 @@ export default function ScheduleScreen() {
         )}
         ListEmptyComponent={
           <View style={{ alignItems: "center", marginTop: 40 }}>
-            <Text style={{ color: "#999", fontSize: 16 }}>Không có trận đấu nào cho ngày này.</Text>
+            <Text style={{ color: "#999", fontSize: 16 }}>
+              {search.trim()
+                ? "Không tìm thấy kết quả phù hợp."
+                : "Không có trận đấu nào cho ngày này."}
+            </Text>
           </View>
         }
       />
 
       {/* Filter Panel */}
-      <Modal visible={showFilter} animationType="slide" transparent>
-        <View style={styles.filterOverlay}>
-          <View style={styles.filterPanel}>
+      <Modal
+        visible={showFilter}
+        animationType="slide"
+        transparent
+        statusBarTranslucent
+        presentationStyle="overFullScreen"
+        onRequestClose={() => setShowFilter(false)}
+      >
+        <Pressable style={styles.filterOverlay} onPress={() => setShowFilter(false)}>
+          <Pressable
+            style={[styles.filterPanel, { paddingBottom: Math.max(20, 20 + insets.bottom) }]}
+            onPress={() => { /* prevent overlay close when interacting inside */ }}
+          >
             <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 16 }}>
               <TouchableOpacity onPress={() => setShowFilter(false)} style={{ marginRight: 12 }}>
                 <Ionicons name="arrow-back" size={24} color="#6bbe92" />
@@ -175,37 +303,78 @@ export default function ScheduleScreen() {
             {/* Các nhóm lọc demo */}
             <Text style={styles.filterGroupTitle}>MỐC THỜI GIAN</Text>
             <View style={styles.filterGroupRow}>
-              <TouchableOpacity style={styles.filterChip}><Text>Hôm Nay</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.filterChip}><Text>Ngày Mai</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.filterChip}><Text>Tuần Này</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.filterChip}><Text>Lịch Tùy Chọn</Text></TouchableOpacity>
+              {[
+                { key: "today", label: "Hôm Nay" },
+                { key: "tomorrow", label: "Ngày Mai" },
+                { key: "week", label: "Tuần Này" },
+                { key: "custom", label: "Lịch Tùy Chọn" },
+              ].map((opt) => (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={[styles.filterChip, timePreset === opt.key && styles.filterChipActive]}
+                  onPress={() => setTimePreset(opt.key as any)}
+                >
+                  <Text style={timePreset === opt.key ? styles.filterChipTextActive : undefined}>{opt.label}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
             <Text style={styles.filterGroupTitle}>MÔN THỂ THAO</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
               {["Tất cả", "Bóng đá", "Cầu lông", "Bóng rổ", "Tennis", "Bóng chuyền", "Điền kinh", "Khác"].map((s) => (
-                <TouchableOpacity key={s} style={styles.filterChip}><Text>{s}</Text></TouchableOpacity>
+                <TouchableOpacity
+                  key={s}
+                  style={[styles.filterChip, selectedSport === s && styles.filterChipActive]}
+                  onPress={() => setSelectedSport(s)}
+                >
+                  <Text style={selectedSport === s ? styles.filterChipTextActive : undefined}>{s}</Text>
+                </TouchableOpacity>
               ))}
             </ScrollView>
             <Text style={styles.filterGroupTitle}>LOẠI GIẢI ĐẤU</Text>
             <View style={styles.filterGroupRow}>
-              <TouchableOpacity style={styles.filterChip}><Text>Tất cả</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.filterChip}><Text>Trong nước</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.filterChip}><Text>Quốc tế</Text></TouchableOpacity>
+              {["Tất cả", "Trong nước", "Quốc tế"].map((s) => (
+                <TouchableOpacity
+                  key={s}
+                  style={[styles.filterChip, selectedScope === (s as any) && styles.filterChipActive]}
+                  onPress={() => setSelectedScope(s as any)}
+                >
+                  <Text style={selectedScope === (s as any) ? styles.filterChipTextActive : undefined}>{s}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
             <Text style={styles.filterGroupTitle}>GIẢI ĐẤU CỤ THỂ</Text>
-            <TextInput style={styles.filterInput} placeholder="Tìm giải đấu..." />
+            <TextInput
+              style={styles.filterInput}
+              placeholder="Tìm giải đấu..."
+              value={leagueFilter}
+              onChangeText={setLeagueFilter}
+            />
             <Text style={styles.filterGroupTitle}>ĐỊA ĐIỂM/KHU VỰC</Text>
-            <TextInput style={styles.filterInput} placeholder="Chọn khu vực..." />
+            <TextInput
+              style={styles.filterInput}
+              placeholder="Chọn khu vực..."
+              value={regionFilter}
+              onChangeText={setRegionFilter}
+            />
             <View style={{ flexDirection: "row", marginTop: 24 }}>
-              <TouchableOpacity style={styles.applyBtn}>
+              <TouchableOpacity style={styles.applyBtn} onPress={() => setShowFilter(false)}>
                 <Text style={{ color: "#fff", fontWeight: "700", fontSize: 16 }}>Áp dụng</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.resetBtn}>
+              <TouchableOpacity
+                style={styles.resetBtn}
+                onPress={() => {
+                  setTimePreset("none");
+                  setSelectedSport("Tất cả");
+                  setSelectedScope("Tất cả");
+                  setLeagueFilter("");
+                  setRegionFilter("");
+                }}
+              >
                 <Text style={{ color: "#6bbe92", fontWeight: "700", fontSize: 16 }}>Đặt lại</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
+          </Pressable>
+        </Pressable>
       </Modal>
     </View>
   );
@@ -449,6 +618,13 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     marginRight: 8,
     marginBottom: 8,
+  },
+  filterChipActive: {
+    backgroundColor: "#6bbe92",
+  },
+  filterChipTextActive: {
+    color: "#fff",
+    fontWeight: "700",
   },
   filterInput: {
     backgroundColor: "#f3f7f5",

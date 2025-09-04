@@ -2,6 +2,7 @@
 import { NotificationBadge } from '@/components/NotificationBadge';
 import NotificationModal from '@/components/NotificationModal';
 import PostCard from '@/components/PostCard';
+import VideoDetailScreen from '@/components/VideoDetailScreen';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { getnumberfollow, getPostsByUserId, updateFullname, updatePassword, updateStory, uploadAvatar } from '@/services/api.service';
 import { cacheService, UserSettings } from '@/services/cache.service';
@@ -11,8 +12,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { ActivityIndicator, Alert, Image, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import * as apivideo from '../../../services/apivideo';
 
 export default function ProfileScreen() {
@@ -111,6 +111,8 @@ export default function ProfileScreen() {
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [videoModalVisible, setVideoModalVisible] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any | null>(null);
+  // Keep my user id to properly tag own videos and hide follow button in detail view
+  const [myUserId, setMyUserId] = useState<number | null>(null);
 
   // Loader for profile posts (reusable)
   const loadProfilePosts = useCallback(async () => {
@@ -154,9 +156,9 @@ export default function ProfileScreen() {
       const vids = Array.isArray((prof as any)?.videos) ? (prof as any).videos : [];
 
       // On Android, skip client-side thumbnail generation to avoid native crashes on some devices/codecs.
-      if (Platform.OS === 'android') {
-        setUserVideos(vids);
-      } else {
+      // if (Platform.OS === 'android') {
+      //   setUserVideos(vids);
+      // } else {
         // iOS-only: if a video lacks thumbnail, generate at 1s using expo-video-thumbnails
         const enriched = await Promise.all(
           vids.map(async (video: any) => {
@@ -174,7 +176,7 @@ export default function ProfileScreen() {
           })
         );
         setUserVideos(enriched);
-      }
+      // }
     } catch (e) {
       console.warn('[Profile] loadUserVideos failed', e);
       setUserVideos([]);
@@ -229,7 +231,7 @@ export default function ProfileScreen() {
 
   // Load cached user data and settings on mount
   useEffect(() => {
-    const loadCachedData = async () => {
+  const loadCachedData = async () => {
       try {
         // Load user data
         const userData = await cacheService.getUserData();
@@ -237,6 +239,10 @@ export default function ProfileScreen() {
           setProfileName(userData.fullname || '');
           setProfileStory(userData.story || '');
           setAvatarUri(userData.avatar || null);
+      // cache my user id for later comparisons (e.g., hide follow on own video)
+      const uidRaw = (userData as any)?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
+      const uidNum = typeof uidRaw === 'string' ? parseInt(uidRaw, 10) : uidRaw;
+      if (uidNum && !isNaN(uidNum)) setMyUserId(Number(uidNum));
         }
 
         // Load user settings
@@ -1125,32 +1131,77 @@ export default function ProfileScreen() {
         onClose={() => setIsNotificationModalOpen(false)}
       />
 
-      {/* Video viewer modal */}
-      <Modal visible={videoModalVisible} transparent animationType="fade" onRequestClose={closeVideo}>
-        <View style={styles.viewerOverlay}>
-          <TouchableOpacity style={styles.viewerBackdrop} activeOpacity={1} onPress={closeVideo} />
-          <View style={styles.viewerContent}>
-            <TouchableOpacity style={styles.viewerClose} onPress={closeVideo}>
-              <Ionicons name="close" size={22} color="#fff" />
-            </TouchableOpacity>
-            {selectedVideo ? (
-              <WebView
-                source={{ html: getVideoHTML((selectedVideo as any).videoUrl ?? (selectedVideo as any).Video) }}
-                style={{ flex: 1, backgroundColor: 'black', width: '100%' }}
-                allowsInlineMediaPlayback
-                mediaPlaybackRequiresUserAction={false}
-                mixedContentMode="always"
-                javaScriptEnabled
-                domStorageEnabled
-              />
-            ) : (
-              <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                <ActivityIndicator size="large" color="#fff" />
-              </View>
-            )}
-          </View>
-        </View>
-      </Modal>
+      {/* Video detail modal: show full info/actions like Home profile modal */}
+      {videoModalVisible && selectedVideo && (
+        <VideoDetailScreen
+          visible={videoModalVisible}
+          onClose={closeVideo}
+          post={(() => {
+            const id = selectedVideo.Id ?? selectedVideo.id ?? '';
+            const videoUrl = selectedVideo.videoUrl ?? selectedVideo.Video ?? '';
+            // Helper: pick first non-empty string
+            const pickNonEmpty = (...vals: any[]): string | undefined => {
+              for (const v of vals) {
+                if (v === null || v === undefined) continue;
+                const s = String(v);
+                if (s.trim().length > 0) return s;
+              }
+              return undefined;
+            };
+            const rawUserId = (selectedVideo.user?.id ?? selectedVideo.User_id ?? selectedVideo.userId ?? selectedVideo.account?.Id ?? undefined);
+            const userId = rawUserId != null && String(rawUserId).trim() !== ''
+              ? rawUserId
+              : (myUserId != null ? myUserId : '');
+            // Prefer values from the video item; fall back to the current profile header (self profile)
+            const userNameRaw = pickNonEmpty(
+              selectedVideo.user?.name,
+              selectedVideo.userName,
+              selectedVideo.Fullname,
+              selectedVideo.User_name,
+              selectedVideo.account?.Fullname,
+              profileName // fallback to profile header name
+            ) || 'Người dùng';
+            // If the resolved name is just a placeholder, use the profile header name instead
+            const userName = (() => {
+              const n = String(userNameRaw || '').trim();
+              if (!n || n === 'Người dùng' || n.toLowerCase() === 'unknown user' || n.toLowerCase() === 'user') {
+                return profileName || 'Người dùng';
+              }
+              return n;
+            })();
+            const userAvatar = pickNonEmpty(
+              selectedVideo.user?.avatar,
+              selectedVideo.Avatar,
+              selectedVideo.avatar,
+              selectedVideo.account?.Avatar,
+              avatarUri || undefined // fallback to profile header avatar
+            );
+
+            // Prefer a meaningful title/description. Fall back gracefully.
+            const titleVal = selectedVideo.Title ?? selectedVideo.title ?? undefined;
+            const descVal = selectedVideo.description ?? titleVal ?? '';
+            // Hashtags/content line used in detail UI
+            const contentVal = selectedVideo.Content ?? selectedVideo.content ?? selectedVideo.hashtag ?? undefined;
+            const hashtagVal = selectedVideo.hashtag ?? (typeof contentVal === 'string' ? contentVal : '') ?? '';
+
+            const base = {
+              ...selectedVideo,
+              id,
+              videoUrl,
+              user: { id: userId, name: userName || 'Người dùng', avatar: userAvatar },
+              likes: selectedVideo.likes ?? selectedVideo.Heart_count ?? selectedVideo.heart_count ?? 0,
+              comments: selectedVideo.comments ?? selectedVideo.CommentCount ?? selectedVideo.comment_count ?? 0,
+              description: descVal,
+              hashtag: hashtagVal,
+            } as any;
+            // Only include Title/Content when present to avoid overriding with empty strings
+            if (titleVal) base.Title = titleVal;
+            if (contentVal) base.Content = contentVal;
+            return base;
+          })()}
+          showUserInfo={true}
+        />
+      )}
     </View>
   );
 }

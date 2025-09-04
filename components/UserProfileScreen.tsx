@@ -351,10 +351,10 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
 
         const videosToProcess = userProfile.videos;
 
-        if (Platform.OS === 'android') {
-          // Android: avoid client-side thumbnail generation (can crash on some devices/codecs)
-          setVideos(videosToProcess);
-        } else {
+        // if (Platform.OS === 'android') {
+        //   // Android: avoid client-side thumbnail generation (can crash on some devices/codecs)
+        //   setVideos(videosToProcess);
+        // } else {
           // iOS-only: generate thumbnail at 1s if missing
           const enrichedVideos = await Promise.all(
             videosToProcess.map(async (video: any) => {
@@ -389,7 +389,7 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
               description: v.description
             }))
           });
-        }
+        // }
       } else {
         setVideos([]);
         console.log('❌ [UserProfile] No videos found for user:', user.Id);

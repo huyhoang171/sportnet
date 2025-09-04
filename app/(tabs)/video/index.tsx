@@ -697,12 +697,12 @@ export default function VideoScreen() {
     setThumbError(false);
 
     // On Android, skip client-side thumbnail generation to avoid native crashes
-    if (Platform.OS === 'android') {
-      const serverThumb = (effectiveVideo as any)?.thumbnail;
-      if (typeof serverThumb === 'string' && serverThumb) {
-        setVideoThumbUri(serverThumb);
-      }
-    } else {
+    // if (Platform.OS === 'android') {
+    //   const serverThumb = (effectiveVideo as any)?.thumbnail;
+    //   if (typeof serverThumb === 'string' && serverThumb) {
+    //     setVideoThumbUri(serverThumb);
+    //   }
+    // } else {
       // iOS: try generating a 1s thumbnail
       try {
         const videoUri = (effectiveVideo as any)?.videoUrl ?? currentVideo?.videoUrl;
@@ -714,7 +714,7 @@ export default function VideoScreen() {
         console.warn('generate video thumbnail failed', err);
         setThumbError(true);
       }
-    }
+    // }
 
     // fetch mutual-following users (limit 2) for share recipients
     try {
