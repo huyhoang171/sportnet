@@ -1,36 +1,36 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import {
-  View,
-  Text,
-  Modal,
-  TouchableOpacity,
-  ScrollView,
-  SafeAreaView,
-  StatusBar,
-  Platform,
-  Image,
-  Alert,
-  ActivityIndicator,
-  FlatList,
-  Dimensions
-} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-const screenWidth = Dimensions.get('window').width;
+import * as VideoThumbnails from 'expo-video-thumbnails';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Dimensions,
+  FlatList,
+  Image,
+  Modal,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  Text,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import {
   API_BASE_URL,
   checkFollowStatus,
   followUser,
-  unfollowUser,
   getAllPosts,
   getPostById,
+  unfollowUser,
 } from '../services/api.service';
+import * as apivideo from '../services/apivideo';
 import { cacheService } from '../services/cache.service';
 import PostCard from './PostCard';
-import VideoDetailScreen from './VideoDetailScreen';
 import PostDetailScreen from './PostDetailScreen';
-import * as apivideo from '../services/apivideo';
-import * as VideoThumbnails from 'expo-video-thumbnails';
+import VideoDetailScreen from './VideoDetailScreen';
+const screenWidth = Dimensions.get('window').width;
 
 console.log('🚀 [UserProfile] UserProfileScreen module loaded');
 
@@ -134,34 +134,9 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
       console.log('👤 [UserProfile] Component became visible, loading current user');
       loadCurrentUser();
 
-      // For testing, set some mock videos immediately
-      console.log('🧪 [UserProfile] Setting test videos for debugging');
-      const testVideos = [
-        {
-          id: 'test-1',
-          videoUrl: 'http://192.168.1.29:3000/uploads/videos/sample.mp4',
-          description: 'Test Video 1',
-          thumbnail: null,
-          likes: '10',
-          user: {
-            name: user.Fullname || user.User_name,
-            id: user.Id
-          }
-        },
-        {
-          id: 'test-2',
-          videoUrl: 'http://192.168.1.29:3000/uploads/videos/sample2.mp4',
-          description: 'Test Video 2',
-          thumbnail: null,
-          likes: '5',
-          user: {
-            name: user.Fullname || user.User_name,
-            id: user.Id
-          }
-        }
-      ];
-      setVideos(testVideos);
-      console.log('🧪 [UserProfile] Test videos set:', testVideos);
+  // No longer inject test videos here. Videos will be loaded
+  // from the API when the active tab is 'video'. Keeping this
+  // space clean avoids showing fake content to end users.
     }
   }, [visible]);
 
@@ -378,21 +353,14 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
           thumbnail: v.thumbnail
         })));
 
-        // For testing, let's add some mock videos if none exist
-        let videosToProcess = userProfile.videos;
+        // Use videos from API. If the array is empty, set videos to []
+        // so the empty state UI is rendered (no mock/test data).
+        const videosToProcess = Array.isArray(userProfile.videos) ? userProfile.videos : [];
         if (videosToProcess.length === 0) {
-          console.log('⚠️ [UserProfile] No videos from API, creating mock video for testing...');
-          videosToProcess = [{
-            id: 'test-video-1',
-            videoUrl: 'http://192.168.1.29:3000/uploads/videos/sample.mp4',
-            description: 'Test Video',
-            thumbnail: null,
-            likes: '10',
-            user: {
-              name: user.Fullname || user.User_name,
-              id: user.Id
-            }
-          }];
+          console.log('ℹ️ [UserProfile] API returned empty video list for user:', user.Id);
+          setVideos([]);
+          setLoading(false);
+          return;
         }
 
         // Generate thumbnails for videos that don't have them
@@ -430,23 +398,10 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
           }))
         });
       } else {
+        // No videos returned from API. Clear the list so the
+        // empty state UI is shown instead of test/mock content.
         setVideos([]);
-        console.log('❌ [UserProfile] No videos found for user:', user.Id);
-
-        // For testing purposes, let's add a mock video
-        console.log('🧪 [UserProfile] Adding mock video for testing...');
-        const mockVideo = {
-          id: 'mock-video-1',
-          videoUrl: 'http://192.168.1.29:3000/uploads/videos/sample.mp4',
-          description: 'Mock Test Video',
-          thumbnail: null,
-          likes: '5',
-          user: {
-            name: user.Fullname || user.User_name,
-            id: user.Id
-          }
-        };
-        setVideos([mockVideo]);
+        console.log('ℹ️ [UserProfile] No videos found for user:', user.Id);
       }
     } catch (error) {
       console.error('❌ [UserProfile] Error loading user videos:', error);
