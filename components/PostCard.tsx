@@ -65,6 +65,7 @@ interface PostCardProps {
   onShowDetail?: () => void;
   onFollow?: (userId: number) => void; // Added for follow functionality
   onUserPress?: (userId: number, userInfo: any) => void; // Added for user profile navigation
+  onBlockUser?: (userId: number, userName: string) => void; // Added for block functionality
 }
 
 export default function PostCard({
@@ -97,6 +98,7 @@ export default function PostCard({
   onShowDetail,
   onFollow, // Added to props
   onUserPress, // Added for user profile navigation
+  onBlockUser, // Added for block functionality
 }: PostCardProps) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -337,6 +339,10 @@ export default function PostCard({
 
       if (ok) {
         Alert.alert('Đã chặn', 'Bạn đã chặn tác giả này.');
+        // ✅ Call the callback to refresh posts list in home screen
+        if (onBlockUser && userId) {
+          onBlockUser(userId, userName);
+        }
       } else {
         Alert.alert('Lỗi', (resp && resp.message) ? resp.message : 'Không thể chặn tác giả.');
       }
@@ -564,11 +570,7 @@ export default function PostCard({
               )}
             </View>
             <View style={styles.userNameContainer}>
-              <Text
-                style={styles.postUserName}
-                numberOfLines={1}
-                ellipsizeMode="tail"
-              >
+              <Text style={styles.postUserName} numberOfLines={1} ellipsizeMode="tail">
                 {userName}
               </Text>
               <Text style={styles.postTime}>{postTime}</Text>
@@ -891,6 +893,7 @@ const modernStyles = StyleSheet.create({
     flexShrink: 0, // Không cho phép co lại
     marginLeft: 8, // Khoảng cách với phần user info
   },
+  
   menuButton: {
     padding: 6,
     borderRadius: 16,
@@ -928,6 +931,7 @@ const modernStyles = StyleSheet.create({
   followingButton: {
     backgroundColor: '#F5F6F5',
     borderColor: '#E4E6EA',
+    marginRight: 5,
     ...Platform.select({
       ios: {
         shadowColor: '#000',

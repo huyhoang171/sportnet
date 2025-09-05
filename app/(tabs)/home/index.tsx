@@ -16,6 +16,8 @@ import { useTabRefresh } from '@/contexts/TabRefreshContext';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { blockUser } from '@/services/apivideo';
+import { getBlockedUsers } from '@/services/api.service';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import {
   ActivityIndicator,
@@ -60,6 +62,7 @@ export default function HomeScreen() {
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [showVideoDetail, setShowVideoDetail] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
+  const [blockedUserIds, setBlockedUserIds] = useState<number[]>([]);
   const lastRefreshTime = useRef<number>(0);
 
   // 🔄 Function để refresh posts (có thể gọi từ tab press hoặc focus effect)
@@ -266,6 +269,21 @@ export default function HomeScreen() {
     return filteredPosts;
   };
 
+  const filterPostsByBlockUser = async (posts: any[], blockedUserIds: number[]): Promise<any[]> => {
+    if (!posts || posts.length === 0) return [];
+    if (!blockedUserIds || blockedUserIds.length === 0) return posts;
+
+    console.log('🚫 [filterPostsByBlockUser] Filtering posts by blocked users:', blockedUserIds)
+    const filteredPosts = posts.filter(post => {
+      const postAuthorId = post.Id_account || post.User_id || post.account?.Id;
+      const isBlocked = blockedUserIds.includes(postAuthorId);
+      return !isBlocked;
+    });
+
+    console.log(`🚫 [filterPostsByBlockUser] Filtered ${filteredPosts.length} posts from ${posts.length} total posts`);
+    return filteredPosts;
+  };
+
   const loadPosts = async () => {
     try {
       setIsLoading(true);
@@ -275,6 +293,18 @@ export default function HomeScreen() {
       const currentUser = await cacheService.getUserData();
       const currentUserId = currentUser?.id;
       console.log('📋 [loadPosts] Current user ID:', currentUserId);
+
+      // ✅ Get blocked users list
+      let blockedIds: number[] = [];
+      if (currentUserId) {
+        try {
+          blockedIds = await getBlockedUsers(Number(currentUserId));
+          setBlockedUserIds(blockedIds);
+          console.log('🚫 [loadPosts] Loaded blocked users:', blockedIds);
+        } catch (error) {
+          console.warn('Failed to load blocked users:', error);
+        }
+      }
 
       const response = await getAllPosts();
       console.log('📋 [loadPosts] getAllPosts response:', response);
@@ -294,8 +324,12 @@ export default function HomeScreen() {
 
         console.log(`📋 [loadPosts] Filtered ${imagePosts.length} image posts from ${response.data.length} total posts`);
 
+        // ✅ Apply blocked users filtering FIRST
+        const filteredByBlockUsers = await filterPostsByBlockUser(imagePosts, blockedIds);
+        console.log(`📋 [loadPosts] After blocked users filtering: ${filteredByBlockUsers.length} posts`);
+
         // ✅ Apply mode-based filtering
-        const filteredByMode = await filterPostsByMode(imagePosts, currentUserId);
+        const filteredByMode = await filterPostsByMode(filteredByBlockUsers, currentUserId);
         console.log(`📋 [loadPosts] After mode filtering: ${filteredByMode.length} posts`);
 
         // Transform API data to match component format
@@ -457,6 +491,7 @@ export default function HomeScreen() {
   const handleViewDetail = (post: any) => {
     setSelectedPost({
       id: post.id,
+      userId: post.userId, // Add userId for follow functionality
       author: post.userName,
       avatar: post.userAvatar || "https://i.pravatar.cc/150?img=5",
       timeAgo: post.postTime,
@@ -513,10 +548,16 @@ export default function HomeScreen() {
 
       console.log(`📋 Filter - Filtered ${imageFilteredPosts.length} image posts from ${filteredPosts.length} filtered posts`);
 
-      // ✅ Apply mode-based filtering to filtered posts
+      // ✅ Get current user and blocked users for filtering
       const currentUser = await cacheService.getUserData();
       const currentUserId = currentUser?.id;
-      const modeFilteredPosts = await filterPostsByMode(imageFilteredPosts, currentUserId);
+      
+      // ✅ Apply blocked users filtering
+      const filteredByBlockUsers = await filterPostsByBlockUser(imageFilteredPosts, blockedUserIds);
+      console.log(`📋 Filter - After blocked users filtering: ${filteredByBlockUsers.length} posts`);
+
+      // ✅ Apply mode-based filtering to filtered posts
+      const modeFilteredPosts = await filterPostsByMode(filteredByBlockUsers, currentUserId);
       console.log(`📋 Filter - After mode filtering: ${modeFilteredPosts.length} posts`);
 
       // Cập nhật posts với kết quả filter từ API
@@ -617,6 +658,38 @@ export default function HomeScreen() {
     console.log('📝 [Home] handleShowPostDetailFromProfile called with:', post);
     setSelectedPost(post);
     setShowPostDetail(true);
+  };
+
+  const handleBlockUser = async (userId: number, userName: string) => {
+    console.log('🚫 [Home] handleBlockUser called:', { userId, userName });
+    
+    try {
+      const currentUser = await cacheService.getUserData();
+      if (!currentUser?.id) {
+        console.warn('🚫 [Home] No current user found');
+        return;
+      }
+
+      // Block user via API
+      await blockUser(Number(currentUser.id), userId);
+      console.log('🚫 [Home] User blocked successfully');
+      
+      // ✅ Update blocked users list
+      const updatedBlockedIds = await getBlockedUsers(Number(currentUser.id));
+      setBlockedUserIds(updatedBlockedIds);
+      console.log('🚫 [Home] Updated blocked users list:', updatedBlockedIds);
+      
+      // ✅ Remove posts from blocked user immediately from current posts
+      setPosts(prev => {
+        const filteredPosts = prev.filter(post => Number(post.userId) !== userId);
+        console.log(`🚫 [Home] Removed ${prev.length - filteredPosts.length} posts from blocked user`);
+        return filteredPosts;
+      });
+      
+      console.log('🚫 [Home] Successfully blocked user and removed their posts:', { userId, userName });
+    } catch (error) {
+      console.error('❌ [Home] Error blocking user:', error);
+    }
   };
 
   return (
@@ -751,11 +824,11 @@ export default function HomeScreen() {
                 position: 'absolute',
                 top: -2,
                 right: -2,
-                minWidth: 14,
+                minWidth: 16,
                 borderRadius: 15, // Giảm từ 10 về 8
                 ...Platform.select({
                   ios: {
-                    height: 18,
+                    height: 16,
                     paddingHorizontal: 4,
                     justifyContent: 'center',
                     alignItems: 'center',
@@ -925,6 +998,7 @@ export default function HomeScreen() {
             tags={post.tags}
             likes={post.likes}
             comments={post.comments}
+            currentUserId={meId || undefined} // ✅ Pass current user ID
             onComment={() => console.log('Comment pressed for post', post.id)}
             onMessage={() => console.log('Message pressed for post', post.id)}
             onShare={() => console.log('Share pressed for post', post.id)}
@@ -932,6 +1006,7 @@ export default function HomeScreen() {
             onViewDetail={() => handleViewDetail(post)}
             onShowDetail={() => handleViewDetail(post)}
             onUserPress={handleUserPress}
+            onBlockUser={handleBlockUser} // ✅ Added block user callback
           />
         ))}
       </ScrollView>
@@ -1210,6 +1285,7 @@ export default function HomeScreen() {
         visible={showFilterModal}
         onClose={() => setShowFilterModal(false)}
         onApplyFilter={handleApplyFilter}
+        blockedUserIds={blockedUserIds}
       />
 
       {/* Search Results Screen */}
@@ -1217,6 +1293,7 @@ export default function HomeScreen() {
         visible={showSearchResults}
         onClose={() => setShowSearchResults(false)}
         initialSearchText={searchText}
+        blockedUserIds={blockedUserIds}
       />
 
       {/* User Profile Screen */}

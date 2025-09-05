@@ -23,6 +23,7 @@ import {
 import { WebView } from 'react-native-webview';
 import SharePostModal from '../../../components/SharePostModal';
 import UserProfileScreen from '../../../components/UserProfileScreen';
+import { getUserProfileSimple } from '../../../services/api.service';
 import * as apivideo from '../../../services/apivideo';
 import cacheService from '../../../services/cache.service';
 import CommentUI, { Comment } from './CommentUI';
@@ -32,11 +33,12 @@ export default function VideoScreen() {
   const colorScheme = useColorScheme();
   const [searchVisible, setSearchVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [recentSearches, setRecentSearches] = useState<string[]>(['kỹ thuật bóng đá','tennis cơ bản','pickleball','slam dunk','cầu lông viet nam']);
-  const [trending, setTrending] = useState<string[]>(['kỹ thuật bóng đá','tennis cơ bản','pickleball','slam dunk','cầu lông việt nam']);
+  const [recentSearches, setRecentSearches] = useState<string[]>(['kỹ thuật bóng đá', 'tennis cơ bản', 'pickleball', 'slam dunk', 'cầu lông viet nam']);
+  const [trending, setTrending] = useState<string[]>(['kỹ thuật bóng đá', 'tennis cơ bản', 'pickleball', 'slam dunk', 'cầu lông việt nam']);
   const {
     currentVideo,
     currentVideoIndex,
+    initialLoading,
     isLiked,
     isFollowing,
     isPlaying,
@@ -69,14 +71,14 @@ export default function VideoScreen() {
       const uid = user?.id != null ? Number(user.id) : undefined;
       const name = user?.name ?? 'Người dùng';
       const avatar = typeof user?.avatar === 'string' ? user.avatar : undefined;
-      
+
       if (!uid) {
         console.warn('No user ID provided for profile');
         return;
       }
-      
+
       console.log('🔍 [Video] Opening user profile for:', { uid, name, avatar });
-      
+
       // Show loading state
       setSelectedUser({
         Id: uid,
@@ -87,27 +89,31 @@ export default function VideoScreen() {
         _count: { posts: 0, followers: 0, following: 0 }
       });
       setShowUserProfile(true);
-      
+
       // Load full user profile with statistics
       const me = await cacheService.getUserData();
       const requesterId = me?.id != null ? Number(me.id) : undefined;
-      
-      const prof = await apivideo.getUserProfile(uid, requesterId);
-      
-      if (prof) {
+
+      // ✅ Use getUserProfileSimple to get complete post count (image + video)
+      const profileResponse = await getUserProfileSimple(uid);
+
+      if (profileResponse.success && profileResponse.data) {
+        const profileData = profileResponse.data;
+
         const transformedUser = {
-          Id: prof.id || uid,
-          Fullname: prof.name || name,
-          User_name: prof.name || name,
-          Avatar: prof.avatar || avatar,
-          Story: prof.story || '',
+          Id: profileData.Id || uid,
+          Fullname: profileData.Fullname || name,
+          User_name: profileData.User_name || name,
+          Avatar: profileData.Avatar || avatar,
+          Story: profileData.Story || '',
           _count: {
-            posts: prof.videos?.length || 0,
-            followers: prof.followerCount || 0,
-            following: prof.followingCount || 0,
+            posts: profileData._count?.posts || 0, // ✅ Now includes both image and video posts
+            followers: profileData._count?.followers || 0,
+            following: profileData._count?.following || 0,
           },
         };
-        
+
+        console.log('📊 [Video] Complete user profile loaded:', transformedUser);
         setSelectedUser(transformedUser);
       }
     } catch (error) {
@@ -184,16 +190,16 @@ export default function VideoScreen() {
   const [mutualLoading, setMutualLoading] = useState(false);
   const [postDescription, setPostDescription] = useState('');
   const [customTag, setCustomTag] = useState('');
-  const [tags, setTags] = useState<string[]>(['Bóng đá','Basketball','Tennis','Cầu lông','Pickleball','Bóng chuyền','Bóng bàn']);
+  const [tags, setTags] = useState<string[]>(['Bóng đá', 'Basketball', 'Tennis', 'Cầu lông', 'Pickleball', 'Bóng chuyền', 'Bóng bàn']);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [selectedPrivacy, setSelectedPrivacy] = useState<'public'|'friends'|'private'>('public');
+  const [selectedPrivacy, setSelectedPrivacy] = useState<'public' | 'friends' | 'private'>('public');
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
   const [selectedVideoName, setSelectedVideoName] = useState<string | null>(null);
   const [selectedVideoUri, setSelectedVideoUri] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [myUserId, setMyUserId] = useState<number | undefined>(undefined);
-  
+
   // ✅ User Profile Modal states
   const [showUserProfile, setShowUserProfile] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
@@ -213,7 +219,7 @@ export default function VideoScreen() {
   const handlePickVideo = async () => {
     // When picking a video on iOS, try to ensure the picked file is an .mp4
     // (use ffmpeg-kit if available, otherwise fallback to copy+rename).
-  const convertToMp4IfNeeded = async (uri: string | undefined, filename?: string, resolvedLocalUri?: string) => {
+    const convertToMp4IfNeeded = async (uri: string | undefined, filename?: string, resolvedLocalUri?: string) => {
       try {
         if (!uri) return uri;
         // lazy require to avoid hard native dependency if not installed
@@ -236,15 +242,15 @@ export default function VideoScreen() {
         if (lower.endsWith('.mp4')) return uri;
 
         const cacheDir = FileSystem.cacheDirectory || FileSystem.documentDirectory || '';
-  const safeUri = String(uri || '');
-  const base = (filename || safeUri.split('/').pop() || 'video').replace(/\.[^/.]+$/, '');
+        const safeUri = String(uri || '');
+        const base = (filename || safeUri.split('/').pop() || 'video').replace(/\.[^/.]+$/, '');
         const out = `${cacheDir}${base}-${Date.now()}.mp4`;
 
-  // NOTE: ffmpeg-kit native conversion is intentionally omitted here to avoid
-  // requiring a native dependency at runtime which can crash on devices
-  // where the native module isn't installed. If you want real transcoding
-  // on-device, install and configure `ffmpeg-kit-react-native` and add a
-  // guarded dynamic import here.
+        // NOTE: ffmpeg-kit native conversion is intentionally omitted here to avoid
+        // requiring a native dependency at runtime which can crash on devices
+        // where the native module isn't installed. If you want real transcoding
+        // on-device, install and configure `ffmpeg-kit-react-native` and add a
+        // guarded dynamic import here.
 
         // Fallback: copy the picked file to cache and rename extension to .mp4
         try {
@@ -266,15 +272,15 @@ export default function VideoScreen() {
       }
     };
 
-  setIsPicking(true);
-  try {
-  // clear current selection briefly to ensure picker can be opened again
-  // (helps on iOS where reopening picker immediately can fail)
-  setSelectedVideoId(null);
-  setSelectedVideoUri(null);
-  setSelectedVideoName(null);
-  // small delay to allow UI state to settle before opening native picker
-  await new Promise(res => setTimeout(res, 200));
+    setIsPicking(true);
+    try {
+      // clear current selection briefly to ensure picker can be opened again
+      // (helps on iOS where reopening picker immediately can fail)
+      setSelectedVideoId(null);
+      setSelectedVideoUri(null);
+      setSelectedVideoName(null);
+      // small delay to allow UI state to settle before opening native picker
+      await new Promise(res => setTimeout(res, 200));
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert('Quyền truy cập', 'Ứng dụng cần quyền truy cập thư viện để chọn video.');
@@ -360,33 +366,33 @@ export default function VideoScreen() {
         }
       }
 
-  // Attempt to convert to mp4 on iOS (or at least copy/rename)
-  const nameGuess = asset.fileName || asset.uri.split('/').pop() || 'video';
-  const assetId = (asset as any).assetId || (asset as any).id || undefined;
-  // prefer any resolved localUri we obtained from MediaLibrary polling, then asset.localUri, then undefined
-  const resolvedLocal = (typeof resolvedLocalUriFromMedia === 'string' && resolvedLocalUriFromMedia)
-    || (asset as any).localUri
-    || undefined;
-  console.debug('handlePickVideo uris:', { assetUri: asset.uri, resolvedLocal, assetId });
-  const finalUri = await convertToMp4IfNeeded(asset.uri, nameGuess, resolvedLocal);
+      // Attempt to convert to mp4 on iOS (or at least copy/rename)
+      const nameGuess = asset.fileName || asset.uri.split('/').pop() || 'video';
+      const assetId = (asset as any).assetId || (asset as any).id || undefined;
+      // prefer any resolved localUri we obtained from MediaLibrary polling, then asset.localUri, then undefined
+      const resolvedLocal = (typeof resolvedLocalUriFromMedia === 'string' && resolvedLocalUriFromMedia)
+        || (asset as any).localUri
+        || undefined;
+      console.debug('handlePickVideo uris:', { assetUri: asset.uri, resolvedLocal, assetId });
+      const finalUri = await convertToMp4IfNeeded(asset.uri, nameGuess, resolvedLocal);
 
-  setSelectedVideoId('device');
-  setSelectedVideoUri(finalUri ?? null);
-  const finalName = finalUri ? finalUri.split('/').pop() : (asset.fileName || 'video.mp4');
-  setSelectedVideoName(finalName ?? null);
+      setSelectedVideoId('device');
+      setSelectedVideoUri(finalUri ?? null);
+      const finalName = finalUri ? finalUri.split('/').pop() : (asset.fileName || 'video.mp4');
+      setSelectedVideoName(finalName ?? null);
 
-  // OPTIONAL: enforce maximum duration (disabled by default)
-  // const MAX_DURATION_SECONDS = 300; // e.g. 5 minutes
-  // if (dur && dur > MAX_DURATION_SECONDS) {
-  //   Alert.alert('Lỗi', `Video dài hơn ${MAX_DURATION_SECONDS} giây. Vui lòng chọn video ngắn hơn.`);
-  //   // clear selection
-  //   setSelectedVideoId(null);
-  //   setSelectedVideoUri(null);
-  //   setSelectedVideoName(null);
-  //   setSelectedVideoDuration(null);
-  //   return;
-  // }
-  } catch (e) {
+      // OPTIONAL: enforce maximum duration (disabled by default)
+      // const MAX_DURATION_SECONDS = 300; // e.g. 5 minutes
+      // if (dur && dur > MAX_DURATION_SECONDS) {
+      //   Alert.alert('Lỗi', `Video dài hơn ${MAX_DURATION_SECONDS} giây. Vui lòng chọn video ngắn hơn.`);
+      //   // clear selection
+      //   setSelectedVideoId(null);
+      //   setSelectedVideoUri(null);
+      //   setSelectedVideoName(null);
+      //   setSelectedVideoDuration(null);
+      //   return;
+      // }
+    } catch (e) {
       const err: any = e;
       // log full error to developer console for debugging
       console.warn('handlePickVideo error', err);
@@ -425,7 +431,7 @@ export default function VideoScreen() {
         return;
       }
       const title = postDescription?.trim() || 'Video mới';
-      const content = selectedTags.length ? selectedTags.map(t => `#${t.replace(/\s+/g,'')}`).join(' ') : '';
+      const content = selectedTags.length ? selectedTags.map(t => `#${t.replace(/\s+/g, '')}`).join(' ') : '';
       const mode = selectedPrivacy;
       // determine filename and mime type from selectedVideoName if available
       const name = selectedVideoName || (selectedVideoUri ? selectedVideoUri.split('/').pop() : 'upload.mp4');
@@ -461,9 +467,9 @@ export default function VideoScreen() {
   const handleOpenComments = () => {
     // fetch via hook and open
     (async () => {
-  // call openComments without passing id so the hook uses its current index
-  // (avoids passing a possibly-stale currentVideo prop from the component)
-  const normalized = await openComments();
+      // call openComments without passing id so the hook uses its current index
+      // (avoids passing a possibly-stale currentVideo prop from the component)
+      const normalized = await openComments();
       // openComments now returns normalized array
       const list = Array.isArray(normalized) ? normalized : (comments || []);
       setCommentsList(list as any);
@@ -552,13 +558,13 @@ export default function VideoScreen() {
       }
       await likeComment(id);
     } catch (err: any) {
-      
+
       // Optional: could refetch comments to ensure consistency
     }
   };
 
   const handleReplyComment = (id: string) => {
-    
+
   };
 
   const handleBlockAuthor = async () => {
@@ -610,6 +616,14 @@ export default function VideoScreen() {
 
   const videoHTML = effectiveVideo ? getVideoHTML(effectiveVideo as any) : '';
 
+  if (initialLoading && !effectiveVideo) {
+    return (
+      <View style={styles.container}>
+        <ActivityIndicator style={{ marginTop: 100 }} size="large" color="#4CAF50" />
+        <Text style={styles.errorText}>Đang tải video...</Text>
+      </View>
+    );
+  }
   if (!effectiveVideo) {
     return (
       <View style={styles.container}>
@@ -623,8 +637,8 @@ export default function VideoScreen() {
   const thumbnailSource = thumbError
     ? require('../../../assets/images/partial-react-logo.png')
     : (effectiveVideo.thumbnail
-        ? (typeof effectiveVideo.thumbnail === 'string' ? { uri: effectiveVideo.thumbnail } : effectiveVideo.thumbnail)
-        : require('../../../assets/images/partial-react-logo.png'));
+      ? (typeof effectiveVideo.thumbnail === 'string' ? { uri: effectiveVideo.thumbnail } : effectiveVideo.thumbnail)
+      : require('../../../assets/images/partial-react-logo.png'));
 
   const renderVideoPlayer = () => (
     <View style={styles.videoContainer}>
@@ -635,12 +649,17 @@ export default function VideoScreen() {
         style={styles.videoPlayer}
         allowsInlineMediaPlayback={true}
         mediaPlaybackRequiresUserAction={false}
+        mixedContentMode="always"
+        allowingReadAccessToURL="*"
+        javaScriptEnabled
+        domStorageEnabled
+        thirdPartyCookiesEnabled
         scrollEnabled={false}
         bounces={false}
         showsHorizontalScrollIndicator={false}
         showsVerticalScrollIndicator={false}
         onMessage={onWebViewMessage}
-        onError={(e) => {}}
+        onError={(e) => { }}
       />
     </View>
   );
@@ -695,21 +714,21 @@ export default function VideoScreen() {
   const renderActionButtons = () => (
     <View style={styles.actionButtonsContainer}>
       <TouchableOpacity style={styles.actionButton} onPress={toggleLike} activeOpacity={0.8}>
-         <View style={[styles.iconCircle, isLiked && styles.iconCircleActive]}>
-           <Ionicons
-             name={isLiked ? "heart" : "heart-outline"}
-             size={26}
-             color={isLiked ? "#FF3040" : "white"}
-           />
-         </View>
-         <Text style={styles.actionButtonText}>{likeCount}</Text>
-       </TouchableOpacity>
+        <View style={[styles.iconCircle, isLiked && styles.iconCircleActive]}>
+          <Ionicons
+            name={isLiked ? "heart" : "heart-outline"}
+            size={26}
+            color={isLiked ? "#FF3040" : "white"}
+          />
+        </View>
+        <Text style={styles.actionButtonText}>{likeCount}</Text>
+      </TouchableOpacity>
 
       <TouchableOpacity style={styles.actionButton} onPress={handleOpenComments}>
         <View style={styles.iconCircle}>
           <Ionicons name="chatbubble-outline" size={26} color="white" />
         </View>
-  <Text style={styles.actionButtonText}>{commentCount}</Text>
+        <Text style={styles.actionButtonText}>{commentCount}</Text>
       </TouchableOpacity>
 
       <TouchableOpacity style={styles.actionButton} onPress={openShareModal}>
@@ -718,7 +737,7 @@ export default function VideoScreen() {
         </View>
       </TouchableOpacity>
 
-  <TouchableOpacity style={styles.actionButton} onPress={() => setMoreVisible(true)}>
+      <TouchableOpacity style={styles.actionButton} onPress={() => setMoreVisible(true)}>
         <View style={styles.iconCircle}>
           <Ionicons name="ellipsis-vertical" size={20} color="white" />
         </View>
@@ -727,21 +746,31 @@ export default function VideoScreen() {
   );
 
   const openShareModal = async () => {
-    // show modal immediately, generate thumbnail in background
+    // show modal immediately
     setShareVisible(true);
     setVideoThumbUri(null);
     setThumbError(false);
+
+    // On Android, skip client-side thumbnail generation to avoid native crashes
+    // if (Platform.OS === 'android') {
+    //   const serverThumb = (effectiveVideo as any)?.thumbnail;
+    //   if (typeof serverThumb === 'string' && serverThumb) {
+    //     setVideoThumbUri(serverThumb);
+    //   }
+    // } else {
+    // iOS: try generating a 1s thumbnail
     try {
-      // try several possible video url fields from the video object
-      const videoUri =
-        currentVideo?.videoUrl;
-      if (!videoUri) return;
-      const { uri } = await VideoThumbnails.getThumbnailAsync(videoUri, { time: 1000 });
-      setVideoThumbUri(uri);
+      const videoUri = (effectiveVideo as any)?.videoUrl ?? currentVideo?.videoUrl;
+      if (videoUri) {
+        const { uri } = await VideoThumbnails.getThumbnailAsync(videoUri, { time: 1000 });
+        setVideoThumbUri(uri);
+      }
     } catch (err) {
       console.warn('generate video thumbnail failed', err);
       setThumbError(true);
     }
+    // }
+
     // fetch mutual-following users (limit 2) for share recipients
     try {
       const u = myUserId;
@@ -825,7 +854,7 @@ export default function VideoScreen() {
                   <View style={styles.videoPickIconWrap}>
                     <Ionicons name="videocam" size={20} color="#fff" />
                   </View>
-                  <View style={{flex:1}}>
+                  <View style={{ flex: 1 }}>
                     <Text style={styles.videoPickTitle}>{selectedVideoName ?? 'Chọn video từ thiết bị'}</Text>
                   </View>
                 </Pressable>
@@ -859,10 +888,10 @@ export default function VideoScreen() {
                     placeholderTextColor="#9aa0a6"
                     value={customTag}
                     onChangeText={setCustomTag}
-                    style={[styles.input,{flex:1}]}
+                    style={[styles.input, { flex: 1 }]}
                     editable={!isUploading}
                   />
-                  <TouchableOpacity style={styles.addTagBtn} onPress={() => { if(customTag.trim() && !isUploading){ const t = customTag.trim(); setTags(prev => prev.includes(t) ? prev : [t, ...prev]); setCustomTag(''); } }} disabled={isUploading}>
+                  <TouchableOpacity style={styles.addTagBtn} onPress={() => { if (customTag.trim() && !isUploading) { const t = customTag.trim(); setTags(prev => prev.includes(t) ? prev : [t, ...prev]); setCustomTag(''); } }} disabled={isUploading}>
                     <Text style={styles.addTagBtnText}>Thêm</Text>
                   </TouchableOpacity>
                 </View>
@@ -872,15 +901,15 @@ export default function VideoScreen() {
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>Quyền riêng tư</Text>
                 {[
-                  {key:'public', title:'Công khai', desc:'Mọi người có thể xem'},
-                  {key:'friends', title:'Bạn bè', desc:'Chỉ bạn bè có thể xem'},
-                  {key:'private', title:'Riêng tư', desc:'Chỉ mình bạn có thể xem'},
+                  { key: 'public', title: 'Công khai', desc: 'Mọi người có thể xem' },
+                  { key: 'friends', title: 'Bạn bè', desc: 'Chỉ bạn bè có thể xem' },
+                  { key: 'private', title: 'Riêng tư', desc: 'Chỉ mình bạn có thể xem' },
                 ].map(opt => (
-                  <Pressable key={opt.key} onPress={() => !isUploading && setSelectedPrivacy(opt.key as any)} style={[styles.privacyRow, selectedPrivacy===opt.key && styles.privacySelected]} disabled={isUploading}>
-                    <View style={styles.privacyRadio}> 
-                      {selectedPrivacy===opt.key ? <View style={styles.radioDot}/> : null}
+                  <Pressable key={opt.key} onPress={() => !isUploading && setSelectedPrivacy(opt.key as any)} style={[styles.privacyRow, selectedPrivacy === opt.key && styles.privacySelected]} disabled={isUploading}>
+                    <View style={styles.privacyRadio}>
+                      {selectedPrivacy === opt.key ? <View style={styles.radioDot} /> : null}
                     </View>
-                    <View style={{flex:1}}>
+                    <View style={{ flex: 1 }}>
                       <Text style={styles.privacyTitle}>{opt.title}</Text>
                       <Text style={styles.privacyDesc}>{opt.desc}</Text>
                     </View>
@@ -937,12 +966,12 @@ export default function VideoScreen() {
           title: (currentVideo as any)?.description ?? (currentVideo as any)?.Title ?? 'Video thể thao',
           author: currentVideo?.user?.name ?? 'Người dùng',
           avatar: currentVideo?.user?.avatar ?? thumbnailSource?.uri ?? '',
-          image: videoThumbUri ?? undefined,
+          image: videoThumbUri ?? (typeof (effectiveVideo as any)?.thumbnail === 'string' ? (effectiveVideo as any).thumbnail : undefined),
           videoUrl: (currentVideo as any)?.videoUrl ?? (currentVideo as any)?.Video ?? undefined,
           postType: 'video',
         }}
       />
-      
+
 
       {/* More modal */}
       <Modal visible={moreVisible} transparent animationType="fade" onRequestClose={() => setMoreVisible(false)}>
@@ -1003,7 +1032,7 @@ export default function VideoScreen() {
 
             <Pressable style={styles.blockAction} onPress={handleBlockAuthor}>
               <View style={styles.blockInner}>
-                <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)', marginRight: 10 }] }>
+                <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)', marginRight: 10 }]}>
                   <Ionicons name="close-circle" size={20} color="#FF3040" />
                 </View>
                 <Text style={styles.blockTitle}>Chặn trang này</Text>
@@ -1351,23 +1380,23 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(0,0,0,0.06)',
     backgroundColor: '#fff',
   },
-  
+
   shareHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  
+
   shareTitle: {
     color: '#1f2937',
     fontSize: 18,
     fontWeight: '700',
   },
-  
+
   closeButton: {
     padding: 4,
   },
-  
+
   closeButtonContainer: {
     width: 32,
     height: 32,
@@ -1376,15 +1405,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  
-  videoPreviewContainer: { 
-    flexDirection: 'row', 
-    padding: 16, 
-    borderBottomWidth: StyleSheet.hairlineWidth, 
+
+  videoPreviewContainer: {
+    flexDirection: 'row',
+    padding: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: 'rgba(0,0,0,0.08)',
     backgroundColor: '#fff',
   },
-  
+
   videoThumbnailContainer: {
     position: 'relative',
     width: 120,
@@ -1404,13 +1433,13 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  
+
   videoThumbnail: {
     width: '100%',
     height: '100%',
     backgroundColor: '#f0f0f0',
   },
-  
+
   playIconOverlay: {
     position: 'absolute',
     top: '50%',
@@ -1424,14 +1453,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  
+
   videoInfo: {
     flex: 1,
     marginLeft: 16,
     justifyContent: 'flex-start',
     paddingVertical: 4,
   },
-  
+
   videoTitle: {
     color: '#1f2937',
     fontSize: 16,
@@ -1439,57 +1468,57 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     lineHeight: 22,
   },
-  
+
   videoAuthorRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 8,
   },
-  
+
   videoAuthor: {
     color: '#6b7280',
     fontSize: 14,
     marginLeft: 6,
     fontWeight: '500',
   },
-  
+
   videoStatsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
   },
-  
+
   videoStat: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  
+
   videoStatText: {
     color: '#6b7280',
     fontSize: 13,
     fontWeight: '500',
   },
-  
+
   shareSection: {
     flex: 1,
     paddingHorizontal: 20,
     paddingTop: 16,
     backgroundColor: '#fff',
   },
-  
+
   sectionTitle: {
     color: '#1f2937',
     fontSize: 18,
     fontWeight: '700',
     marginBottom: 16,
   },
-  
+
   usersList: {
     flex: 1,
     paddingBottom: 20,
   },
-  
+
   // New improved user card styles
   userCard: {
     flexDirection: 'row',
@@ -1513,7 +1542,7 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  
+
   userCardSelected: {
     backgroundColor: '#f0fdf4',
     borderColor: '#34a853',
@@ -1530,7 +1559,7 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  
+
   shareUserAvatar: {
     width: 48,
     height: 48,
@@ -1543,49 +1572,49 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  
+
   shareUserAvatarSelected: {
     borderColor: '#34a853',
     backgroundColor: '#dcfce7',
   },
-  
+
   avatarImage: {
     width: 44,
     height: 44,
     borderRadius: 22,
   },
-  
+
   userAvatarText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '700',
   },
-  
+
   userAvatarTextSelected: {
     color: '#166534',
   },
-  
+
   userInfo: {
     marginLeft: 12,
     flex: 1,
   },
-  
+
   shareUserName: {
     color: '#1f2937',
     fontSize: 16,
     fontWeight: '600',
     marginBottom: 2,
   },
-  
+
   shareUserNameSelected: {
     color: '#166534',
   },
-  
+
   userStatus: {
     fontSize: 13,
     color: '#6b7280',
   },
-  
+
   checkboxContainer: {
     width: 24,
     height: 24,
@@ -1596,12 +1625,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: 'transparent',
   },
-  
+
   checkboxSelected: {
     backgroundColor: '#34a853',
     borderColor: '#34a853',
   },
-  
+
   // Loading state styles
   loadingContainer: {
     flexDirection: 'row',
@@ -1609,13 +1638,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 20,
   },
-  
+
   loadingText: {
     marginLeft: 12,
     fontSize: 14,
     color: '#6b7280',
   },
-  
+
   // Empty state styles
   emptyContainer: {
     alignItems: 'center',
@@ -1623,7 +1652,7 @@ const styles = StyleSheet.create({
     paddingVertical: 40,
     paddingHorizontal: 20,
   },
-  
+
   emptyText: {
     fontSize: 16,
     color: '#374151',
@@ -1631,7 +1660,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
     textAlign: 'center',
   },
-  
+
   emptySubtext: {
     fontSize: 14,
     color: '#6b7280',
@@ -1639,14 +1668,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
   },
-  
+
   shareActions: {
     padding: 16,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(0,0,0,0.06)',
     backgroundColor: '#fafafa',
   },
-  
+
   selectedUsersPreview: {
     backgroundColor: '#dcfce7',
     paddingHorizontal: 12,
@@ -1655,13 +1684,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     alignItems: 'center',
   },
-  
+
   selectedUsersText: {
     color: '#166534',
     fontSize: 14,
     fontWeight: '600',
   },
-  
+
   shareButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1683,7 +1712,7 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  
+
   shareButtonDisabled: {
     backgroundColor: '#f3f4f6',
     ...Platform.select({
@@ -1698,13 +1727,13 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  
+
   shareButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '700',
   },
-  
+
   shareButtonTextDisabled: {
     color: '#9ca3af',
   },
@@ -1820,29 +1849,29 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     overflow: 'hidden',
   },
-   iconCircle: {
-     width: 56,
-     height: 56,
-     borderRadius: 28,
-     backgroundColor: 'rgba(255,255,255,0.08)',
-     justifyContent: 'center',
-     alignItems: 'center',
-     overflow: 'hidden',
-     ...Platform.select({
-       ios: {
-         shadowColor: '#000',
-         shadowOffset: { width: 0, height: 2 },
-         shadowOpacity: 0.25,
-         shadowRadius: 3,
-       },
-       android: {
-         elevation: 0,
-       },
-     }),
-   },
-   iconCircleActive: {
-     backgroundColor: 'rgba(255,48,64,0.16)',
-   },
+  iconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 3,
+      },
+      android: {
+        elevation: 0,
+      },
+    }),
+  },
+  iconCircleActive: {
+    backgroundColor: 'rgba(255,48,64,0.16)',
+  },
   actionButtonText: {
     color: 'white',
     fontSize: 12,
@@ -1992,9 +2021,9 @@ const styles = StyleSheet.create({
     color: '#111',
   },
   topNavActions: {
-  position: 'absolute',
-  right: 14,
-  top: Platform.OS === 'ios' ? 92 : 46,
+    position: 'absolute',
+    right: 14,
+    top: Platform.OS === 'ios' ? 92 : 46,
   },
   searchSheet: {
     backgroundColor: '#fff',

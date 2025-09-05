@@ -5,6 +5,7 @@ import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
 export const API_BASE_URL = 'http://192.168.1.29:3000'; // For Android emulator
+
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
@@ -1179,8 +1180,8 @@ export function normalizeRawMessage(raw: any): ChatMessage {
   const receiverId = Number(raw.Receiver_id ?? raw.receiverId ?? raw.receiver?.Id ?? raw.receiver?.id ?? 0);
   const content = raw.Content ?? raw.content ?? raw.Message ?? '';
   const createdAt = raw.CreateAt ?? raw.createdAt ?? raw.Create_at ?? raw.CreateAt ?? '';
-  const sender = raw.sender ? { Id: Number(raw.sender.Id ?? raw.sender.id ?? raw.senderId ?? 0), User_name: raw.sender.User_name ?? raw.sender.username ?? raw.sender.UserName ?? '', Avatar: raw.sender.Avatar ?? raw.sender.avatar ?? '' } : undefined;
-  const receiver = raw.receiver ? { Id: Number(raw.receiver.Id ?? raw.receiver.id ?? raw.receiverId ?? 0), User_name: raw.receiver.User_name ?? raw.receiver.username ?? raw.receiver.UserName ?? '', Avatar: raw.receiver.Avatar ?? raw.receiver.avatar ?? '' } : undefined;
+  const sender = raw.sender ? { Id: Number(raw.sender.Id ?? raw.sender.id ?? raw.senderId ?? 0), User_name: raw.sender.User_name ?? raw.sender.username ?? raw.sender.UserName ?? '', Avatar: raw.sender.Avatar ? API_BASE_URL + raw.sender.Avatar : (raw.sender.avatar ? API_BASE_URL + raw.sender.avatar : '') } : undefined;
+  const receiver = raw.receiver ? { Id: Number(raw.receiver.Id ?? raw.receiver.id ?? raw.receiverId ?? 0), User_name: raw.receiver.User_name ?? raw.receiver.username ?? raw.receiver.UserName ?? '', Avatar: raw.receiver.Avatar ? API_BASE_URL + raw.receiver.Avatar : (raw.receiver.avatar ? API_BASE_URL + raw.receiver.avatar : '') } : undefined;
   return {
     id,
     content,
@@ -1302,6 +1303,7 @@ export const updateMessageStatus = async (userId: number, otherId: number): Prom
 export const getUserInfo = async (userId: number): Promise<UserInfo | null> => {
   try {
     const response = await api.get(`/chat/user-info`, { params: { userId } });
+    response.data.Avatar = API_BASE_URL + response.data.Avatar;
     return response.data as UserInfo;
   } catch (error) {
     console.error('Failed to get user info:', error);
@@ -1717,6 +1719,32 @@ export const searchUsers = async (query: string, limit: number = 20): Promise<an
     return result.success ? result.data : [];
   } catch (error) {
     console.error('Failed to search users:', error);
+    return [];
+  }
+};
+
+// Get list of blocked users
+export const getBlockedUsers = async (userId: number): Promise<number[]> => {
+  try {
+    console.log('🚫 [API] Getting blocked users for userId:', userId);
+    const response = await api.get(`/video/blocked/${userId}`);
+    
+    console.log('🚫 [API] getBlockedUsers response:', response.data);
+    
+    if (response.data && response.data.success && response.data.data) {
+      const blockedIds = response.data.data;
+      console.log('✅ [API] Found blocked users:', blockedIds);
+      return Array.isArray(blockedIds) ? blockedIds : [];
+    }
+    
+    return [];
+  } catch (error: any) {
+    console.error('❌ [API] getBlockedUsers error:', error);
+    console.error('❌ [API] Error details:', {
+      message: error?.message,
+      status: error?.response?.status,
+      data: error?.response?.data
+    });
     return [];
   }
 };
