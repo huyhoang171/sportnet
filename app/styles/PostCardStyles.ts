@@ -79,6 +79,11 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     marginRight: 8, // Đảm bảo khoảng cách với phần bên phải
+    minWidth: 0, // Cho phép flex item shrink
+  },
+  userNameContainer: {
+    flex: 1,
+    minWidth: 0, // Cho phép text truncate
   },
   smallAvatar: {
     width: 40,
@@ -89,6 +94,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 8,
     overflow: 'hidden',
+    flexShrink: 0, // Avatar không được co lại
   },
   smallAvatarText: {
     color: 'white',

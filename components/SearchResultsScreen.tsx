@@ -33,6 +33,7 @@ interface SearchResultsScreenProps {
   visible: boolean;
   onClose: () => void;
   initialSearchText?: string;
+  blockedUserIds?: number[]; // ✅ Add blocked users prop
 }
 
 type TabType = 'all' | 'posts' | 'people';
@@ -46,7 +47,8 @@ interface TabItem {
 const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
   visible,
   onClose,
-  initialSearchText = ''
+  initialSearchText = '',
+  blockedUserIds = [] // ✅ Add blocked users with default empty array
 }) => {
   const [searchText, setSearchText] = useState(initialSearchText);
   const [activeTab, setActiveTab] = useState<TabType>('all');
@@ -92,6 +94,45 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
     }
   }, [visible]);
 
+  // ✅ Function để lọc posts từ users bị chặn
+  const filterPostsByBlockedUsers = (posts: any[]): any[] => {
+    if (!blockedUserIds || blockedUserIds.length === 0) return posts;
+
+    return posts.filter(post => {
+      const postAuthorId = post.Id_account || post.User_id || post.account?.Id;
+      const isBlocked = blockedUserIds.includes(Number(postAuthorId));
+      
+      if (isBlocked) {
+        console.log('🚫 [SearchResults] Filtering out post from blocked user:', {
+          postId: post.Id,
+          title: post.Title,
+          authorId: postAuthorId
+        });
+      }
+      
+      return !isBlocked;
+    });
+  };
+
+  // ✅ Function để lọc users bị chặn
+  const filterBlockedUsers = (users: any[]): any[] => {
+    if (!blockedUserIds || blockedUserIds.length === 0) return users;
+
+    return users.filter(user => {
+      const userId = user.Id || user.id;
+      const isBlocked = blockedUserIds.includes(Number(userId));
+      
+      if (isBlocked) {
+        console.log('🚫 [SearchResults] Filtering out blocked user:', {
+          userId,
+          name: user.Fullname || user.User_name
+        });
+      }
+      
+      return !isBlocked;
+    });
+  };
+
   const performSearch = async (query: string) => {
     if (!query.trim()) {
       setSearchResults({ posts: [], users: [], userPosts: [] });
@@ -105,11 +146,27 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
     try {
       if (activeTab === 'all') {
         const result = await searchAll(query, 10, 10);
+        
+        // ✅ Apply blocked user filtering
+        const filteredPosts = filterPostsByBlockedUsers(Array.isArray(result.posts) ? result.posts : []);
+        const filteredUsers = filterBlockedUsers(Array.isArray(result.users) ? result.users : []);
+        const filteredUserPosts = filterPostsByBlockedUsers(Array.isArray(result.userPosts) ? result.userPosts : []);
+        
         const newResults = {
-          posts: Array.isArray(result.posts) ? result.posts : [],
-          users: Array.isArray(result.users) ? result.users : [],
-          userPosts: Array.isArray(result.userPosts) ? result.userPosts : [],
+          posts: filteredPosts,
+          users: filteredUsers,
+          userPosts: filteredUserPosts,
         };
+        
+        console.log('🔍 [SearchResults] Filtered search results:', {
+          originalPosts: (Array.isArray(result.posts) ? result.posts : []).length,
+          filteredPosts: filteredPosts.length,
+          originalUsers: (Array.isArray(result.users) ? result.users : []).length,
+          filteredUsers: filteredUsers.length,
+          originalUserPosts: (Array.isArray(result.userPosts) ? result.userPosts : []).length,
+          filteredUserPosts: filteredUserPosts.length,
+        });
+        
         setSearchResults(newResults);
         
         // Kiểm tra follow status cho users
@@ -118,21 +175,34 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
         }
       } else if (activeTab === 'posts') {
         const posts = await searchPosts(query, 20);
+        const filteredPosts = filterPostsByBlockedUsers(Array.isArray(posts) ? posts : []);
+        
+        console.log('🔍 [SearchResults] Filtered posts search:', {
+          original: (Array.isArray(posts) ? posts : []).length,
+          filtered: filteredPosts.length,
+        });
+        
         setSearchResults(prev => ({ 
           ...prev, 
-          posts: Array.isArray(posts) ? posts : [] 
+          posts: filteredPosts
         }));
       } else if (activeTab === 'people') {
         const users = await searchUsers(query, 20);
-        const usersArray = Array.isArray(users) ? users : [];
+        const filteredUsers = filterBlockedUsers(Array.isArray(users) ? users : []);
+        
+        console.log('🔍 [SearchResults] Filtered users search:', {
+          original: (Array.isArray(users) ? users : []).length,
+          filtered: filteredUsers.length,
+        });
+        
         setSearchResults(prev => ({ 
           ...prev, 
-          users: usersArray
+          users: filteredUsers
         }));
         
         // Kiểm tra follow status cho users
-        if (usersArray.length > 0) {
-          await checkFollowStatuses(usersArray);
+        if (filteredUsers.length > 0) {
+          await checkFollowStatuses(filteredUsers);
         }
       }
     } catch (error) {
@@ -208,6 +278,7 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
     // Chuyển đổi format từ backend sang format PostDetailScreen expects
     const formattedPost = {
       id: post.Id.toString(),
+      userId: post.account?.Id, // Add userId for follow functionality
       author: post.account?.Fullname || post.account?.User_name || 'Unknown',
       avatar: post.account?.Avatar || '',
       timeAgo: formatTimeAgo(post.Time),

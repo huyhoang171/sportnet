@@ -1,11 +1,11 @@
-import { API_BASE_URL } from '@/services/api.service';
 import React from 'react';
 import { Animated, Image, PanResponder } from 'react-native';
 import * as apivideo from '../../../services/apivideo';
 import cacheService from '../../../services/cache.service';
+import {API_BASE_URL} from '../../../services/api.service'
+
 // Import the VideoItem type from the local data file
 import { VideoItem } from './data';
-
 
 // WebView type is optional here; use any to avoid bundling type dependency
 type WebViewType = any;

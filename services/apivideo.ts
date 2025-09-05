@@ -1,6 +1,7 @@
-import { API_BASE_URL } from '@/services/api.service';
 import axios from 'axios';
 import { VideoItem } from '../app/(tabs)/video/data';
+import {API_BASE_URL} from './api.service'
+
 
 
 const client = axios.create({

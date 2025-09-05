@@ -264,6 +264,7 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
           // Transform post data for PostDetailScreen
           const transformedPost = {
             id: post.Id.toString(),
+            userId: post.account?.Id, // Add userId for follow functionality
             author: post.account?.Fullname || post.account?.User_name || 'Unknown User',
             avatar: post.account?.Avatar ? getFullUrl(post.account.Avatar) : 'https://i.pravatar.cc/150?img=1',
             timeAgo: formatTimeAgo(post.Time),
