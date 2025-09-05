@@ -734,6 +734,7 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
             onViewDetail={() => {
               const postForDetail = {
                 id: item.id,
+                userId: item.userId, // Add userId for follow functionality
                 author: item.userName,
                 avatar: item.userAvatar || 'https://i.pravatar.cc/150?img=1',
                 timeAgo: item.postTime,

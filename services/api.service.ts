@@ -4,7 +4,8 @@ import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý asse
 import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
-export const API_BASE_URL = 'http://192.168.1.38:3000'; // For Android emulator
+export const API_BASE_URL = 'http://192.168.1.29:3000'; // For Android emulator
+
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
@@ -1718,6 +1719,32 @@ export const searchUsers = async (query: string, limit: number = 20): Promise<an
     return result.success ? result.data : [];
   } catch (error) {
     console.error('Failed to search users:', error);
+    return [];
+  }
+};
+
+// Get list of blocked users
+export const getBlockedUsers = async (userId: number): Promise<number[]> => {
+  try {
+    console.log('🚫 [API] Getting blocked users for userId:', userId);
+    const response = await api.get(`/video/blocked/${userId}`);
+    
+    console.log('🚫 [API] getBlockedUsers response:', response.data);
+    
+    if (response.data && response.data.success && response.data.data) {
+      const blockedIds = response.data.data;
+      console.log('✅ [API] Found blocked users:', blockedIds);
+      return Array.isArray(blockedIds) ? blockedIds : [];
+    }
+    
+    return [];
+  } catch (error: any) {
+    console.error('❌ [API] getBlockedUsers error:', error);
+    console.error('❌ [API] Error details:', {
+      message: error?.message,
+      status: error?.response?.status,
+      data: error?.response?.data
+    });
     return [];
   }
 };

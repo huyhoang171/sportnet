@@ -20,9 +20,9 @@ export const NotificationBadge = ({ style, textStyle, showZero = false }: Notifi
       style={[
         {
           backgroundColor: '#ff3b30',
-          borderRadius: 10,
-          minWidth: 20,
-          height: 20,
+          borderRadius: 12, // Tăng để bo tròn hoàn hảo hơn
+          minWidth: 24,     // Tăng kích thước 
+          height: 24,       // Tăng kích thước
           justifyContent: 'center',
           alignItems: 'center',
           paddingHorizontal: 6,
@@ -37,6 +37,8 @@ export const NotificationBadge = ({ style, textStyle, showZero = false }: Notifi
             fontSize: 12,
             fontWeight: 'bold',
             textAlign: 'center',
+            lineHeight: 16,
+            textAlignVertical: 'center',
           },
           textStyle,
         ]}
