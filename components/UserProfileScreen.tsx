@@ -391,6 +391,8 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
           });
         // }
       } else {
+        // No videos returned from API. Clear the list so the
+        // empty state UI is shown instead of test/mock content.
         setVideos([]);
         console.log('❌ [UserProfile] No videos found for user:', user.Id);
       }
