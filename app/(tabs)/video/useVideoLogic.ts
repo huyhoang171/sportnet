@@ -7,9 +7,6 @@ import {API_BASE_URL} from '../../../services/api.service'
 // Import the VideoItem type from the local data file
 import { VideoItem } from './data';
 
-// Base URL used by apivideo; duplicated here for avatar URL resolution
-// const API_BASE_URL = 'http://10.10.58.254:3000';
-
 // WebView type is optional here; use any to avoid bundling type dependency
 type WebViewType = any;
 

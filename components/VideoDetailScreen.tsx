@@ -9,9 +9,6 @@ import cacheService from '../services/cache.service';
 import SharePostModal from './SharePostModal'; // ✅ Import SharePostModal
 import {API_BASE_URL} from '../services/api.service'
 
-// match the API base used in apivideo.ts for resolving relative avatar paths
-
-
 type Props = {
   visible: boolean;
   onClose: () => void;

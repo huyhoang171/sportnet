@@ -874,7 +874,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                     <View style={styles.postDescription}>
                         <Text style={styles.postContent}>{post.content}</Text>
 
-                        <Text style={styles.contactLabel}>Yêu Cầu:</Text>
+                        {/* <Text style={styles.contactLabel}>Yêu Cầu:</Text>
                         <Text style={styles.requirements}>
                             • Nam từ 18-35 tuổi{'\n'}
                             • Có kinh nghiệm chơi bóng{'\n'}
@@ -883,7 +883,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
 
                         <Text style={styles.contactLabel}>
                             Liên hệ: 0123456789 (Anh An)
-                        </Text>
+                        </Text> */}
                     </View>
 
                     {/* Action Buttons */}
