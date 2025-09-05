@@ -133,10 +133,6 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
     if (visible) {
       console.log('👤 [UserProfile] Component became visible, loading current user');
       loadCurrentUser();
-
-  // No longer inject test videos here. Videos will be loaded
-  // from the API when the active tab is 'video'. Keeping this
-  // space clean avoids showing fake content to end users.
     }
   }, [visible]);
 
@@ -353,55 +349,52 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
           thumbnail: v.thumbnail
         })));
 
-        // Use videos from API. If the array is empty, set videos to []
-        // so the empty state UI is rendered (no mock/test data).
-        const videosToProcess = Array.isArray(userProfile.videos) ? userProfile.videos : [];
-        if (videosToProcess.length === 0) {
-          console.log('ℹ️ [UserProfile] API returned empty video list for user:', user.Id);
-          setVideos([]);
-          setLoading(false);
-          return;
-        }
+        const videosToProcess = userProfile.videos;
 
-        // Generate thumbnails for videos that don't have them
-        const enrichedVideos = await Promise.all(
-          videosToProcess.map(async (video: any) => {
-            console.log('🎬 [UserProfile] Processing video:', {
-              id: video.id,
-              videoUrl: video.videoUrl,
-              thumbnail: video.thumbnail,
-              description: video.description
-            });
+        // if (Platform.OS === 'android') {
+        //   // Android: avoid client-side thumbnail generation (can crash on some devices/codecs)
+        //   setVideos(videosToProcess);
+        // } else {
+          // iOS-only: generate thumbnail at 1s if missing
+          const enrichedVideos = await Promise.all(
+            videosToProcess.map(async (video: any) => {
+              console.log('🎬 [UserProfile] Processing video:', {
+                id: video.id,
+                videoUrl: video.videoUrl,
+                thumbnail: video.thumbnail,
+                description: video.description
+              });
 
-            try {
-              if (!video.thumbnail && video.videoUrl) {
-                console.log('🖼️ [UserProfile] Generating thumbnail for video:', video.id);
-                const { uri } = await VideoThumbnails.getThumbnailAsync(video.videoUrl, { time: 1000 });
-                video.thumbnail = uri;
-                console.log('🖼️ [UserProfile] Generated thumbnail for video:', video.id, uri);
+              try {
+                if (!video.thumbnail && video.videoUrl) {
+                  console.log('🖼️ [UserProfile] Generating thumbnail for video:', video.id);
+                  const { uri } = await VideoThumbnails.getThumbnailAsync(video.videoUrl, { time: 1000 });
+                  video.thumbnail = uri;
+                  console.log('🖼️ [UserProfile] Generated thumbnail for video:', video.id, uri);
+                }
+              } catch (e) {
+                console.warn('⚠️ [UserProfile] Error generating thumbnail for video:', video.id, e);
               }
-            } catch (e) {
-              console.warn('⚠️ [UserProfile] Error generating thumbnail for video:', video.id, e);
-            }
-            return video;
-          })
-        );
+              return video;
+            })
+          );
 
-        setVideos(enrichedVideos);
-        console.log('✅ [UserProfile] Final videos set:', {
-          count: enrichedVideos.length,
-          videos: enrichedVideos.map((v: any) => ({
-            id: v.id,
-            hasVideoUrl: !!v.videoUrl,
-            hasThumbnail: !!v.thumbnail,
-            description: v.description
-          }))
-        });
+          setVideos(enrichedVideos);
+          console.log('✅ [UserProfile] Final videos set:', {
+            count: enrichedVideos.length,
+            videos: enrichedVideos.map((v: any) => ({
+              id: v.id,
+              hasVideoUrl: !!v.videoUrl,
+              hasThumbnail: !!v.thumbnail,
+              description: v.description
+            }))
+          });
+        // }
       } else {
         // No videos returned from API. Clear the list so the
         // empty state UI is shown instead of test/mock content.
         setVideos([]);
-        console.log('ℹ️ [UserProfile] No videos found for user:', user.Id);
+        console.log('❌ [UserProfile] No videos found for user:', user.Id);
       }
     } catch (error) {
       console.error('❌ [UserProfile] Error loading user videos:', error);
@@ -660,7 +653,6 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
       );
     }
 
-    // Handle video tab
     if (activeTab === 'video') {
       console.log('🎬 [UserProfile] Rendering video tab with videos:', {
         videosLength: videos.length,
@@ -672,67 +664,47 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
         }))
       });
 
-      if (videos.length === 0) {
-        console.log('🎬 [UserProfile] No videos to display, showing empty state');
-        return renderEmptyState();
-      }
+      if (videos.length === 0) return renderEmptyState();
 
-      console.log('🎬 [UserProfile] Rendering video list with', videos.length, 'videos');
       return (
         <FlatList
           data={videos}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => String(item.id)}
           renderItem={({ item }) => (
             <TouchableOpacity
               style={styles.videoItem}
-              onPress={async () => {
-                console.log('🎥 [UserProfile] Video item pressed:', {
-                  videoId: item.id,
-                  videoUrl: item.videoUrl,
-                  thumbnail: item.thumbnail,
-                  description: item.description
-                });
-
-                // Get detailed user info from video/post ID
-                const userFromVideo = await getUserFromVideoId(item.id);
-
-                if (userFromVideo) {
-
-                  const videoWithUser = {
-                    ...item,
-                    user: {
-                      id: userFromVideo.id,
-                      name: userFromVideo.name,
-                      avatar: userFromVideo.avatar ? (userFromVideo.avatar.startsWith('http') ? userFromVideo.avatar : `${API_BASE_URL}${userFromVideo.avatar}`) : undefined
-                    }
-                  };
-                  console.log('🎥 [UserProfile] Showing video detail with:', videoWithUser);
-                  setSelectedVideo(videoWithUser);
-                  setShowVideoDetail(true);
-                } else {
-                  // Fallback to original user info if API call fails
-                  const videoWithUser = {
-                    ...item,
-                    user: item.user || {
-                      id: user.Id,
-                      name: user.Fullname || user.User_name,
-                      avatar: user.Avatar ? (user.Avatar.startsWith('http') ? user.Avatar : `${API_BASE_URL}${user.Avatar}`) : undefined
-                    }
-                  };
-
-                }
+              onPress={() => {
+                const avatarUrl = user.Avatar
+                  ? (user.Avatar.startsWith('http') ? user.Avatar : `${API_BASE_URL}${user.Avatar}`)
+                  : undefined;
+                const videoWithUser = {
+                  ...item,
+                  user: {
+                    id: user.Id,
+                    name: user.Fullname || user.User_name,
+                    avatar: avatarUrl,
+                  },
+                };
+                setSelectedVideo(videoWithUser);
+                setShowVideoDetail(true);
               }}
             >
-              {item.thumbnail ? (
-                <Image source={{ uri: item.thumbnail }} style={styles.videoThumbnail} />
-              ) : (
-                <View style={[styles.videoThumbnail, { backgroundColor: '#f1f5f9', justifyContent: 'center', alignItems: 'center' }]}>
-                  <Ionicons name="videocam" size={32} color="#9aa0a6" />
-                </View>
-              )}
+              <View style={styles.videoThumbnail}>
+                {item.thumbnail ? (
+                  <Image source={{ uri: item.thumbnail }} style={{ width: '100%', height: '100%' }} />
+                ) : (
+                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name="videocam-outline" size={32} color="#aaa" />
+                  </View>
+                )}
+              </View>
               <View style={styles.videoInfo}>
-                <Text style={styles.videoTitle} numberOfLines={2}>{item.description || 'Video'}</Text>
-                <Text style={styles.videoMeta}>{item.user?.name || user.User_name} • {item.likes || '0'} likes</Text>
+                <Text style={styles.videoTitle} numberOfLines={2}>
+                  {item.description || 'Video'}
+                </Text>
+                <Text style={styles.videoMeta} numberOfLines={1}>
+                  Nhấn để xem
+                </Text>
               </View>
             </TouchableOpacity>
           )}
@@ -744,70 +716,43 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
       );
     }
 
-    // Handle activity/posts tab
-    if (posts.length === 0) {
-      return renderEmptyState();
-    }
+    // Activity tab (posts)
+    if (posts.length === 0) return renderEmptyState();
 
     return (
       <FlatList
         data={posts}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => {
-          console.log('🎯 [UserProfile] Rendering PostCard for:', {
-            id: item.id,
-            title: item.postTitle,
-            userAvatar: item.userAvatar,
-            postImage: item.postImage,
-            postImagesCount: item.postImages?.length || 0,
-            postImagesFirst: item.postImages?.[0]?.Url || 'none'
-          });
-
-          return (
-            <PostCard
-              {...item}
-              onLike={(postId, userId) => {
-                // Handle like logic if needed
-              }}
-              onUnlike={(postId, userId) => {
-                // Handle unlike logic if needed
-              }}
-              onComment={() => {
-                // Handle comment logic if needed
-              }}
-              onShare={() => {
-                // Handle share logic if needed
-              }}
-              onUserPress={() => {
-                // In UserProfileScreen, clicking on user info doesn't need to do anything
-                // since we're already viewing that user's profile
-              }}
-              onViewDetail={() => {
-                // Use internal state management to show post detail
-                console.log('📝 [UserProfile] onViewDetail clicked for post:', item.id);
-                const postForDetail = {
-                  id: item.id,
-                  author: item.userName,
-                  avatar: item.userAvatar || 'https://i.pravatar.cc/150?img=1',
-                  timeAgo: item.postTime,
-                  title: item.postTitle,
-                  content: item.postContent,
-                  image: item.postImage,
-                  images: item.postImages,
-                  likes: item.likes,
-                  comments: item.comments,
-                  sport: item.sport,
-                  topic: item.topic,
-                  location: item.location,
-                  isLiked: item.isLiked
-                };
-                console.log('📝 [UserProfile] Post detail data:', postForDetail);
-                setSelectedPost(postForDetail);
-                setShowPostDetail(true);
-              }}
-            />
-          );
-        }}
+        keyExtractor={(item) => String(item.id)}
+        renderItem={({ item }) => (
+          <PostCard
+            {...item}
+            onLike={(postId, userId) => {}}
+            onUnlike={(postId, userId) => {}}
+            onComment={() => {}}
+            onShare={() => {}}
+            onUserPress={() => {}}
+            onViewDetail={() => {
+              const postForDetail = {
+                id: item.id,
+                author: item.userName,
+                avatar: item.userAvatar || 'https://i.pravatar.cc/150?img=1',
+                timeAgo: item.postTime,
+                title: item.postTitle,
+                content: item.postContent,
+                image: item.postImage,
+                images: item.postImages,
+                likes: item.likes,
+                comments: item.comments,
+                sport: item.sport,
+                topic: item.topic,
+                location: item.location,
+                isLiked: item.isLiked,
+              };
+              setSelectedPost(postForDetail);
+              setShowPostDetail(true);
+            }}
+          />
+        )}
         refreshing={refreshing}
         onRefresh={handleRefresh}
         contentContainerStyle={styles.postsList}

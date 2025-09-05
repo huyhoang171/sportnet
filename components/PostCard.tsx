@@ -564,7 +564,9 @@ export default function PostCard({
               )}
             </View>
             <View>
-              <Text style={styles.postUserName}>{userName}</Text>
+              
+                <Text style={styles.postUserName}>{userName}</Text>
+              
               <Text style={styles.postTime}>{postTime}</Text>
             </View>
           </TouchableOpacity>

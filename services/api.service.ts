@@ -1179,8 +1179,8 @@ export function normalizeRawMessage(raw: any): ChatMessage {
   const receiverId = Number(raw.Receiver_id ?? raw.receiverId ?? raw.receiver?.Id ?? raw.receiver?.id ?? 0);
   const content = raw.Content ?? raw.content ?? raw.Message ?? '';
   const createdAt = raw.CreateAt ?? raw.createdAt ?? raw.Create_at ?? raw.CreateAt ?? '';
-  const sender = raw.sender ? { Id: Number(raw.sender.Id ?? raw.sender.id ?? raw.senderId ?? 0), User_name: raw.sender.User_name ?? raw.sender.username ?? raw.sender.UserName ?? '', Avatar: raw.sender.Avatar ?? raw.sender.avatar ?? '' } : undefined;
-  const receiver = raw.receiver ? { Id: Number(raw.receiver.Id ?? raw.receiver.id ?? raw.receiverId ?? 0), User_name: raw.receiver.User_name ?? raw.receiver.username ?? raw.receiver.UserName ?? '', Avatar: raw.receiver.Avatar ?? raw.receiver.avatar ?? '' } : undefined;
+  const sender = raw.sender ? { Id: Number(raw.sender.Id ?? raw.sender.id ?? raw.senderId ?? 0), User_name: raw.sender.User_name ?? raw.sender.username ?? raw.sender.UserName ?? '', Avatar: raw.sender.Avatar ? API_BASE_URL + raw.sender.Avatar : (raw.sender.avatar ? API_BASE_URL + raw.sender.avatar : '') } : undefined;
+  const receiver = raw.receiver ? { Id: Number(raw.receiver.Id ?? raw.receiver.id ?? raw.receiverId ?? 0), User_name: raw.receiver.User_name ?? raw.receiver.username ?? raw.receiver.UserName ?? '', Avatar: raw.receiver.Avatar ? API_BASE_URL + raw.receiver.Avatar : (raw.receiver.avatar ? API_BASE_URL + raw.receiver.avatar : '') } : undefined;
   return {
     id,
     content,
@@ -1302,6 +1302,7 @@ export const updateMessageStatus = async (userId: number, otherId: number): Prom
 export const getUserInfo = async (userId: number): Promise<UserInfo | null> => {
   try {
     const response = await api.get(`/chat/user-info`, { params: { userId } });
+    response.data.Avatar = API_BASE_URL + response.data.Avatar;
     return response.data as UserInfo;
   } catch (error) {
     console.error('Failed to get user info:', error);

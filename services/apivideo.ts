@@ -16,6 +16,14 @@ const formatCount = (n: number | undefined | null): string => {
   return String(num);
 };
 
+// Ensure a media path is an absolute URL
+const ensureAbsolute = (p?: string | null): string => {
+  if (!p) return '';
+  const str = String(p);
+  if (str.startsWith('http://') || str.startsWith('https://')) return str;
+  return API_BASE_URL + str;
+};
+
 export async function getRandomVideo(options?: { excludeIds?: Array<string | number> | string | number; userId?: number }): Promise<VideoItem | null> {
   try {
     const params: any = {};
@@ -26,11 +34,13 @@ export async function getRandomVideo(options?: { excludeIds?: Array<string | num
     if (options?.userId) params.userId = options.userId;
 
     const resp = await client.get('/video/random', { params });
-    const payload = resp.data && resp.data.data ? resp.data.data : resp.data;
+  const payload = resp.data && resp.data.data ? resp.data.data : resp.data;
     if (!payload) return null;
 
-    const videoUrl = payload.Video ? (payload.Video.startsWith('http') ? payload.Video : API_BASE_URL + payload.Video) : '';
-    const avatarUrl = payload.Avatar ? (payload.Avatar.startsWith('http') ? payload.Avatar : API_BASE_URL + payload.Avatar) : '';
+  const videoUrl = payload.Video ? ensureAbsolute(payload.Video) : '';
+  const avatarUrl = payload.Avatar ? ensureAbsolute(payload.Avatar) : '';
+  const thumbRaw = payload.Thumbnail ?? payload.thumbnail ?? payload.Thumb ?? payload.thumb ?? payload.Image ?? payload.image ?? payload.Cover ?? payload.cover ?? payload.Poster ?? payload.poster ?? null;
+  const thumbUrl = thumbRaw ? ensureAbsolute(String(thumbRaw)) : '';
 
     const mapped: VideoItem = {
       id: String(payload.Id ?? payload.id ?? ''),
@@ -46,10 +56,10 @@ export async function getRandomVideo(options?: { excludeIds?: Array<string | num
       likes: String(payload.Heart_count ?? payload.heart_count ?? 0),
       comments: String(payload.Comment_count ?? payload.comment_count ?? 0),
       shares: String(payload.Shares ?? payload.shares ?? 0),
-      videoUrl,
-      thumbnail: avatarUrl || undefined,
+  videoUrl,
+  thumbnail: thumbUrl || avatarUrl || undefined,
     };
-
+    
     return mapped;
   } catch (e) {
     console.warn('getRandomVideo error', e);
@@ -68,8 +78,10 @@ export async function getFirstTwo(): Promise<VideoItem[]> {
     const payload = resp.data && resp.data.data ? resp.data.data : resp.data;
     if (!payload) return [];
     const mapPost = (p: any): VideoItem => {
-      const videoUrl = p.Video ? (p.Video.startsWith('http') ? p.Video : API_BASE_URL + p.Video) : '';
-      const avatarUrl = p.Avatar ? (p.Avatar.startsWith('http') ? p.Avatar : API_BASE_URL + p.Avatar) : '';
+      const videoUrl = p.Video ? ensureAbsolute(p.Video) : '';
+      const avatarUrl = p.Avatar ? ensureAbsolute(p.Avatar) : '';
+      const thumbRaw = p.Thumbnail ?? p.thumbnail ?? p.Thumb ?? p.thumb ?? p.Image ?? p.image ?? p.Cover ?? p.cover ?? p.Poster ?? p.poster ?? null;
+      const thumbUrl = thumbRaw ? ensureAbsolute(String(thumbRaw)) : '';
       return {
         id: String(p.Id ?? p.id ?? ''),
   user: ({ name: p.Fullname ?? p.fullname ?? p.Title ?? 'Người dùng', avatar: avatarUrl, id: p.User_id ?? p.Id_account ?? p.account?.Id ?? undefined } as any),
@@ -79,7 +91,7 @@ export async function getFirstTwo(): Promise<VideoItem[]> {
         comments: String(p.Comment_count ?? p.comment_count ?? p._count?.comments ?? 0),
         shares: String(p.Shares ?? p.shares ?? 0),
         videoUrl,
-        thumbnail: avatarUrl || undefined,
+        thumbnail: thumbUrl || avatarUrl || undefined,
       } as VideoItem;
     };
 
@@ -103,8 +115,10 @@ export async function searchPosts(q: string, limit = 50, userId?: number): Promi
     if (!payload) return [];
 
     const mapPost = (p: any): VideoItem => {
-      const videoUrl = p.Video ? (p.Video.startsWith('http') ? p.Video : API_BASE_URL + p.Video) : '';
-      const avatarUrl = p.Avatar ? (p.Avatar.startsWith('http') ? p.Avatar : API_BASE_URL + p.Avatar) : '';
+  const videoUrl = p.Video ? ensureAbsolute(p.Video) : '';
+  const avatarUrl = p.Avatar ? ensureAbsolute(p.Avatar) : '';
+  const thumbRaw = p.Thumbnail ?? p.thumbnail ?? p.Thumb ?? p.thumb ?? p.Image ?? p.image ?? p.Cover ?? p.cover ?? p.Poster ?? p.poster ?? null;
+  const thumbUrl = thumbRaw ? ensureAbsolute(String(thumbRaw)) : '';
       const title = p.Title ?? p.title ?? '';
       const content = p.Content ?? p.content ?? '';
       const description = title && content ? `${title} — ${content}` : (title || content || '');
@@ -121,8 +135,8 @@ export async function searchPosts(q: string, limit = 50, userId?: number): Promi
         likes: String(p.Heart_count ?? p.heart_count ?? 0),
         comments: String(p.Comment_count ?? p.comment_count ?? p._count?.comments ?? 0),
         shares: String(p.Shares ?? p.shares ?? 0),
-        videoUrl,
-        thumbnail: avatarUrl || undefined,
+  videoUrl,
+  thumbnail: thumbUrl || avatarUrl || undefined,
       } as VideoItem;
     };
 
@@ -195,14 +209,16 @@ export async function getUserProfile(targetUserId: number | string, requesterId?
     if (!payload) return null;
 
     // If API returns a nested `user` object (some backends do), prefer its fields
-    const source = payload.user ? { ...payload.user, // user-level fields
+  const source = payload.user ? { ...payload.user, // user-level fields
       // allow top-level videos to override nested videos if provided
       videos: payload.videos ?? payload.user.videos } : payload;
 
     // Map videos if present
     const mapPost = (p: any): VideoItem => {
-      const videoUrl = p.Video ? (p.Video.startsWith('http') ? p.Video : API_BASE_URL + p.Video) : '';
-      const avatarUrl = p.Avatar ? (p.Avatar.startsWith('http') ? p.Avatar : API_BASE_URL + p.Avatar) : '';
+      const videoUrl = p.Video ? ensureAbsolute(p.Video) : '';
+      const avatarUrl = p.Avatar ? ensureAbsolute(p.Avatar) : '';
+      const thumbRaw = p.Thumbnail ?? p.thumbnail ?? p.Thumb ?? p.thumb ?? p.Image ?? p.image ?? p.Cover ?? p.cover ?? p.Poster ?? p.poster ?? null;
+      const thumbUrl = thumbRaw ? ensureAbsolute(String(thumbRaw)) : '';
       const title = p.Title ?? p.title ?? '';
       const content = p.Content ?? p.content ?? '';
       const description = title && content ? `${title} — ${content}` : (title || content || '');
@@ -215,7 +231,7 @@ export async function getUserProfile(targetUserId: number | string, requesterId?
         comments: String(p.Comment_count ?? p.comment_count ?? p._count?.comments ?? 0),
         shares: String(p.Shares ?? p.shares ?? 0),
         videoUrl,
-        thumbnail: avatarUrl || undefined,
+        thumbnail: thumbUrl || avatarUrl || undefined,
       } as VideoItem;
     };
     const videos = Array.isArray(payload.videos) ? payload.videos.map(mapPost) : (Array.isArray(source.videos) ? source.videos.map(mapPost) : []);
