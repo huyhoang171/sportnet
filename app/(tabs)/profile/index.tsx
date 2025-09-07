@@ -4,7 +4,7 @@ import NotificationModal from '@/components/NotificationModal';
 import PostCard from '@/components/PostCard';
 import VideoDetailScreen from '@/components/VideoDetailScreen';
 import { useAppTheme } from '@/contexts/AppThemeContext';
-import { getnumberfollow, getPostsByUserId, updateFullname, updatePassword, updateStory, uploadAvatar } from '@/services/api.service';
+import { getBookingsByUser, getnumberfollow, getPostsByUserId, updateFullname, updatePassword, updateStory, uploadAvatar } from '@/services/api.service';
 import { cacheService, UserSettings } from '@/services/cache.service';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -16,6 +16,7 @@ import { ActivityIndicator, Alert, Image, Platform, RefreshControl, ScrollView, 
 import * as apivideo from '../../../services/apivideo';
 
 export default function ProfileScreen() {
+  // Add safe-area spacing to avoid top content being hidden under system status bar
   const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
   const [activeTab, setActiveTab] = useState<'activity' | 'schedule' | 'video'>('activity');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -113,6 +114,9 @@ export default function ProfileScreen() {
   const [selectedVideo, setSelectedVideo] = useState<any | null>(null);
   // Keep my user id to properly tag own videos and hide follow button in detail view
   const [myUserId, setMyUserId] = useState<number | null>(null);
+  // Bookings state
+  const [bookings, setBookings] = useState<Array<{ id: number; date: string; totalPrice: number; status: string; fieldName: string | null }>>([]);
+  const [loadingBookings, setLoadingBookings] = useState(false);
 
   // Loader for profile posts (reusable)
   const loadProfilePosts = useCallback(async () => {
@@ -185,6 +189,27 @@ export default function ProfileScreen() {
     }
   }, []);
 
+  // Load user's bookings when opening Schedule tab
+  const loadUserBookings = useCallback(async () => {
+    try {
+      setLoadingBookings(true);
+      const userData = await cacheService.getUserData();
+      const uidRaw = (userData as any)?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
+      const uid = typeof uidRaw === 'string' ? parseInt(uidRaw, 10) : uidRaw;
+      if (!uid || isNaN(uid)) {
+        setBookings([]);
+        return;
+      }
+      const list = await getBookingsByUser(Number(uid));
+      setBookings(Array.isArray(list) ? list : []);
+    } catch (e) {
+      console.warn('[Profile] loadUserBookings failed', e);
+      setBookings([]);
+    } finally {
+      setLoadingBookings(false);
+    }
+  }, []);
+
   // Load followers/following counters
   const loadFollowingData = useCallback(async () => {
     try {
@@ -207,6 +232,9 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (activeTab === 'video') {
       loadUserVideos();
+    }
+    if (activeTab === 'schedule') {
+      loadUserBookings();
     }
   }, [activeTab, loadUserVideos]);
 
@@ -534,11 +562,11 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { 
+    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { 
           try { 
             setRefreshing(true); 
             await Promise.all([
-              activeTab === 'video' ? loadUserVideos() : loadProfilePosts(),
+      activeTab === 'video' ? loadUserVideos() : (activeTab === 'schedule' ? loadUserBookings() : loadProfilePosts()),
               loadFollowingData(),
             ]);
           } finally { 
@@ -546,8 +574,8 @@ export default function ProfileScreen() {
           } 
         }} />}
       >
-        {/* Top bar */}
-        <View style={styles.topBar}>
+  {/* Top bar */}
+  <View style={[styles.topBar, { paddingTop: (topInset || 0) + 12 }]}>
           <View style={styles.brandWrap}>
             <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.brandBadgeGradient}>
               <Text style={styles.brandBadgeText}>SN</Text>
@@ -673,8 +701,57 @@ export default function ProfileScreen() {
         )}
 
         {activeTab === 'schedule' && (
-          <View style={{ paddingHorizontal: 16 }}>
-            <Text style={{ color: '#6a6a6a' }}>Bạn chưa có lịch đặt nào.</Text>
+          <View style={{ paddingHorizontal: 12, paddingTop: 4 }}>
+            {loadingBookings ? (
+              <View style={{ padding: 20, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={themePalette.hex} />
+              </View>
+            ) : bookings.length === 0 ? (
+              <Text style={{ color: '#6a6a6a', paddingHorizontal: 4 }}>Bạn chưa có lịch đặt nào.</Text>
+            ) : (
+              bookings.map((b) => {
+                // Determine status style and label
+                const rawStatus = String(b.status || '');
+                const s = rawStatus.toLowerCase();
+                const normalizedUpper = rawStatus.replace(/\s+/g, '_').toUpperCase();
+                const isConfirmed = s.includes('xác nhận') || s.includes('confirmed') || s.includes('success');
+                const isPending = s.includes('chờ') || s.includes('pending') || normalizedUpper === 'PENDING_PAYMENT';
+                const statusBg = isConfirmed ? '#e6f5ee' : isPending ? '#fff4e5' : '#eef1f4';
+                const statusColor = isConfirmed ? '#2ca06f' : isPending ? '#e6a23c' : '#6a6a6a';
+                const statusLabel = normalizedUpper === 'PENDING_PAYMENT' ? 'Đang chờ xác nhận' : (b.status || 'Trạng thái');
+
+                // Format price to VND string, e.g., 320.000đ
+                const priceText = (() => {
+                  try {
+                    return (new Intl.NumberFormat('vi-VN').format(Math.round(b.totalPrice)) + 'đ');
+                  } catch {
+                    return `${Math.round(b.totalPrice)}đ`;
+                  }
+                })();
+
+                return (
+                  <TouchableOpacity key={String(b.id)} style={styles.bookingCard} activeOpacity={0.9} onPress={() => router.push({ pathname: '/(tabs)/profile/[id]', params: { id: String(b.id) } })}>
+                    <View style={styles.bookingLeft}>
+                      <View style={styles.bookingIconCircle}>
+                        <Ionicons name="tennisball-outline" size={18} color="#2ca06f" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.bookingTitle} numberOfLines={1}>{b.fieldName || 'Sân thể thao'}</Text>
+                        <Text style={styles.bookingSub} numberOfLines={1}>{b.date || ''}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.bookingRight}>
+                      <View style={[styles.statusPill, { backgroundColor: statusBg }]}>
+                        <Text style={[styles.statusText, { color: statusColor }]} numberOfLines={1}>
+                          {statusLabel}
+                        </Text>
+                      </View>
+                      <Text style={styles.priceText}>{priceText}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })
+            )}
           </View>
         )}
 
@@ -1822,5 +1899,63 @@ const styles = StyleSheet.create({
     top: 10,
     right: 10,
     zIndex: 10,
+  },
+  // Booking list styles
+  bookingCard: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
+    borderWidth: 1,
+    borderColor: '#e7efe9',
+  },
+  bookingLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    paddingRight: 8,
+  },
+  bookingIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(44,160,111,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  bookingTitle: {
+    color: '#1a1c1e',
+    fontWeight: '700',
+  },
+  bookingSub: {
+    color: '#6a6a6a',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  bookingRight: {
+    alignItems: 'flex-end',
+  },
+  statusPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: 6,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  priceText: {
+    color: '#1a1c1e',
+    fontWeight: '700',
   },
 });

@@ -109,6 +109,28 @@ function TabLayoutContent() {
           ),
         }}
       />
+      {/** Extra safety: hide any nested legacy profile/booking routes from tab bar */}
+      <Tabs.Screen
+        name="profile/booking"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
+      />
+      <Tabs.Screen
+        name="profile/booking/index"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
+      />
+      <Tabs.Screen
+        name="profile/booking/[id]"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
+      />
+      {/** Hide profile detail dynamic route from tab bar */}
+      <Tabs.Screen
+        name="profile/[id]"
+        options={{
+          headerShown: false,
+          tabBarIcon: () => null,
+          href: null,
+        }}
+      />
       <Tabs.Screen
         name="video/search"
         options={{
