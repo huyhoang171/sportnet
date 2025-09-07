@@ -1,5 +1,5 @@
 import axios from 'axios';
-
+import {API_BASE_URL} from './api.service'
 // --- CẤU HÌNH QUAN TRỌNG ---
 
 // THAY ĐỔI ĐỊA CHỈ NÀY CHO PHÙ HỢP VỚI MÁY CỦA BẠN
@@ -7,10 +7,9 @@ import axios from 'axios';
 // 2. Nếu chạy giả lập iOS trên cùng máy: Dùng 'http://localhost:3000'
 // 3. Nếu chạy trên điện thoại thật (cùng mạng WiFi): Dùng địa chỉ IP của máy tính
 //    Ví dụ: 'http://192.168.1.61:3000'
-const API_URL = 'http://192.168.1.61:3000'; // <-- GIỮ NGUYÊN HOẶC THAY ĐỔI THEO HƯỚNG DẪN TRÊN
 
 const apiClient = axios.create({
-  baseURL: API_URL,
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },

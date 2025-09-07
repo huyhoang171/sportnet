@@ -48,6 +48,26 @@ export interface ThemeSettings {
 
 // Cache service class
 class CacheService {
+  // Simple listeners to notify on user changes (login/logout/switch)
+  private userChangeListeners = new Set<(user: UserData | null) => void>();
+
+  addUserChangeListener(listener: (user: UserData | null) => void): () => void {
+    this.userChangeListeners.add(listener);
+    // Return unsubscribe function
+    return () => {
+      this.userChangeListeners.delete(listener);
+    };
+  }
+
+  private notifyUserChange(user: UserData | null) {
+    try {
+      this.userChangeListeners.forEach((cb) => {
+        try { cb(user); } catch (e) { console.warn('User change listener error:', e); }
+      });
+    } catch (e) {
+      console.warn('Notify user change error:', e);
+    }
+  }
   // User data methods
   async saveUserData(userData: UserData): Promise<void> {
     try {
@@ -55,6 +75,8 @@ class CacheService {
       console.log('User data saved to cache');
       const cachedUser = await this.getUserData();
       console.log('User data in cache:', cachedUser);
+      // Notify subscribers that user has changed (login or update)
+      this.notifyUserChange(cachedUser);
     } catch (error) {
       console.error('Error saving user data:', error);
     }
@@ -91,6 +113,8 @@ class CacheService {
     try {
       await AsyncStorage.removeItem(CACHE_KEYS.USER_DATA);
       console.log('User data cleared from cache');
+  // Notify subscribers that user has been cleared (logout)
+  this.notifyUserChange(null);
     } catch (error) {
       console.error('Error clearing user data:', error);
     }
