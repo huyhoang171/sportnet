@@ -391,6 +391,8 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
           });
         // }
       } else {
+        // No videos returned from API. Clear the list so the
+        // empty state UI is shown instead of test/mock content.
         setVideos([]);
         console.log('❌ [UserProfile] No videos found for user:', user.Id);
       }
@@ -732,6 +734,7 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
             onViewDetail={() => {
               const postForDetail = {
                 id: item.id,
+                userId: item.userId, // Add userId for follow functionality
                 author: item.userName,
                 avatar: item.userAvatar || 'https://i.pravatar.cc/150?img=1',
                 timeAgo: item.postTime,

@@ -1,19 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   StyleSheet, Text, View, SafeAreaView, TouchableOpacity,
-  ImageBackground, ScrollView, FlatList, StatusBar
+  ImageBackground, ScrollView, FlatList, StatusBar, ActivityIndicator
 } from 'react-native';
 import { Ionicons as Icon } from '@expo/vector-icons';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
-import { useLocalSearchParams, useRouter, Stack, Link } from 'expo-router'; // THÊM "Link" VÀO ĐÂY
+import { useLocalSearchParams, useRouter, Stack, Link } from 'expo-router';
 
-// --- PHẦN 1: DỮ LIỆU MẪU VÀ COMPONENT CHO CÁC TAB ---
-const PRICE_DATA = [
-    { time: '06:00 - 12:00', weekday: '120.000đ', weekend: '150.000đ' },
-    { time: '12:00 - 18:00', weekday: '140.000đ', weekend: '180.000đ' },
-    { time: '18:00 - 22:00', weekday: '160.000đ', weekend: '200.000đ' },
-    { time: '22:00 - 06:00', weekday: '100.000đ', weekend: '120.000đ' },
-];
+
+// --- PHẦN 1: KHÔI PHỤC DỮ LIỆU MẪU CHO CÁC TAB ---
 const AMENITIES: { name: string; icon: React.ComponentProps<typeof Icon>['name'] }[] = [
   { name: 'Bãi đỗ xe', icon: 'car-sport-outline' },
   { name: 'Phòng tắm', icon: 'water-outline' },
@@ -22,7 +17,6 @@ const AMENITIES: { name: string; icon: React.ComponentProps<typeof Icon>['name']
   { name: 'Điều hòa', icon: 'snow-outline' },
   { name: 'WiFi miễn phí', icon: 'wifi-outline' },
 ];
-
 const REVIEWS = [
   { id: '1', user: 'Nguyễn Văn A', initials: 'NV', time: '2 ngày trước', rating: 5, text: 'Sân rất đẹp, thoáng mát. Nhân viên phục vụ nhiệt tình. Sẽ quay lại!' },
   { id: '2', user: 'Trần Thị B', initials: 'TT', time: '1 tuần trước', rating: 4, text: 'Vị trí thuận tiện, dễ tìm. Giá cả hợp lý cho chất lượng sân.' },
@@ -30,18 +24,32 @@ const REVIEWS = [
 ];
 
 const PHOTOS = [
-    'https://media.istockphoto.com/id/185104137/vi/anh/ch%E1%BB%97-ng%E1%BB%93i-trong-s%C3%A2n-v%E1%BA%ADn-%C4%91%E1%BB%99ng.jpg?s=612x612&w=0&k=20&c=yd_go5VXcBDcSr9DVVMfzWOdKen43sB3o4Q67Lhjy0M=',
-    'https://media.istockphoto.com/id/469569148/vi/anh/ng%C6%B0%E1%BB%9Di-h%C3%A2m-m%E1%BB%99-b%C3%B3ng-%C4%91%C3%A1-t%E1%BA%A1i-s%C3%A2n-v%E1%BA%ADn-%C4%91%E1%BB%99ng.jpg?s=612x612&w=0&k=20&c=06XYnNN53KZm77zsuMqWCCMumAFJf7qiih6_oiYjj1I=',
-    'https://media.istockphoto.com/id/1342579559/vi/anh/s%C3%A2n-ch%C6%A1i.jpg?s=612x612&w=0&k=20&c=4k8mEkMwW4er6_cYcll5Zy7wE_GkiBV_ghRpf-XDj3k=',
-    'https://media.istockphoto.com/id/2230657620/vi/anh/%C4%91%C3%A1nh-b%C3%B3ng-pickeball-b%E1%BA%B1ng-m%C3%A1i-ch%C3%A8o-m%C3%A0u-xanh-l%C3%A1-c%C3%A2y.jpg?s=612x612&w=0&k=20&c=5TzqlkV9HWycW63ErHkeHX6QHqFnTEW2IVWcKYcYnPI=',
+    'https://images.unsplash.com/photo-1560007236-39a8afd14d3a?q=80&w=2070&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1579952363873-27f3bade974d?q=80&w=1998&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1551952237-954a01c67568?q=80&w=2070&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1596328492210-3d_f49b1efc8?q=80&w=1974&auto=format&fit=crop',
 ];
 
-type Venue = {
-  id?: string; name?: string; address?: string; open?: string; phone?: string; image?: string; rating?: number | string; distance?: string;
+// --- PHẦN 1: COMPONENT CHO CÁC TAB ---
+
+// Type cho dữ liệu nhận được, giúp TypeScript không báo lỗi 'any'
+type VenueParams = {
+  id: string; name: string; address: string; open: string; phone: string; 
+  image: string; rating: string; distance: string; weekdayPrice: string; 
+  weekendPrice: string; courts: string; // courts là một chuỗi JSON
 };
 
-const InfoTab = ({ venue }: { venue: Venue }) => {
+// Type cho một sân con sau khi đã được parse từ JSON
+type CourtItem = {
+    name: string;
+    weekdayPrice: number;
+    weekendPrice: number;
+};
+
+const InfoTab = ({ venue }: { venue: VenueParams }) => {
   const [showPriceTable, setShowPriceTable] = useState(false);
+
+  const formatPrice = (price: string) => `${(parseInt(price) / 1000).toFixed(0)}.000đ`;
 
   return (
     <ScrollView style={styles.tabContentContainer}>
@@ -57,8 +65,16 @@ const InfoTab = ({ venue }: { venue: Venue }) => {
         <View style={styles.priceTableContainer}>
           <View style={styles.priceTableHeader}><Text style={styles.priceTableHeaderText}>Bảng giá thuê sân</Text></View>
           <View style={styles.table}>
-              <View style={styles.tableHeader}><Text style={[styles.tableCell, styles.tableHeaderText]}>Thời gian</Text><Text style={[styles.tableCell, styles.tableHeaderText]}>Thứ 2-6</Text><Text style={[styles.tableCell, styles.tableHeaderText]}>Thứ 7, CN & Lễ</Text></View>
-              {PRICE_DATA.map((row, index) => (<View key={index} style={styles.tableRow}><Text style={[styles.tableCell, styles.tableCellTime]}>{row.time}</Text><Text style={styles.tableCell}>{row.weekday}</Text><Text style={styles.tableCell}>{row.weekend}</Text></View>))}
+              <View style={styles.tableHeader}>
+                  <Text style={[styles.tableCell, styles.tableHeaderText]}>Khung giờ</Text>
+                  <Text style={[styles.tableCell, styles.tableHeaderText]}>Thứ 2-6</Text>
+                  <Text style={[styles.tableCell, styles.tableHeaderText]}>Thứ 7, CN & Lễ</Text>
+              </View>
+              <View style={styles.tableRow}>
+                <Text style={[styles.tableCell, styles.tableCellTime]}>Tất cả các giờ</Text>
+                <Text style={styles.tableCell}>{formatPrice(venue.weekdayPrice)}</Text>
+                <Text style={styles.tableCell}>{formatPrice(venue.weekendPrice)}</Text>
+              </View>
           </View>
         </View>
       )}
@@ -69,36 +85,108 @@ const InfoTab = ({ venue }: { venue: Venue }) => {
   );
 };
 
-const LayoutTab = () => (
+const LayoutTab = ({ courts }: { courts: CourtItem[] }) => {
+  // Cập nhật logic kiểm tra dữ liệu courts
+  if (!courts || courts.length === 0) {
+    console.warn("Dữ liệu courts không hợp lệ hoặc rỗng.");
+  }
+
+  return (
     <ScrollView style={styles.tabContentContainer}>
-        <Text style={styles.sectionTitle}>Sơ đồ mặt bằng</Text>
-        <View style={styles.layoutMapContainer}><View style={styles.courtGrid}>{['Sân 6', 'Sân 7', 'Sân 8', 'Sân 9'].map(name => (<View key={name} style={styles.courtBox}><Text style={styles.courtBoxText}>{name}</Text></View>))}</View><View style={styles.receptionArea}><Icon name="business-outline" size={16} color="#555" /><Text style={styles.receptionText}>Khu vực lễ tân</Text></View></View>
-        <Text style={styles.sectionTitle}>Danh sách sân</Text>
-        <View style={styles.courtListContainer}>{['Sân 6', 'Sân 7', 'Sân 8', 'Sân 9'].map(name => (<TouchableOpacity key={name} style={styles.courtTag}><Text style={styles.courtTagText}>{name}</Text></TouchableOpacity>))}</View>
+      <Text style={styles.sectionTitle}>Sơ đồ mặt bằng</Text>
+      <View style={styles.layoutMapContainer}>
+        <View style={styles.courtGrid}>
+          {courts.map((court, index) => (
+            <View key={index} style={styles.courtBox}>
+              <Text style={styles.courtBoxText}>{court.name || `Sân ${index + 1}`}</Text>
+            </View>
+          ))}
+        </View>
+        <View style={styles.receptionArea}>
+          <Icon name="business-outline" size={16} color="#555" />
+          <Text style={styles.receptionText}>Khu vực lễ tân</Text>
+        </View>
+      </View>
+      <Text style={styles.sectionTitle}>Danh sách sân</Text>
+      <View style={styles.courtListContainer}>
+        {courts.map((court, index) => (
+          <TouchableOpacity key={index} style={styles.courtTag}>
+            <Text style={styles.courtTagText}>{court.name || `Sân ${index + 1}`}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
     </ScrollView>
-);
+  );
+};
+
 
 const PhotosTab = () => (
     <ScrollView style={styles.tabContentContainer}>
-        <View style={styles.photoGrid}>{PHOTOS.map((uri, index) => (<View key={index} style={styles.photoWrapper}><ImageBackground source={{uri}} style={styles.photoItem} imageStyle={{borderRadius: 8}}><View style={styles.photoLabel}><Text style={styles.photoLabelText}>Sân {index + 6}</Text></View></ImageBackground></View>))}</View>
+        <View style={styles.photoGrid}>
+            {PHOTOS.map((uri, index) => (
+                <View key={index} style={styles.photoWrapper}>
+                    <ImageBackground source={{uri}} style={styles.photoItem} imageStyle={{borderRadius: 8}}>
+                        <View style={styles.photoLabel}><Text style={styles.photoLabelText}>Ảnh {index + 1}</Text></View>
+                    </ImageBackground>
+                </View>
+            ))}
+        </View>
     </ScrollView>
 );
 
-const ReviewsTab = ({ venue }: { venue: Venue }) => (
+const ReviewsTab = ({ venue }: { venue: VenueParams }) => (
     <ScrollView style={styles.tabContentContainer}>
-        <View style={styles.reviewSummary}><View><Text style={styles.ratingValue}>{venue.rating}</Text><View style={{flexDirection: 'row'}}>{[...Array(5)].map((_, i) => <Icon key={i} name={i < Math.round(parseFloat(venue.rating as string)) ? "star" : "star-outline"} size={16} color="#FFD700" />)}</View><Text style={styles.reviewCount}>Từ {REVIEWS.length} đánh giá</Text></View><TouchableOpacity style={styles.writeReviewButton}><Text style={styles.writeReviewButtonText}>Viết đánh giá</Text></TouchableOpacity></View>
-        <FlatList data={REVIEWS} scrollEnabled={false} keyExtractor={item => item.id} renderItem={({item}) => (<View style={styles.reviewCard}><View style={styles.reviewHeader}><View style={styles.reviewAvatar}><Text style={styles.reviewAvatarText}>{item.initials}</Text></View><View style={{flex: 1}}><Text style={styles.reviewUser}>{item.user}</Text><View style={{flexDirection: 'row'}}>{[...Array(5)].map((_, i) => <Icon key={i} name={i < item.rating ? "star" : "star-outline"} size={14} color="#FFD700" />)}</View></View><Text style={styles.reviewTime}>{item.time}</Text></View><Text style={styles.reviewText}>{item.text}</Text></View>)} />
+        <View style={styles.reviewSummary}>
+            <View>
+                {/* SỬA LỖI: Thêm giá trị mặc định '0' cho rating */}
+                <Text style={styles.ratingValue}>{venue.rating || 'N/A'}</Text>
+                <View style={{ flexDirection: 'row' }}>
+                  {[...Array(5)].map((_, i) => (
+                    <Icon
+                      key={i}
+                      name={i < Math.round(parseFloat(venue.rating || '4')) ? 'star' : 'star-outline'}
+                      size={16}
+                      color="#FFD700"
+                    />
+                  ))}
+                </View>
+                <Text style={styles.reviewCount}>Từ {REVIEWS.length} đánh giá</Text>
+            </View>
+            <TouchableOpacity style={styles.writeReviewButton}><Text style={styles.writeReviewButtonText}>Viết đánh giá</Text></TouchableOpacity>
+        </View>
+        {REVIEWS.map(item => (
+            <View key={item.id} style={styles.reviewCard}>
+                <View style={styles.reviewHeader}>
+                    <View style={styles.reviewAvatar}><Text style={styles.reviewAvatarText}>{item.initials}</Text></View>
+                    <View style={{flex: 1}}>
+                        <Text style={styles.reviewUser}>{item.user}</Text>
+                        <View style={{flexDirection: 'row'}}>{[...Array(5)].map((_, i) => <Icon key={i} name={i < item.rating ? "star" : "star-outline"} size={14} color="#FFD700" />)}</View>
+                    </View>
+                    <Text style={styles.reviewTime}>{item.time}</Text>
+                </View>
+                <Text style={styles.reviewText}>{item.text}</Text>
+            </View>
+        ))}
     </ScrollView>
 );
-
 const Tab = createMaterialTopTabNavigator();
 
 export default function VenueDetailScreen() {
-  const venue = useLocalSearchParams(); 
+  const venueParams = useLocalSearchParams<VenueParams>(); 
   const router = useRouter(); 
 
-  if (!venue || !venue.id) {
-    return <SafeAreaView><Text>Đang tải hoặc không tìm thấy sân...</Text></SafeAreaView>;
+  // Cập nhật logic parse JSON cho courts
+  const courts: CourtItem[] = useMemo(() => {
+    try {
+      return JSON.parse(venueParams.courts || '[]');
+    } catch (e) {
+      console.error("Lỗi khi parse dữ liệu courts:", e);
+      return [];
+    }
+  }, [venueParams.courts]);
+
+  if (!venueParams || !venueParams.id) {
+    return <SafeAreaView style={styles.loadingContainer}><ActivityIndicator color="#6BBE92" /></SafeAreaView>;
   }
 
   return (
@@ -107,20 +195,26 @@ export default function VenueDetailScreen() {
       <StatusBar barStyle="light-content" />
 
       <ScrollView stickyHeaderIndices={[1]}>
-        <ImageBackground source={{ uri: venue.image as string }} style={styles.headerImage}>
+        <ImageBackground source={{ uri: venueParams.image }} style={styles.headerImage}>
           <View style={styles.headerOverlay}>
             <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
               <Icon name="chevron-back" size={28} color="#FFF" />
             </TouchableOpacity>
             <View style={styles.headerInfo}>
-                <View style={styles.headerLogo}><Text style={styles.headerLogoText}>{(venue.name as string).substring(0,2).toUpperCase()}</Text></View>
+                <View style={styles.headerLogo}><Text style={styles.headerLogoText}>{venueParams.name.substring(0,2).toUpperCase()}</Text></View>
                 <View>
-                    <Text style={styles.headerTitle}>{venue.name}</Text>
-                    <View style={styles.headerRating}><Icon name="star" size={16} color="#FFD700" /><Text style={styles.headerRatingText}>{venue.rating}  •  {venue.distance}</Text></View>
+                    <Text style={styles.headerTitle}>{venueParams.name}</Text>
+                    <View style={styles.headerRating}><Icon name="star" size={16} color="#FFD700" /><Text style={styles.headerRatingText}>{venueParams.rating}  •  {venueParams.distance}</Text></View>
                 </View>
             </View>
-            {/* SỬA ĐỔI CHÍNH: Bọc nút "Đặt lịch" bằng Link */}
-            <Link href={{ pathname: `/booking/${venue.id}`, params: { ...venue } }} asChild>
+            {/* Sửa lại Link để truyền đúng dữ liệu cho màn hình booking */}
+            <Link 
+              href={{ 
+                pathname: `/booking/[id]`, // Sử dụng đường dẫn hợp lệ theo định nghĩa của expo-router
+                params: { ...venueParams } // Truyền các tham số cần thiết
+              }} 
+              asChild
+            >
               <TouchableOpacity style={styles.headerBookingButton}>
                 <Icon name="calendar-outline" size={18} color="#333" />
                 <Text style={styles.headerBookingButtonText}>Đặt lịch</Text>
@@ -129,7 +223,7 @@ export default function VenueDetailScreen() {
           </View>
         </ImageBackground>
         
-        <View style={{ height: 800 }}> 
+        <View style={{ flex: 1, minHeight: 600 }}> 
           <Tab.Navigator
             screenOptions={{
                 tabBarActiveTintColor: '#6BBE92',
@@ -138,11 +232,10 @@ export default function VenueDetailScreen() {
                 tabBarLabelStyle: { fontSize: 14, fontWeight: 'bold', textTransform: 'none' },
                 tabBarStyle: { backgroundColor: '#FFF' },
             }}
-          >
-            <Tab.Screen name="Thông tin" children={() => <InfoTab venue={venue} />} />
-            <Tab.Screen name="Sơ đồ" component={LayoutTab} />
-            <Tab.Screen name="Ảnh" component={PhotosTab} />
-            <Tab.Screen name="Đánh giá" children={() => <ReviewsTab venue={venue} />} />
+          ><Tab.Screen name="Thông tin" children={() => <InfoTab venue={venueParams} />} />
+          <Tab.Screen name="Sơ đồ" children={() => <LayoutTab courts={courts} />} />
+          <Tab.Screen name="Ảnh" component={PhotosTab} />
+          <Tab.Screen name="Đánh giá" children={() => <ReviewsTab venue={venueParams} />} />
           </Tab.Navigator>
         </View>
       </ScrollView>
@@ -152,6 +245,7 @@ export default function VenueDetailScreen() {
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F0F4F3' },
+    loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     headerImage: { height: 250, justifyContent: 'space-between' },
     headerOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', padding: 15, paddingTop: 40 },
     backButton: { position: 'absolute', top: 45, left: 15, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20, width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
@@ -171,8 +265,29 @@ const styles = StyleSheet.create({
     infoText: { color: '#333', fontSize: 15, fontWeight: '500' },
     priceButton: { backgroundColor: '#6BBE92', padding: 15, borderRadius: 12, alignItems: 'center', marginVertical: 10 },
     priceButtonText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
-    amenitiesContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-    amenityItem: { width: '48%', backgroundColor: '#FFF', padding: 15, borderRadius: 12, marginBottom: 10, alignItems: 'center' },
+    amenitiesContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        // Bỏ các style cũ như padding, backgroundColor... vì giờ amenityItem đã có
+    },
+    amenityItem: { 
+      width: '48%', // Giữ nguyên width
+      backgroundColor: '#FFF', 
+      padding: 15, 
+      borderRadius: 12, 
+      marginBottom: 10, 
+      alignItems: 'center' 
+    },
+    priceTableContainer: { backgroundColor: '#FFF', borderRadius: 12, marginBottom: 20, overflow: 'hidden' },
+    priceTableHeader: { backgroundColor: '#6BBE92', paddingVertical: 12, paddingHorizontal: 15 },
+    priceTableHeaderText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
+    table: { padding: 15 },
+    tableHeader: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#E0E0E0', paddingBottom: 10, marginBottom: 10 },
+    tableRow: { flexDirection: 'row', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
+    tableCell: { flex: 1, fontSize: 14, color: '#333', textAlign: 'center' },
+    tableHeaderText: { fontWeight: 'bold' },
+    tableCellTime: { textAlign: 'left', color: '#555' },
     amenityText: { marginTop: 8, color: '#333' },
     layoutMapContainer: { backgroundColor: '#E8F5E9', borderRadius: 12, padding: 15, alignItems: 'center', marginBottom: 20 },
     courtGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginBottom: 15 },
@@ -200,13 +315,4 @@ const styles = StyleSheet.create({
     reviewUser: { fontWeight: 'bold', color: '#333' },
     reviewTime: { color: '#888', fontSize: 12 },
     reviewText: { color: '#555', lineHeight: 20 },
-    priceTableContainer: { backgroundColor: '#FFF', borderRadius: 12, marginBottom: 20, overflow: 'hidden' },
-    priceTableHeader: { backgroundColor: '#6BBE92', paddingVertical: 12, paddingHorizontal: 15 },
-    priceTableHeaderText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
-    table: { padding: 15 },
-    tableHeader: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#E0E0E0', paddingBottom: 10, marginBottom: 10 },
-    tableRow: { flexDirection: 'row', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
-    tableCell: { flex: 1, fontSize: 14, color: '#333', textAlign: 'center' },
-    tableHeaderText: { fontWeight: 'bold' },
-    tableCellTime: { textAlign: 'left', color: '#555' },
 });
