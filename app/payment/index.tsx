@@ -1,0 +1,217 @@
+import React, { useState, useRef } from 'react';
+import { StyleSheet, Text, View, SafeAreaView, TouchableOpacity, ScrollView, StatusBar, Image, Alert } from 'react-native';
+import { Ionicons as Icon } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
+import * as MediaLibrary from 'expo-media-library';
+import ViewShot from 'react-native-view-shot';
+import { createBooking } from '../../services/api'; // 1. IMPORT API
+
+// Giả sử bạn có ảnh QR code trong assets
+const QR_CODE_IMAGE = require('../../assets/images/QR.jpg'); 
+
+export default function PaymentScreen() {
+    const params = useLocalSearchParams();
+    const router = useRouter();
+    const viewShotRef = useRef<ViewShot>(null);
+
+    // Xử lý dữ liệu nhận được
+    const venueName = params.venueName as string;
+    const venueAddress = params.venueAddress as string;
+    const totalPrice = parseFloat(params.totalPrice as string);
+    const selectedDateString = params.selectedDateString as string; // Nhận ngày đã chọn
+    type Slot = { courtId: number; time: string }; // courtId nên là number
+    const selectedSlots: Slot[] = JSON.parse(params.selectedSlots as string);
+
+    const [paymentProof, setPaymentProof] = useState<string | null>(null);
+    const [status, requestPermission] = MediaLibrary.usePermissions();
+    const [isSubmitting, setIsSubmitting] = useState(false); // 2. THÊM STATE LOADING
+
+    // Hàm chọn ảnh bằng chứng thanh toán
+    const pickImage = async () => {
+        let result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [4, 3],
+            quality: 1,
+        });
+
+        if (!result.canceled) {
+            setPaymentProof(result.assets[0].uri);
+        }
+    };
+
+    // Hàm lưu mã QR vào thư viện
+    const saveQrCode = async () => {
+        if (status?.status !== 'granted') {
+            const { status: newStatus } = await requestPermission();
+            if (newStatus !== 'granted') {
+                Alert.alert('Quyền truy cập bị từ chối', 'Vui lòng cấp quyền truy cập thư viện ảnh để lưu mã QR.');
+                return;
+            }
+        }
+
+        try {
+            if (viewShotRef.current && typeof viewShotRef.current.capture === 'function') {
+                const uri = await viewShotRef.current.capture();
+                const asset = await MediaLibrary.createAssetAsync(uri);
+                await MediaLibrary.createAlbumAsync('SportNet QR', asset, false);
+                Alert.alert('Thành công', 'Đã lưu mã QR vào thư viện ảnh của bạn.');
+            } else {
+                Alert.alert('Lỗi', 'Không thể truy cập mã QR. Vui lòng thử lại.');
+            }
+        } catch (error) {
+            console.error(error);
+            Alert.alert('Lỗi', 'Không thể lưu mã QR. Vui lòng thử lại.');
+        }
+    };
+    const handleSubmitBooking = async () => {
+        if (!paymentProof) {
+          Alert.alert("Thiếu thông tin", "Vui lòng tải lên bằng chứng thanh toán.");
+          return;
+        }
+        setIsSubmitting(true);
+        try {
+          // --- Chuẩn bị payload dữ liệu gửi lên backend ---
+          const userId = 1; // Tạm thời hardcode, sau này sẽ lấy từ state global (redux, zustand,...)
+          
+          const slotsToSubmit = selectedSlots.map(slot => {
+              // Kết hợp ngày và giờ để tạo đối tượng Date, sau đó chuyển sang chuỗi ISO
+              const startTimeISO = new Date(`${selectedDateString}T${slot.time}:00`).toISOString();
+              return {
+                  courtId: Number(slot.courtId), // Đảm bảo courtId là number
+                  startTime: startTimeISO,
+              };
+          });
+
+          const bookingData = { userId, slots: slotsToSubmit };
+          
+          // --- Gọi API ---
+          await createBooking(bookingData);
+          
+          Alert.alert(
+            "Đặt sân thành công!", 
+            "Yêu cầu của bạn đã được gửi. Vui lòng chờ chủ sân xác nhận.",
+            [{ text: "OK", onPress: () => router.replace('/(tabs)/booking') }] // Điều hướng về trang đặt sân
+          );
+
+        } catch (error) {
+          if (typeof error === 'object' && error !== null) {
+            const err = error as { response?: { data?: any }, message?: string };
+            console.error("Lỗi khi tạo booking:", err.response?.data || err.message);
+            const errorMessage = err.response?.data?.message || "Đã có lỗi xảy ra. Vui lòng thử lại.";
+            Alert.alert("Đặt sân thất bại", errorMessage);
+          } else {
+            console.error("Lỗi khi tạo booking:", error);
+            Alert.alert("Đặt sân thất bại", "Đã có lỗi xảy ra. Vui lòng thử lại.");
+          }
+        } finally {
+          setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <SafeAreaView style={styles.container}>
+            <Stack.Screen options={{ headerShown: false }} />
+            <StatusBar barStyle="dark-content" />
+
+            <View style={styles.header}>
+                <TouchableOpacity onPress={() => router.back()}><Icon name="arrow-back" size={24} color="#333" /></TouchableOpacity>
+                <Text style={styles.headerTitle}>Xác nhận & Thanh toán</Text>
+                <View style={{ width: 24 }} />
+            </View>
+
+            <ScrollView contentContainerStyle={styles.scrollContainer}>
+                {/* Thông tin đặt sân */}
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>{venueName}</Text>
+                    <Text style={styles.sectionSubtitle}>{venueAddress}</Text>
+                </View>
+
+                {/* Chi tiết khung giờ */}
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Khung giờ đã chọn</Text>
+                    {selectedSlots.map(({ courtId, time }, index) => (
+                        <View key={index} style={styles.slotItem}>
+                            <Text style={styles.slotText}>Sân {courtId} - {time}</Text>
+                            <Text style={styles.slotPrice}>{(totalPrice / selectedSlots.length).toLocaleString('vi-VN')}đ</Text>
+                        </View>
+                    ))}
+                    <View style={styles.totalRow}>
+                        <Text style={styles.totalLabel}>TỔNG CỘNG</Text>
+                        <Text style={styles.totalPrice}>{totalPrice.toLocaleString('vi-VN')}đ</Text>
+                    </View>
+                </View>
+
+                {/* Mã QR */}
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Quét mã để thanh toán</Text>
+                    <View style={styles.qrContainer}>
+                        <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 1 }}>
+                            <Image source={QR_CODE_IMAGE} style={styles.qrImage} />
+                        </ViewShot>
+                        <TouchableOpacity style={styles.downloadButton} onPress={saveQrCode}>
+                            <Icon name="download-outline" size={18} color="#6BBE92" />
+                            <Text style={styles.downloadButtonText}>Tải mã QR</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+
+                {/* Upload bằng chứng */}
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Tải lên bằng chứng giao dịch</Text>
+                    <TouchableOpacity style={styles.uploadBox} onPress={pickImage}>
+                        {paymentProof ? (
+                            <Image source={{ uri: paymentProof }} style={styles.proofImage} />
+                        ) : (
+                            <>
+                                <Icon name="cloud-upload-outline" size={40} color="#A0A0A0" />
+                                <Text style={styles.uploadText}>Nhấn để chọn ảnh</Text>
+                            </>
+                        )}
+                    </TouchableOpacity>
+                </View>
+            </ScrollView>
+
+            {/* 4. CẬP NHẬT NÚT BẤM */}
+            <View style={styles.footer}>
+                <TouchableOpacity 
+                    style={[styles.submitButton, (!paymentProof || isSubmitting) && styles.submitButtonDisabled]} 
+                    disabled={!paymentProof || isSubmitting}
+                    onPress={handleSubmitBooking}
+                >
+                    <Text style={styles.submitButtonText}>
+                        {isSubmitting ? "Đang xử lý..." : "Gửi và Hoàn tất"}
+                    </Text>
+                </TouchableOpacity>
+            </View>
+        </SafeAreaView>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: '#F0F4F3' },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 15, borderBottomWidth: 1, borderColor: '#E0E0E0', backgroundColor: '#FFF' },
+    headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
+    scrollContainer: { padding: 15 },
+    section: { backgroundColor: '#FFF', borderRadius: 12, padding: 15, marginBottom: 15 },
+    sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#333', marginBottom: 10 },
+    sectionSubtitle: { fontSize: 14, color: '#888' },
+    slotItem: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
+    slotText: { color: '#555' },
+    slotPrice: { color: '#555', fontWeight: '500' },
+    totalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 10, marginTop: 5 },
+    totalLabel: { color: '#333', fontWeight: 'bold' },
+    totalPrice: { color: '#6BBE92', fontSize: 18, fontWeight: 'bold' },
+    qrContainer: { alignItems: 'center' },
+    qrImage: { width: 200, height: 200, marginBottom: 10 },
+    downloadButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#E8F5E9', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20 },
+    downloadButtonText: { color: '#6BBE92', fontWeight: '500', marginLeft: 8 },
+    uploadBox: { height: 150, borderWidth: 2, borderColor: '#E0E0E0', borderStyle: 'dashed', borderRadius: 12, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9F9F9' },
+    uploadText: { color: '#A0A0A0', marginTop: 8 },
+    proofImage: { width: '100%', height: '100%', borderRadius: 10 },
+    footer: { padding: 15, backgroundColor: '#FFF', borderTopWidth: 1, borderColor: '#E0E0E0' },
+    submitButton: { backgroundColor: '#6BBE92', height: 50, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+    submitButtonDisabled: { backgroundColor: '#A5D6A7' },
+    submitButtonText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
+});

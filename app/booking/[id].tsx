@@ -1,70 +1,105 @@
-import React, { useState, useMemo } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, TouchableOpacity, ScrollView, StatusBar } from 'react-native';
+import React, { useState, useMemo, useEffect } from 'react';
+import { StyleSheet, Text, View, SafeAreaView, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator } from 'react-native';
 import { Ionicons as Icon } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
-import { format, addDays, isSameDay } from 'date-fns';
+import { useLocalSearchParams, useRouter, Stack, Link } from 'expo-router';
+import { format, addDays, isSameDay, getDay } from 'date-fns';
 import { vi } from 'date-fns/locale';
+import { getAvailability } from '../../services/api'; // Import API service
 
-// --- DỮ LIỆU MẪU ---
-// Trong thực tế, dữ liệu này sẽ được fetch từ API dựa trên ngày được chọn
-const courts = [
-    { id: '6', name: 'Sân 6' }, { id: '7', name: 'Sân 7' }, { id: '8', name: 'Sân 8' },
-    { id: '9', name: 'Sân 9' }, { id: '10', name: 'Sân 10' },
-];
-const timeSlots = Array.from({ length: 17 }, (_, i) => `${(i + 6).toString().padStart(2, '0')}:00`); // 06:00 -> 22:00
-const bookedSlotsData: Record<string, string[]> = {
-    '6': ['07:00', '13:00', '18:00'],
-    '7': ['07:00', '10:00', '15:00', '19:00', '20:00'],
-    '8': ['08:00', '16:00', '17:00', '22:00'],
-    '9': ['09:00', '10:00', '11:00', '21:00'],
-    '10': ['06:00', '12:00', '18:00', '20:00'],
-};
-const PRICE_PER_SLOT = 120000;
+// --- DỮ LIỆU CỨNG CÒN LẠI ---
+const timeSlots = Array.from({ length: 17 }, (_, i) => `${(i + 6).toString().padStart(2, '0')}:00`);
+
+// --- KIỂU DỮ LIỆU ---
+type CourtItem = { id: number; name: string; weekdayPrice: number; weekendPrice: number; };
 
 // --- COMPONENT CHÍNH ---
 export default function DirectBookingScreen() {
-    const venue = useLocalSearchParams();
+    const params = useLocalSearchParams();
     const router = useRouter();
 
     // --- STATE MANAGEMENT ---
     const [selectedDate, setSelectedDate] = useState(new Date());
-    const [selectedSlots, setSelectedSlots] = useState<{ courtId: string, time: string }[]>([]);
+    const [selectedSlots, setSelectedSlots] = useState<{ courtId: number, time: string }[]>([]);
+    const [bookedSlots, setBookedSlots] = useState<Record<string, string[]>>({});
+    const [loadingSlots, setLoadingSlots] = useState(true);
+
+    // --- LẤY VÀ XỬ LÝ DỮ LIỆU TỪ PARAMS ---
+    const venue = useMemo(() => ({
+        id: parseInt(params.id as string),
+        name: params.name as string,
+        city: params.city as string,
+        address: params.address as string,
+        weekdayPrice: parseFloat(params.weekdayPrice as string),
+        weekendPrice: parseFloat(params.weekendPrice as string),
+        // Parse mảng courts từ chuỗi JSON
+        courts: JSON.parse(params.courts as string || '[]') as CourtItem[],
+    }), [params]);
+
+    // --- GỌI API LẤY LỊCH TRỐNG ---
+    useEffect(() => {
+        const fetchAvailability = async () => {
+          setLoadingSlots(true);
+          try {
+            const dateString = format(selectedDate, 'yyyy-MM-dd');
+            const response = await getAvailability(venue.id, dateString);
+            
+            const formattedBookedSlots = response.data.reduce((acc: Record<string, string[]>, slot: any) => {
+              const time = format(new Date(slot.startTime), 'HH:mm');
+              if (!acc[slot.courtId]) acc[slot.courtId] = [];
+              acc[slot.courtId].push(time);
+              return acc;
+            }, {} as Record<string, string[]>);
+            setBookedSlots(formattedBookedSlots);
+
+          } catch (error) {
+            console.error("Lỗi khi lấy lịch trống:", error);
+            setBookedSlots({}); // Reset nếu có lỗi
+          } finally {
+            setLoadingSlots(false);
+          }
+        };
+
+        if (venue.id) {
+            fetchAvailability();
+        }
+    }, [selectedDate, venue.id]);
 
     // --- LOGIC TÍNH TOÁN ---
-    // Tạo danh sách 7 ngày tới để chọn
     const weekDates = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(new Date(), i)), []);
 
-    // Tính tổng tiền và thời gian
-    const { totalDuration, totalPrice } = useMemo(() => {
+    const { totalDuration, totalPrice, pricePerSlot } = useMemo(() => {
+        const dayOfWeek = getDay(selectedDate);
+        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+        const currentPrice = isWeekend ? venue.weekendPrice : venue.weekdayPrice;
+        
         const totalSlots = selectedSlots.length;
         return {
             totalDuration: `${totalSlots}h00`,
-            totalPrice: totalSlots * PRICE_PER_SLOT,
+            totalPrice: totalSlots * currentPrice,
+            pricePerSlot: currentPrice,
         };
-    }, [selectedSlots]);
+    }, [selectedSlots, selectedDate, venue.weekdayPrice, venue.weekendPrice]);
 
     // --- HÀM XỬ LÝ SỰ KIỆN ---
-    const handleSelectSlot = (courtId: string, time: string) => {
+    const handleSelectSlot = (courtId: number, time: string) => {
         const slotIndex = selectedSlots.findIndex(s => s.courtId === courtId && s.time === time);
         if (slotIndex > -1) {
-            // Nếu slot đã được chọn -> Bỏ chọn
             setSelectedSlots(current => current.filter((_, index) => index !== slotIndex));
         } else {
-            // Nếu slot chưa được chọn -> Thêm vào danh sách
             setSelectedSlots(current => [...current, { courtId, time }]);
         }
     };
 
-    const isSlotSelected = (courtId: string, time: string) => {
-        return selectedSlots.some(s => s.courtId === courtId && s.time === time);
-    };
+    const isSlotSelected = (courtId: number, time: string) => {
+    // Kiểm tra cả courtId và time để đảm bảo tính duy nhất
+    return selectedSlots.some(s => s.courtId === courtId && s.time === time);
+};
 
     return (
         <SafeAreaView style={styles.container}>
             <Stack.Screen options={{ headerShown: false }} />
             <StatusBar barStyle="dark-content" />
             
-            {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => router.back()}><Icon name="arrow-back" size={24} color="#FFF" /></TouchableOpacity>
                 <Text style={styles.headerTitle}>Đặt sân trực quan</Text>
@@ -114,40 +149,42 @@ export default function DirectBookingScreen() {
                 
                 {/* Time Slot Grid */}
                 <View style={styles.gridContainer}>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                        <View>
-                            {/* Header Row */}
-                            <View style={styles.gridRow}>
-                                <Text style={[styles.gridCell, styles.courtHeaderCell]}>Sân</Text>
-                                {timeSlots.map(time => <Text key={time} style={[styles.gridCell, styles.timeHeaderCell]}>{time}</Text>)}
-                            </View>
-                            {/* Data Rows */}
-                            {courts.map(court => (
-                                <View key={court.id} style={styles.gridRow}>
-                                    <View style={[styles.gridCell, styles.courtHeaderCell]}><View style={styles.courtCircle}><Text style={styles.courtText}>{court.id}</Text></View></View>
-                                    {timeSlots.map(time => {
-                                        const isBooked = bookedSlotsData[court.id]?.includes(time);
-                                        const isSelected = isSlotSelected(court.id, time);
-                                        return (
-                                            <TouchableOpacity 
-                                                key={time} 
-                                                style={[styles.gridCell, styles.slotCell, isBooked ? styles.slotBooked : (isSelected ? styles.slotSelected : styles.slotAvailable)]}
-                                                onPress={() => !isBooked && handleSelectSlot(court.id, time)}
-                                                disabled={isBooked}
-                                            >
-                                                {isBooked ? <Text style={styles.slotBookedText}>X</Text> : (isSelected ? <Icon name="checkmark-sharp" size={18} color="#FFF" /> : <Text style={styles.slotAvailableText}>120.00</Text>)}
-                                            </TouchableOpacity>
-                                        );
-                                    })}
+                    {loadingSlots ? (
+                        <ActivityIndicator size="large" color="#6BBE92" style={{ marginVertical: 40 }}/>
+                    ) : (
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            <View>
+                                <View style={styles.gridRow}>
+                                    <Text style={[styles.gridCell, styles.courtHeaderCell]}>Sân</Text>
+                                    {timeSlots.map(time => <Text key={time} style={[styles.gridCell, styles.timeHeaderCell]}>{time}</Text>)}
                                 </View>
-                            ))}
-                        </View>
-                    </ScrollView>
+                                {venue.courts.map(court => (
+                                    <View key={court.id} style={styles.gridRow}>
+                                        <View style={[styles.gridCell, styles.courtHeaderCell]}><View style={styles.courtCircle}><Text style={styles.courtText}>{court.name}</Text></View></View>
+                                        {timeSlots.map(time => {
+                                            const isBooked = bookedSlots[court.id]?.includes(time);
+                                            const isSelected = isSlotSelected(court.id, time);
+                                            const currentPriceString = (pricePerSlot / 1000).toFixed(2);
+                                            return (
+                                                <TouchableOpacity 
+                                                    key={time} 
+                                                    style={[styles.gridCell, styles.slotCell, isBooked ? styles.slotBooked : (isSelected ? styles.slotSelected : styles.slotAvailable)]}
+                                                    onPress={() => !isBooked && handleSelectSlot(court.id, time)}
+                                                    disabled={isBooked}
+                                                >
+                                                    {isBooked ? <Text style={styles.slotBookedText}>X</Text> : (isSelected ? <Icon name="checkmark-sharp" size={18} color="#FFF" /> : <Text style={styles.slotAvailableText}>{currentPriceString}</Text>)}
+                                                </TouchableOpacity>
+                                            );
+                                        })}
+                                    </View>
+                                ))}
+                            </View>
+                        </ScrollView>
+                    )}
                 </View>
-
             </ScrollView>
 
-            {/* Summary & Checkout Footer */}
+            {/* Đảm bảo nút thanh toán hiển thị rõ ràng */}
             <View style={styles.footer}>
                 <View style={styles.summaryRow}>
                     <Text style={styles.summaryText}>Tổng: {totalDuration}</Text>
@@ -157,20 +194,37 @@ export default function DirectBookingScreen() {
                     <View>
                         <Text style={styles.selectedSlotsLabel}>Khung giờ đã chọn:</Text>
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.selectedSlotsContainer}>
-                            {selectedSlots.map(({ courtId, time }) => (
-                                <View key={`${courtId}-${time}`} style={styles.slotTag}>
-                                    <Text style={styles.slotTagText}>Sân {courtId} - {time} ({PRICE_PER_SLOT.toLocaleString('vi-VN')}đ)</Text>
-                                </View>
-                            ))}
+                            {selectedSlots.map(({ courtId, time }) => {
+                                const courtName = venue.courts.find(c => c.id === courtId)?.name || `Sân ${courtId}`;
+                                return (
+                                    <View key={`${courtId}-${time}`} style={styles.slotTag}>
+                                        <Text style={styles.slotTagText}>{courtName} - {time} ({pricePerSlot.toLocaleString('vi-VN')}đ)</Text>
+                                    </View>
+                                );
+                            })}
                         </ScrollView>
                     </View>
                 )}
-                <TouchableOpacity style={[styles.checkoutButton, selectedSlots.length === 0 && styles.checkoutButtonDisabled]} disabled={selectedSlots.length === 0}>
-                    <Icon name="card-outline" size={20} color={selectedSlots.length > 0 ? "#FFF" : "#A0A0A0"} />
-                    <Text style={[styles.checkoutButtonText, selectedSlots.length === 0 && styles.checkoutButtonTextDisabled]}>
-                        {selectedSlots.length > 0 ? 'Thanh toán ngay' : 'Chọn khung giờ để thanh toán'}
-                    </Text>
-                </TouchableOpacity>
+                <Link 
+                  href={{ 
+                    pathname: '/payment', 
+                    params: { 
+                      venueName: venue.name,
+                      venueAddress: venue.address,
+                      totalPrice: totalPrice,
+                      selectedSlots: JSON.stringify(selectedSlots),
+                      selectedDateString: format(selectedDate, 'yyyy-MM-dd'), // Gửi ngày đã chọn
+                    } 
+                  }} 
+                  asChild
+                >
+                    <TouchableOpacity style={[styles.checkoutButton, selectedSlots.length === 0 && styles.checkoutButtonDisabled]} disabled={selectedSlots.length === 0}>
+                        <Icon name="card-outline" size={20} color={selectedSlots.length > 0 ? "#FFF" : "#A0A0A0"} />
+                        <Text style={[styles.checkoutButtonText, selectedSlots.length === 0 && styles.checkoutButtonTextDisabled]}>
+                            {selectedSlots.length > 0 ? 'Thanh toán ngay' : 'Chọn khung giờ để thanh toán'}
+                        </Text>
+                    </TouchableOpacity>
+                </Link>
             </View>
         </SafeAreaView>
     );
@@ -234,4 +288,37 @@ const styles = StyleSheet.create({
     checkoutButtonDisabled: { backgroundColor: '#E0E0E0' },
     checkoutButtonText: { color: '#FFF', fontSize: 16, fontWeight: 'bold', marginLeft: 8 },
     checkoutButtonTextDisabled: { color: '#A0A0A0' },
+    // New styles for court name and payment button
+    courtColumn: { marginRight: 15 },
+    courtName: { fontSize: 14, fontWeight: 'bold', color: '#333', marginBottom: 5, textAlign: 'center' },
+    slotBox: { 
+      borderRadius: 8, 
+      margin: 3, 
+      width: 74, 
+      height: 44, 
+      justifyContent: 'center', 
+      alignItems: 'center' 
+    },
+    bookedSlot: { backgroundColor: '#F0F0F0' },
+    selectedSlot: { backgroundColor: '#6BBE92' },
+    slotText: { color: '#333', fontWeight: '500' },
+    paymentContainer: { 
+      padding: 15, 
+      borderTopWidth: 1, 
+      borderColor: '#E0E0E0', 
+      backgroundColor: '#FFF', 
+      elevation: 10 
+    },
+    paymentButton: { 
+      backgroundColor: '#6BBE92', 
+      borderRadius: 12, 
+      height: 50, 
+      justifyContent: 'center', 
+      alignItems: 'center' 
+    },
+    paymentButtonText: { 
+      color: '#FFF', 
+      fontSize: 16, 
+      fontWeight: 'bold' 
+    },
 });
