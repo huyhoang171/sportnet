@@ -118,7 +118,7 @@ export default function CreateTextPostScreen({
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [location, setLocation] = useState('');
-  const [isPublic, setIsPublic] = useState(true);
+  const [privacyMode, setPrivacyMode] = useState<'public' | 'friends' | 'private'>('public');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedTopic, setSelectedTopic] = useState('');
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
@@ -459,7 +459,7 @@ export default function CreateTextPostScreen({
         type: selectedImages.length > 0 ? 'image' : 'text',
         title: title.trim(),
         content: content.trim() || title.trim(),
-        mode: isPublic ? 'public' : 'private',
+        mode: privacyMode,
         address: location.trim(),
         sports: selectedTags.length > 0 ? selectedTags[0] : undefined,
         topic: selectedTopic
@@ -488,7 +488,7 @@ export default function CreateTextPostScreen({
                 title: title.trim(),
                 content: content.trim(),
                 location: location.trim(),
-                isPublic,
+                isPublic: privacyMode === 'public',
                 tags: selectedTags,
                 images: imagePaths,
                 topic: selectedTopic
@@ -712,32 +712,35 @@ export default function CreateTextPostScreen({
           
           <TouchableOpacity 
             style={styles.privacyOption}
-            onPress={() => setIsPublic(true)}
+            onPress={() => setPrivacyMode('public')}
           >
             <View style={styles.privacyContent}>
               <Text style={styles.privacyTitle}>Công khai</Text>
               <Text style={styles.privacyDescription}>Mọi người có thể xem</Text>
             </View>
-            <View style={[styles.radio, isPublic && styles.radioSelected]} />
+            <View style={[styles.radio, privacyMode === 'public' && styles.radioSelected]} />
           </TouchableOpacity>
 
           <TouchableOpacity 
             style={styles.privacyOption}
-            onPress={() => setIsPublic(false)}
+            onPress={() => setPrivacyMode('friends')}
           >
             <View style={styles.privacyContent}>
               <Text style={styles.privacyTitle}>Bạn bè</Text>
               <Text style={styles.privacyDescription}>Chỉ bạn bè có thể xem</Text>
             </View>
-            <View style={[styles.radio, !isPublic && styles.radioSelected]} />
+            <View style={[styles.radio, privacyMode === 'friends' && styles.radioSelected]} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.privacyOption}>
+          <TouchableOpacity 
+            style={styles.privacyOption}
+            onPress={() => setPrivacyMode('private')}
+          >
             <View style={styles.privacyContent}>
               <Text style={styles.privacyTitle}>Riêng tư</Text>
               <Text style={styles.privacyDescription}>Chỉ mình tôi có thể xem</Text>
             </View>
-            <View style={styles.radio} />
+            <View style={[styles.radio, privacyMode === 'private' && styles.radioSelected]} />
           </TouchableOpacity>
         </View>
 

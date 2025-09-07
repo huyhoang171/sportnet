@@ -9,7 +9,8 @@ import {
     TouchableOpacity,
     View,
     Alert,
-    ActivityIndicator
+    ActivityIndicator,
+    Pressable
 } from 'react-native';
 import {
     createComment,
@@ -23,8 +24,12 @@ import {
     likePost,
     unlikePost,
     checkUserLikedPost,
-    checkUserLikedComment
+    checkUserLikedComment,
+    followUser,
+    unfollowUser,
+    checkFollowStatus
 } from '../services/api.service';
+import { blockUser } from '../services/apivideo';
 import { cacheService } from '../services/cache.service';
 import { getAvatarUrl } from '../utils/urlHelper';
 import ImageViewer from './ImageViewer';
@@ -36,6 +41,7 @@ interface PostDetailScreenProps {
     onCommentsUpdated?: (newCount: number) => void; // Add callback for comment updates
     post: {
         id: string;
+        userId?: number; // ID của người đăng bài
         author: string;
         avatar: string;
         timeAgo: string;
@@ -70,7 +76,9 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
     const [shareModalVisible, setShareModalVisible] = useState(false);
     const [expandedComments, setExpandedComments] = useState<Set<number>>(new Set());
     const [showMoreReplies, setShowMoreReplies] = useState<Set<number>>(new Set());
-    
+    const [isFollowing, setIsFollowing] = useState(false); // State for follow button
+    const [moreVisible, setMoreVisible] = useState(false); // Modal for "more" menu
+
     // Constants for reply limits
     const INITIAL_REPLIES_LIMIT = 3;
     const MAX_NESTING_LEVEL = 3;
@@ -82,6 +90,28 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             loadComments();
         }
     }, [visible]);
+
+    // Check follow status when user data changes
+    useEffect(() => {
+        checkFollowStatusIfNeeded();
+    }, [currentUser, post.userId]);
+
+    const checkFollowStatusIfNeeded = async () => {
+        if (currentUser?.id && post.userId && currentUser.id !== post.userId) {
+            await checkUserFollowStatus();
+        }
+    };
+
+    const checkUserFollowStatus = async () => {
+        try {
+            const response = await checkFollowStatus(currentUser.id, post.userId!);
+            if (response.success) {
+                setIsFollowing(response.data?.isFollowing || false);
+            }
+        } catch (error) {
+            console.error('Error checking follow status:', error);
+        }
+    };
 
     const loadUserData = async () => {
         try {
@@ -126,12 +156,12 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
         return comments.reduce((total, comment) => {
             // Count the comment itself
             let count = 1;
-            
+
             // Recursively count all nested replies
             if (comment.replies && comment.replies.length > 0) {
                 count += getTotalCommentsCount(comment.replies);
             }
-            
+
             return total + count;
         }, 0);
     };
@@ -152,7 +182,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                         hasReplies: !!comment.replies,
                         repliesCount: comment.replies ? comment.replies.length : 0
                     });
-                    
+
                     const logReplies = (replies: any[], level = 1) => {
                         if (!replies) return;
                         replies.forEach((reply, replyIndex) => {
@@ -164,25 +194,25 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                 hasNestedReplies: !!reply.replies,
                                 nestedRepliesCount: reply.replies ? reply.replies.length : 0
                             });
-                            
+
                             if (reply.replies && reply.replies.length > 0) {
                                 logReplies(reply.replies, level + 1);
                             }
                         });
                     };
-                    
+
                     if (comment.replies && comment.replies.length > 0) {
                         logReplies(comment.replies);
                     }
                 });
                 console.log('=== END DEBUG ===');
-                
+
                 setCommentsData(response.data);
-                
+
                 // ✅ Calculate total comments including nested replies (recursive)
                 const totalComments = getTotalCommentsCount(response.data);
                 console.log('Comments loaded successfully:', response.data.length, 'parent comments,', totalComments, 'total comments');
-                
+
                 // Notify parent component about total comment count update
                 if (onCommentsUpdated) {
                     onCommentsUpdated(totalComments);
@@ -235,13 +265,13 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             const userId = currentUser.id;
 
             console.log(`${isLiked ? 'Unliking' : 'Liking'} post:`, postId);
-            
-            const response = isLiked 
+
+            const response = isLiked
                 ? await unlikePost(postId, userId)
                 : await likePost(postId, userId);
-                
+
             console.log('Post like response:', response);
-            
+
             if (response.success) {
                 setIsLiked(!isLiked);
                 setLikesCount(isLiked ? likesCount - 1 : likesCount + 1);
@@ -253,6 +283,83 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
         } catch (error: any) {
             console.error('Error in handleLike:', error);
             Alert.alert('Lỗi', `Không thể thực hiện thao tác: ${error?.message || 'Unknown error'}`);
+        }
+    };
+
+    const handleFollow = async () => {
+        try {
+            if (!currentUser?.id) {
+                Alert.alert('Đăng nhập', 'Vui lòng đăng nhập để theo dõi');
+                return;
+            }
+
+            if (!post.userId) {
+                Alert.alert('Lỗi', 'Không thể xác định người dùng');
+                return;
+            }
+
+            // Prevent self-follow
+            if (currentUser.id === post.userId) {
+                Alert.alert('Lỗi', 'Không thể tự theo dõi bản thân');
+                return;
+            }
+
+            const response = isFollowing
+                ? await unfollowUser(currentUser.id, post.userId)
+                : await followUser(currentUser.id, post.userId);
+
+            if (response.success) {
+                const newFollowingState = response.isFollowing !== undefined
+                    ? response.isFollowing
+                    : !isFollowing;
+
+                setIsFollowing(newFollowingState);
+            } else {
+                Alert.alert('Lỗi', response.message || 'Không thể thực hiện thao tác');
+            }
+        } catch (error: any) {
+            console.error('Error in handleFollow:', error);
+            Alert.alert('Lỗi', `Không thể thực hiện thao tác: ${error?.message || 'Unknown error'}`);
+        }
+    };
+
+    const handleOpenMore = () => setMoreVisible(true);
+    const handleCloseMore = () => setMoreVisible(false);
+
+    const handleBlockAuthorFromPost = async () => {
+        try {
+            if (!currentUser?.id) {
+                Alert.alert('Đăng nhập', 'Vui lòng đăng nhập để chặn người dùng.');
+                return;
+            }
+
+            if (!post.userId) {
+                Alert.alert('Lỗi', 'Không thể xác định tác giả.');
+                return;
+            }
+
+            if (Number(currentUser.id) === Number(post.userId)) {
+                Alert.alert('Lỗi', 'Không thể chặn chính mình.');
+                handleCloseMore();
+                return;
+            }
+
+            // Call block API from apivideo
+            const resp = await blockUser(Number(currentUser.id), Number(post.userId));
+
+            // Many apivideo helpers return resp.data or a raw payload; consider truthy as success.
+            const ok = resp && (resp.success === true || resp.ok === true || resp === true || !!resp);
+
+            if (ok) {
+                Alert.alert('Đã chặn', 'Bạn đã chặn tác giả này.');
+            } else {
+                Alert.alert('Lỗi', (resp && resp.message) ? resp.message : 'Không thể chặn tác giả.');
+            }
+
+            handleCloseMore();
+        } catch (e: any) {
+            console.warn('block error', e);
+            Alert.alert('Lỗi', `Không thể chặn tác giả: ${e?.message || String(e)}`);
         }
     };
 
@@ -279,15 +386,15 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             if (!comment) return;
 
             const isLiked = comment.likes?.some(like => like.User_id === currentUser.id);
-            
+
             console.log(`${isLiked ? 'Unliking' : 'Liking'} comment:`, commentId);
-            
-            const response = isLiked 
+
+            const response = isLiked
                 ? await unlikeComment(commentId, currentUser.id)
                 : await likeComment(commentId, currentUser.id);
-                
+
             console.log('Comment like response:', response);
-            
+
             if (response.success) {
                 // ✅ Update local state instead of reloading all comments
                 setCommentsData(prevComments => {
@@ -295,27 +402,27 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                         return comments.map(comment => {
                             if (comment.Id === commentId) {
                                 // Update the specific comment
-                                const updatedLikes = isLiked 
+                                const updatedLikes = isLiked
                                     ? comment.likes?.filter(like => like.User_id !== currentUser.id) || []
-                                    : [...(comment.likes || []), { 
+                                    : [...(comment.likes || []), {
                                         Id: Date.now(), // Temporary ID
-                                        User_id: currentUser.id, 
+                                        User_id: currentUser.id,
                                         Comment_id: commentId,
-                                        account: { 
-                                            Id: currentUser.id, 
-                                            Fullname: currentUser.fullname || currentUser.user_name, 
+                                        account: {
+                                            Id: currentUser.id,
+                                            Fullname: currentUser.fullname || currentUser.user_name,
                                             User_name: currentUser.user_name,
                                             Avatar: currentUser.avatar
-                                        } 
+                                        }
                                     }];
-                                
+
                                 return {
                                     ...comment,
                                     likes: updatedLikes,
                                     Like_count: isLiked ? Math.max(0, comment.Like_count - 1) : comment.Like_count + 1
                                 };
                             }
-                            
+
                             // Update replies if the comment has any
                             if (comment.replies && comment.replies.length > 0) {
                                 return {
@@ -323,14 +430,14 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                     replies: updateCommentLikes(comment.replies)
                                 };
                             }
-                            
+
                             return comment;
                         });
                     };
-                    
+
                     return updateCommentLikes(prevComments);
                 });
-                
+
                 console.log(`Comment ${isLiked ? 'unliked' : 'liked'} successfully - updated locally`);
             } else {
                 console.error('Failed to like/unlike comment:', response);
@@ -385,7 +492,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
         if (currentLevel >= MAX_NESTING_LEVEL) {
             // At max level, flatten all nested replies into this level
             const flattened: CommentResponse[] = [];
-            
+
             const flattenRecursive = (comments: CommentResponse[]) => {
                 comments.forEach(comment => {
                     // Add comment without its nested replies
@@ -393,18 +500,18 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                         ...comment,
                         replies: [] // Remove nested structure
                     });
-                    
+
                     // Recursively add any nested replies to the same level
                     if (comment.replies && comment.replies.length > 0) {
                         flattenRecursive(comment.replies);
                     }
                 });
             };
-            
+
             flattenRecursive(replies);
             return flattened;
         }
-        
+
         // For levels below max, maintain structure but process nested replies
         return replies.map(reply => ({
             ...reply,
@@ -472,7 +579,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                     const newReply = response.data;
                     if (newReply) {
                         console.log('Reply created successfully, updating local state...');
-                        
+
                         setCommentsData(prevComments => {
                             let found = false;
                             // Recursive function to find and update comment at any level
@@ -487,7 +594,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                             replies: [...(comment.replies || []), newReply]
                                         };
                                     }
-                                    
+
                                     // If this comment has replies, search recursively
                                     if (comment.replies && comment.replies.length > 0) {
                                         return {
@@ -495,43 +602,43 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                             replies: updateCommentRecursively(comment.replies)
                                         };
                                     }
-                                    
+
                                     return comment;
                                 });
                             };
-                            
+
                             const result = updateCommentRecursively(prevComments);
-                            
+
                             if (!found) {
                                 console.warn('⚠️ Target comment not found in local state:', replyingTo.commentId);
                                 console.warn('Available comment IDs:', prevComments.map(c => c.Id));
                                 console.warn('This may indicate a data consistency issue');
                             }
-                            
+
                             return result;
                         });
-                        
+
                         // ✅ Auto-expand the comment that received the reply
                         setExpandedComments(prev => {
                             const newSet = new Set(prev);
                             newSet.add(replyingTo.commentId);
                             return newSet;
                         });
-                        
+
                         // ✅ Auto-show all replies for the comment that received the new reply
                         setShowMoreReplies(prev => {
                             const newSet = new Set(prev);
                             newSet.add(replyingTo.commentId);
                             return newSet;
                         });
-                        
+
                         // Update total comment count for parent component
                         const newTotalComments = getTotalCommentsCount(commentsData) + 1;
                         if (onCommentsUpdated) {
                             onCommentsUpdated(newTotalComments);
                         }
                     }
-                    
+
                     setCommentText('');
                     setReplyingTo(null);
                     console.log('Reply sent successfully - updated locally without reload');
@@ -554,14 +661,14 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                     const newComment = response.data;
                     if (newComment) {
                         setCommentsData(prevComments => [newComment, ...prevComments]);
-                        
+
                         // Update total comment count for parent component
                         const newTotalComments = getTotalCommentsCount(commentsData) + 1;
                         if (onCommentsUpdated) {
                             onCommentsUpdated(newTotalComments);
                         }
                     }
-                    
+
                     setCommentText('');
                     console.log('Comment sent successfully - updated locally');
                 } else {
@@ -597,12 +704,12 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
     const renderComment = (comment: CommentResponse, isReply: boolean = false, level: number = 1) => {
         // Apply flattening for deeply nested replies
         const processedReplies = comment.replies ? flattenDeepReplies(comment.replies, level + 1) : [];
-        
+
         // Determine how many replies to show initially
         const shouldShowMore = showMoreReplies.has(comment.Id);
         const visibleReplies = shouldShowMore ? processedReplies : processedReplies.slice(0, INITIAL_REPLIES_LIMIT);
         const hasMoreReplies = processedReplies.length > INITIAL_REPLIES_LIMIT;
-        
+
         // Debug avatar data for nested replies
         if (isReply) {
             const avatarUrl = getAvatarUrl(comment.account?.Avatar);
@@ -616,164 +723,164 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                 username: comment.account?.User_name
             });
         }
-        
+
         return (
-        <View key={comment.Id} style={[
-            styles.commentItem, 
-            isReply && styles.replyItem,
-            level >= MAX_NESTING_LEVEL && styles.maxLevelReplyItem
-        ]}>
-            {/* Avatar với gradient border */}
-            <View style={[
-                styles.avatarContainer, 
-                isReply && styles.replyAvatarContainer,
-                level >= MAX_NESTING_LEVEL && styles.maxLevelAvatarContainer
+            <View key={comment.Id} style={[
+                styles.commentItem,
+                isReply && styles.replyItem,
+                level >= MAX_NESTING_LEVEL && styles.maxLevelReplyItem
             ]}>
-                <Image
-                    source={{ 
-                        uri: getAvatarUrl(comment.account?.Avatar)
-                    }}
-                    style={[
-                        styles.commentAvatar, 
-                        isReply && styles.replyAvatar,
-                        level >= MAX_NESTING_LEVEL && styles.maxLevelAvatar
-                    ]}
-                    defaultSource={require('../assets/images/icon.png')}
-                    onError={(error) => {
-                        if (isReply) {
-                            console.log('Avatar load error for reply:', comment.Id, error.nativeEvent.error);
-                            console.log('Failed URL:', getAvatarUrl(comment.account?.Avatar));
-                        }
-                    }}
-                    onLoad={() => {
-                        if (isReply) {
-                            console.log('Avatar loaded successfully for reply:', comment.Id);
-                        }
-                    }}
-                />
-                {/* Online indicator */}
+                {/* Avatar với gradient border */}
                 <View style={[
-                    styles.onlineIndicator, 
-                    isReply && styles.replyOnlineIndicator,
-                    level >= MAX_NESTING_LEVEL && styles.maxLevelOnlineIndicator
-                ]} />
-            </View>
-
-            <View style={styles.commentContent}>
-                <View style={[
-                    styles.commentBubble, 
-                    isReply && styles.replyBubble,
-                    level >= MAX_NESTING_LEVEL && styles.maxLevelBubble
+                    styles.avatarContainer,
+                    isReply && styles.replyAvatarContainer,
+                    level >= MAX_NESTING_LEVEL && styles.maxLevelAvatarContainer
                 ]}>
-                    <View style={styles.commentHeader}>
-                        <Text style={[
-                            styles.commentAuthor, 
-                            isReply && styles.replyAuthor,
-                            level >= MAX_NESTING_LEVEL && styles.maxLevelAuthor
-                        ]}>
-                            {comment.account?.Fullname || comment.account?.User_name || 'Unknown User'}
-                        </Text>
-                        <Text style={styles.commentTime}>{formatTimeAgo(comment.CreateAt)}</Text>
-                    </View>
-                    <Text style={[
-                        styles.commentText, 
-                        isReply && styles.replyText,
-                        level >= MAX_NESTING_LEVEL && styles.maxLevelText
-                    ]}>{comment.Content}</Text>
-                </View>
-
-                <View style={styles.commentActions}>
-                    <TouchableOpacity
+                    <Image
+                        source={{
+                            uri: getAvatarUrl(comment.account?.Avatar)
+                        }}
                         style={[
-                            styles.commentActionButton,
-                            comment.likes?.some(like => like.User_id === currentUser?.id) && styles.likedCommentButton
+                            styles.commentAvatar,
+                            isReply && styles.replyAvatar,
+                            level >= MAX_NESTING_LEVEL && styles.maxLevelAvatar
                         ]}
-                        onPress={() => handleCommentLike(comment.Id)}
-                        activeOpacity={0.7}
-                    >
-                        {comment.likes?.some(like => like.User_id === currentUser?.id) ? (
-                            <Ionicons name="heart" size={14} color="#FF6B6B" />
-                        ) : (
-                            <Ionicons name="heart-outline" size={14} color="#888" />
-                        )}
-                        <Text style={[
-                            styles.commentActionText,
-                            comment.likes?.some(like => like.User_id === currentUser?.id) && styles.likedCommentText
-                        ]}>
-                            {comment.Like_count > 0 ? comment.Like_count : 'Thích'}
-                        </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={styles.commentActionButton}
-                        onPress={() => handleReply(comment.Id, comment.account.Fullname || comment.account.User_name)}
-                        activeOpacity={0.7}
-                    >
-                        <Ionicons name="chatbubble-outline" size={14} color="#888" />
-                        <Text style={styles.commentActionText}>Trả lời</Text>
-                    </TouchableOpacity>
+                        defaultSource={require('../assets/images/icon.png')}
+                        onError={(error) => {
+                            if (isReply) {
+                                console.log('Avatar load error for reply:', comment.Id, error.nativeEvent.error);
+                                console.log('Failed URL:', getAvatarUrl(comment.account?.Avatar));
+                            }
+                        }}
+                        onLoad={() => {
+                            if (isReply) {
+                                console.log('Avatar loaded successfully for reply:', comment.Id);
+                            }
+                        }}
+                    />
+                    {/* Online indicator */}
+                    <View style={[
+                        styles.onlineIndicator,
+                        isReply && styles.replyOnlineIndicator,
+                        level >= MAX_NESTING_LEVEL && styles.maxLevelOnlineIndicator
+                    ]} />
                 </View>
 
-                {/* Render replies with max 3 levels */}
-                {processedReplies && processedReplies.length > 0 && (
+                <View style={styles.commentContent}>
                     <View style={[
-                        styles.repliesContainer, 
-                        isReply && styles.nestedRepliesContainer,
-                        level >= MAX_NESTING_LEVEL && styles.maxLevelRepliesContainer
+                        styles.commentBubble,
+                        isReply && styles.replyBubble,
+                        level >= MAX_NESTING_LEVEL && styles.maxLevelBubble
                     ]}>
-                        <TouchableOpacity 
-                            style={styles.repliesHeader}
-                            onPress={() => toggleCommentExpansion(comment.Id)}
+                        <View style={styles.commentHeader}>
+                            <Text style={[
+                                styles.commentAuthor,
+                                isReply && styles.replyAuthor,
+                                level >= MAX_NESTING_LEVEL && styles.maxLevelAuthor
+                            ]}>
+                                {comment.account?.Fullname || comment.account?.User_name || 'Unknown User'}
+                            </Text>
+                            <Text style={styles.commentTime}>{formatTimeAgo(comment.CreateAt)}</Text>
+                        </View>
+                        <Text style={[
+                            styles.commentText,
+                            isReply && styles.replyText,
+                            level >= MAX_NESTING_LEVEL && styles.maxLevelText
+                        ]}>{comment.Content}</Text>
+                    </View>
+
+                    <View style={styles.commentActions}>
+                        <TouchableOpacity
+                            style={[
+                                styles.commentActionButton,
+                                comment.likes?.some(like => like.User_id === currentUser?.id) && styles.likedCommentButton
+                            ]}
+                            onPress={() => handleCommentLike(comment.Id)}
                             activeOpacity={0.7}
                         >
-                            <View style={styles.repliesLine} />
-                            <View style={styles.repliesHeaderContent}>
-                                <Text style={styles.repliesCountText}>
-                                    {processedReplies.length} phản hồi
-                                </Text>
-                                <Ionicons 
-                                    name={expandedComments.has(comment.Id) ? "chevron-up" : "chevron-down"} 
-                                    size={16} 
-                                    color="#4CAF50" 
-                                />
-                            </View>
+                            {comment.likes?.some(like => like.User_id === currentUser?.id) ? (
+                                <Ionicons name="heart" size={14} color="#FF6B6B" />
+                            ) : (
+                                <Ionicons name="heart-outline" size={14} color="#888" />
+                            )}
+                            <Text style={[
+                                styles.commentActionText,
+                                comment.likes?.some(like => like.User_id === currentUser?.id) && styles.likedCommentText
+                            ]}>
+                                {comment.Like_count > 0 ? comment.Like_count : 'Thích'}
+                            </Text>
                         </TouchableOpacity>
-                        
-                        {expandedComments.has(comment.Id) && (
-                            <>
-                                {visibleReplies.map((reply) => (
-                                    <View key={reply.Id} style={styles.replyWrapper}>
-                                        {renderComment(reply, true, level + 1)}
-                                    </View>
-                                ))}
-                                
-                                {/* Show More/Less button */}
-                                {hasMoreReplies && expandedComments.has(comment.Id) && (
-                                    <TouchableOpacity
-                                        style={styles.showMoreRepliesButton}
-                                        onPress={() => toggleShowMoreReplies(comment.Id)}
-                                        activeOpacity={0.7}
-                                    >
-                                        <View style={styles.showMoreRepliesLine} />
-                                        <Text style={styles.showMoreRepliesText}>
-                                            {shouldShowMore 
-                                                ? 'Ẩn bớt trả lời' 
-                                                : `Xem thêm ${processedReplies.length - INITIAL_REPLIES_LIMIT} trả lời`
-                                            }
-                                        </Text>
-                                        <Ionicons 
-                                            name={shouldShowMore ? "chevron-up" : "chevron-down"} 
-                                            size={14} 
-                                            color="#666" 
-                                        />
-                                    </TouchableOpacity>
-                                )}
-                            </>
-                        )}
+
+                        <TouchableOpacity
+                            style={styles.commentActionButton}
+                            onPress={() => handleReply(comment.Id, comment.account.Fullname || comment.account.User_name)}
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons name="chatbubble-outline" size={14} color="#888" />
+                            <Text style={styles.commentActionText}>Trả lời</Text>
+                        </TouchableOpacity>
                     </View>
-                )}
+
+                    {/* Render replies with max 3 levels */}
+                    {processedReplies && processedReplies.length > 0 && (
+                        <View style={[
+                            styles.repliesContainer,
+                            isReply && styles.nestedRepliesContainer,
+                            level >= MAX_NESTING_LEVEL && styles.maxLevelRepliesContainer
+                        ]}>
+                            <TouchableOpacity
+                                style={styles.repliesHeader}
+                                onPress={() => toggleCommentExpansion(comment.Id)}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.repliesLine} />
+                                <View style={styles.repliesHeaderContent}>
+                                    <Text style={styles.repliesCountText}>
+                                        {processedReplies.length} phản hồi
+                                    </Text>
+                                    <Ionicons
+                                        name={expandedComments.has(comment.Id) ? "chevron-up" : "chevron-down"}
+                                        size={16}
+                                        color="#4CAF50"
+                                    />
+                                </View>
+                            </TouchableOpacity>
+
+                            {expandedComments.has(comment.Id) && (
+                                <>
+                                    {visibleReplies.map((reply) => (
+                                        <View key={reply.Id} style={styles.replyWrapper}>
+                                            {renderComment(reply, true, level + 1)}
+                                        </View>
+                                    ))}
+
+                                    {/* Show More/Less button */}
+                                    {hasMoreReplies && expandedComments.has(comment.Id) && (
+                                        <TouchableOpacity
+                                            style={styles.showMoreRepliesButton}
+                                            onPress={() => toggleShowMoreReplies(comment.Id)}
+                                            activeOpacity={0.7}
+                                        >
+                                            <View style={styles.showMoreRepliesLine} />
+                                            <Text style={styles.showMoreRepliesText}>
+                                                {shouldShowMore
+                                                    ? 'Ẩn bớt trả lời'
+                                                    : `Xem thêm ${processedReplies.length - INITIAL_REPLIES_LIMIT} trả lời`
+                                                }
+                                            </Text>
+                                            <Ionicons
+                                                name={shouldShowMore ? "chevron-up" : "chevron-down"}
+                                                size={14}
+                                                color="#666"
+                                            />
+                                        </TouchableOpacity>
+                                    )}
+                                </>
+                            )}
+                        </View>
+                    )}
+                </View>
             </View>
-        </View>
         );
     };
 
@@ -782,7 +889,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
         <Modal
             visible={visible}
             animationType="slide"
-            presentationStyle="pageSheet"
+            presentationStyle="fullScreen"
         >
             <View style={styles.container}>
                 <StatusBar barStyle="dark-content" backgroundColor="#fff" />
@@ -804,9 +911,35 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                             <Text style={styles.userName}>{post.author}</Text>
                             <Text style={styles.timeAgo}>{post.timeAgo}</Text>
                         </View>
-                        <TouchableOpacity>
-                            <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
-                        </TouchableOpacity>
+                        <View style={styles.headerRightActions}>
+                            {currentUser?.id && post.userId && currentUser.id !== post.userId && (
+                                <TouchableOpacity
+                                    style={[
+                                        styles.followButton,
+                                        isFollowing && styles.followingButton
+                                    ]}
+                                    onPress={handleFollow}
+                                    activeOpacity={0.8}
+                                >
+                                    <View style={styles.followIconContainer}>
+                                        <Ionicons
+                                            name={isFollowing ? "person-remove-outline" : "person-add-outline"}
+                                            size={16}
+                                            color={isFollowing ? "#65676B" : "#4CAF50"}
+                                        />
+                                    </View>
+                                    <Text style={[
+                                        styles.followButtonText,
+                                        isFollowing && styles.followingButtonText
+                                    ]}>
+                                        {isFollowing ? 'Đang theo dõi' : 'Theo dõi'}
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
+                            <TouchableOpacity style={styles.menuButton} onPress={handleOpenMore}>
+                                <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
+                            </TouchableOpacity>
+                        </View>
                     </View>
 
                     {/* Post Content */}
@@ -842,9 +975,9 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                             setImageViewerVisible(true);
                                         }}
                                     >
-                                        <Image 
-                                            source={{ uri: image.Url }} 
-                                            style={[styles.postImage, post.images!.length > 1 && styles.multipleImages]} 
+                                        <Image
+                                            source={{ uri: image.Url }}
+                                            style={[styles.postImage, post.images!.length > 1 && styles.multipleImages]}
                                         />
                                     </TouchableOpacity>
                                 ))
@@ -874,7 +1007,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                     <View style={styles.postDescription}>
                         <Text style={styles.postContent}>{post.content}</Text>
 
-                        <Text style={styles.contactLabel}>Yêu Cầu:</Text>
+                        {/* <Text style={styles.contactLabel}>Yêu Cầu:</Text>
                         <Text style={styles.requirements}>
                             • Nam từ 18-35 tuổi{'\n'}
                             • Có kinh nghiệm chơi bóng{'\n'}
@@ -883,7 +1016,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
 
                         <Text style={styles.contactLabel}>
                             Liên hệ: 0123456789 (Anh An)
-                        </Text>
+                        </Text> */}
                     </View>
 
                     {/* Action Buttons */}
@@ -968,9 +1101,9 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                     <SafeAreaView style={styles.commentInputContainer}>
                         {replyingTo && (
                             <View style={styles.replyIndicator}>
-                        <Text style={styles.replyText}>
-                            Đang trả lời {replyingTo.authorName}
-                        </Text>
+                                <Text style={styles.replyText}>
+                                    Đang trả lời {replyingTo.authorName}
+                                </Text>
                                 <TouchableOpacity onPress={cancelReply}>
                                     <Ionicons name="close" size={20} color="#666" />
                                 </TouchableOpacity>
@@ -1016,8 +1149,8 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             {/* Image Viewer Modal */}
             <ImageViewer
                 visible={imageViewerVisible}
-                images={post.images && post.images.length > 0 ? 
-                    post.images.sort((a, b) => a.Order - b.Order) : 
+                images={post.images && post.images.length > 0 ?
+                    post.images.sort((a, b) => a.Order - b.Order) :
                     (post.image ? [{ Id: 0, Url: post.image, Order: 1 }] : [])
                 }
                 initialIndex={selectedImageIndex}
@@ -1031,6 +1164,64 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                 post={post}
                 onShare={handleShareComplete}
             />
+
+            {/* More options modal */}
+            {/* More options modal - matches video index styling */}
+            <Modal visible={moreVisible} transparent animationType="fade" onRequestClose={handleCloseMore}>
+                <Pressable style={styles.modalOverlay} onPress={handleCloseMore}>
+                    <View style={styles.modalContent}>
+                        <Pressable style={styles.modalOptionRow} onPress={() => { /* Quan tâm */ handleCloseMore(); }}>
+                            <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(52,168,83,0.12)' }]}>
+                                <Ionicons name="heart" size={20} color="#34a853" />
+                            </View>
+                            <View style={styles.optionTextWrap}>
+                                <Text style={styles.optionTitle}>Quan tâm</Text>
+                                <Text style={styles.optionSubtitle}>Xem thêm nội dung tương tự</Text>
+                            </View>
+                        </Pressable>
+
+                        <Pressable style={styles.modalOptionRow} onPress={() => { /* Không quan tâm */ handleCloseMore(); }}>
+                            <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(0,0,0,0.06)' }]}>
+                                <Ionicons name="eye-off" size={20} color="#6b7280" />
+                            </View>
+                            <View style={styles.optionTextWrap}>
+                                <Text style={styles.optionTitle}>Không quan tâm</Text>
+                                <Text style={styles.optionSubtitle}>Ít hiển thị nội dung như thế này</Text>
+                            </View>
+                        </Pressable>
+
+                        <Pressable style={styles.modalOptionRow} onPress={() => { /* Sao chép liên kết */ handleCloseMore(); }}>
+                            <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(52,168,83,0.12)' }]}>
+                                <Ionicons name="link" size={20} color="#34a853" />
+                            </View>
+                            <View style={styles.optionTextWrap}>
+                                <Text style={styles.optionTitle}>Sao chép liên kết</Text>
+                                <Text style={styles.optionSubtitle}>Chia sẻ bài viết này</Text>
+                            </View>
+                        </Pressable>
+
+                        <Pressable style={styles.modalOptionRow} onPress={() => { /* Báo cáo */ handleCloseMore(); }}>
+                            <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)' }]}>
+                                <Ionicons name="flag" size={20} color="#FF3040" />
+                            </View>
+                            <View style={styles.optionTextWrap}>
+                                <Text style={[styles.optionTitle, { color: '#FF3040' }]}>Báo cáo</Text>
+                                <Text style={styles.optionSubtitle}>Vi phạm quy định cộng đồng</Text>
+                            </View>
+                        </Pressable>
+
+                        <Pressable style={styles.blockAction} onPress={handleBlockAuthorFromPost}>
+                            <View style={styles.blockInner}>
+                                <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)', marginRight: 10 }]}>
+                                    <Ionicons name="close-circle" size={20} color="#FF3040" />
+                                </View>
+                                <Text style={styles.blockTitle}>Chặn tác giả</Text>
+                            </View>
+                            <Text style={styles.blockSubtitle}>Không hiển thị bài viết từ tác giả này</Text>
+                        </Pressable>
+                    </View>
+                </Pressable>
+            </Modal>
         </Modal>
     );
 };
@@ -1728,6 +1919,151 @@ const styles = StyleSheet.create({
         color: '#666',
         fontWeight: '500',
         marginRight: 4,
+    },
+
+    // Header Right Actions Styles (from PostCard)
+    headerRightActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        minWidth: 120,
+        flexShrink: 0,
+        marginLeft: 8,
+    },
+
+    menuButton: {
+        padding: 6,
+        borderRadius: 16,
+        minHeight: 32,
+        minWidth: 32,
+        justifyContent: 'center',
+        alignItems: 'center',
+        flexShrink: 0,
+    },
+
+    followButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 4,
+        paddingHorizontal: 8,
+        borderRadius: 16,
+        backgroundColor: '#E8F5E9',
+        borderWidth: 1,
+        borderColor: '#4CAF50',
+        minHeight: 28,
+        marginRight: 6,
+        flexShrink: 0,
+        maxWidth: 100,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.1,
+                shadowRadius: 2,
+            },
+            android: {
+                elevation: 1,
+            },
+        }),
+    },
+
+    followingButton: {
+        backgroundColor: '#F5F6F5',
+        borderColor: '#E4E6EA',
+        marginRight: 5,
+        ...Platform.select({
+            ios: {
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.05,
+                shadowRadius: 1,
+                maxWidth: 120,
+                paddingHorizontal: 10,
+            },
+            android: {
+                elevation: 1,
+                maxWidth: 110,
+                paddingHorizontal: 10,
+            },
+        }),
+    },
+
+    followIconContainer: {
+        marginRight: 4,
+        padding: 1,
+        borderRadius: 50,
+    },
+
+    followButtonText: {
+        fontWeight: '500',
+        flexShrink: 0,
+        textAlign: 'center',
+        fontSize: 11,
+        color: '#4CAF50',
+        letterSpacing: 0.1,
+    },
+
+    followingButtonText: {
+        color: '#65676B',
+    },
+
+    // Modal Styles (from PostCard)
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.25)',
+        justifyContent: 'flex-end',
+    },
+    modalContent: {
+        backgroundColor: '#fff',
+        paddingVertical: 12,
+        borderTopLeftRadius: 12,
+        borderTopRightRadius: 12,
+    },
+    modalOptionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+    },
+    optionIconWrap: {
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 12,
+    },
+    optionTextWrap: {
+        flex: 1,
+    },
+    optionTitle: {
+        fontSize: 16,
+        fontWeight: '600',
+    },
+    optionSubtitle: {
+        fontSize: 12,
+        color: '#666',
+        marginTop: 2,
+    },
+    blockAction: {
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        borderTopWidth: 1,
+        borderTopColor: '#f2f2f2',
+    },
+    blockInner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    blockTitle: {
+        fontSize: 16,
+        fontWeight: '600',
+    },
+    blockSubtitle: {
+        fontSize: 12,
+        color: '#666',
+        marginTop: 8,
+        marginLeft: 52,
     },
 });
 

@@ -41,6 +41,7 @@ interface PostCardProps {
   userAvatar?: string;
   userName: string;
   userAvatarText?: string;
+  userInfo?: any; // Thông tin user đầy đủ từ API
   postTime: string;
   postImage?: string;
   postImages?: { Id: number; Url: string; Order: number }[];
@@ -63,6 +64,8 @@ interface PostCardProps {
   onViewDetail?: () => void;
   onShowDetail?: () => void;
   onFollow?: (userId: number) => void; // Added for follow functionality
+  onUserPress?: (userId: number, userInfo: any) => void; // Added for user profile navigation
+  onBlockUser?: (userId: number, userName: string) => void; // Added for block functionality
 }
 
 export default function PostCard({
@@ -71,6 +74,7 @@ export default function PostCard({
   userAvatar,
   userName,
   userAvatarText = 'CT',
+  userInfo, // Thông tin user đầy đủ từ API
   postTime,
   postImage,
   postImages = [],
@@ -93,6 +97,8 @@ export default function PostCard({
   onViewDetail,
   onShowDetail,
   onFollow, // Added to props
+  onUserPress, // Added for user profile navigation
+  onBlockUser, // Added for block functionality
 }: PostCardProps) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -108,12 +114,12 @@ export default function PostCard({
     return comments.reduce((total, comment) => {
       // Count the comment itself
       let count = 1;
-      
+
       // Recursively count all nested replies
       if (comment.replies && comment.replies.length > 0) {
         count += getTotalCommentsCount(comment.replies);
       }
-      
+
       return total + count;
     }, 0);
   };
@@ -246,12 +252,12 @@ export default function PostCard({
 
       if (response.success) {
         // Cập nhật trạng thái based on response hoặc toggle current state
-        const newFollowingState = response.isFollowing !== undefined 
-          ? response.isFollowing 
+        const newFollowingState = response.isFollowing !== undefined
+          ? response.isFollowing
           : !isFollowing;
-        
+
         setIsFollowing(newFollowingState);
-        
+
         // Chỉ hiển thị alert cho các thao tác thành công thực sự
         // if (response.message.includes('Successfully')) {
         //   Alert.alert(
@@ -259,7 +265,7 @@ export default function PostCard({
         //     newFollowingState ? 'Đã theo dõi thành công' : 'Đã bỏ theo dõi'
         //   );
         // }
-        
+
         if (onFollow) {
           onFollow(userId);
         }
@@ -269,6 +275,20 @@ export default function PostCard({
     } catch (error: any) {
       console.error('Error in handleFollow:', error);
       Alert.alert('Lỗi', `Không thể thực hiện thao tác: ${error?.message || 'Unknown error'}`);
+    }
+  };
+
+  const handleUserPress = () => {
+    if (userId && onUserPress) {
+      // Sử dụng userInfo đầy đủ nếu có, nếu không tạo object cơ bản
+      const fullUserInfo = userInfo || {
+        Id: userId,
+        User_name: userName,
+        Fullname: userName,
+        Avatar: userAvatar,
+      };
+      console.log('🔍 [PostCard] handleUserPress - User info:', fullUserInfo);
+      onUserPress(userId, fullUserInfo);
     }
   };
 
@@ -319,6 +339,10 @@ export default function PostCard({
 
       if (ok) {
         Alert.alert('Đã chặn', 'Bạn đã chặn tác giả này.');
+        // ✅ Call the callback to refresh posts list in home screen
+        if (onBlockUser && userId) {
+          onBlockUser(userId, userName);
+        }
       } else {
         Alert.alert('Lỗi', (resp && resp.message) ? resp.message : 'Không thể chặn tác giả.');
       }
@@ -529,7 +553,7 @@ export default function PostCard({
     <View style={styles.postCard}>
       <View style={styles.postContent}>
         <View style={styles.postHeader}>
-          <View style={styles.postUserInfo}>
+          <TouchableOpacity style={styles.postUserInfo} onPress={handleUserPress}>
             <View style={styles.smallAvatar}>
               {userAvatar ? (
                 <Image
@@ -545,11 +569,13 @@ export default function PostCard({
                 />
               )}
             </View>
-            <View>
-              <Text style={styles.postUserName}>{userName}</Text>
+            <View style={styles.userNameContainer}>
+              <Text style={styles.postUserName} numberOfLines={1} ellipsizeMode="tail">
+                {userName}
+              </Text>
               <Text style={styles.postTime}>{postTime}</Text>
             </View>
-          </View>
+          </TouchableOpacity>
           <View style={modernStyles.headerRightActions}>
             {/* Chỉ hiển thị nút follow khi không phải là bài viết của người dùng hiện tại */}
             {currentUser?.id && userId && currentUser.id !== userId && (
@@ -567,7 +593,7 @@ export default function PostCard({
                     color={isFollowing ? "#65676B" : "#4CAF50"}
                   />
                 </View>
-                <Text 
+                <Text
                   style={[
                     modernStyles.followButtonText,
                     isFollowing && modernStyles.followingButtonText
@@ -863,13 +889,13 @@ const modernStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    maxWidth: '50%', // Tăng lên để chứa nút "Đang theo dõi"
+    minWidth: 120, // Đặt width cố định để đảm bảo vị trí
     flexShrink: 0, // Không cho phép co lại
+    marginLeft: 8, // Khoảng cách với phần user info
   },
+  
   menuButton: {
-    // padding: 6,
-    // marginLeft: 6,
-    marginRight: -15,
+    padding: 6,
     borderRadius: 16,
     minHeight: 32,
     minWidth: 32,
@@ -889,35 +915,38 @@ const modernStyles = StyleSheet.create({
     minHeight: 28,
     marginRight: 6,
     flexShrink: 0, // Không cho phép co lại để tránh text wrap
+    maxWidth: 100, // Giới hạn width để đảm bảo consistency
     ...Platform.select({
       ios: {
-        maxWidth: 140,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 2,
       },
       android: {
-        maxWidth: 110, // Tăng lên để chứa "Đang theo dõi"
         elevation: 1,
-        
       },
     }),
   },
   followingButton: {
     backgroundColor: '#F5F6F5',
     borderColor: '#E4E6EA',
+    marginRight: 5,
     ...Platform.select({
       ios: {
-        maxWidth: 140,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 1,
+        maxWidth: 120, // Cùng maxWidth với followButton
+        paddingHorizontal: 10, // Giảm padding để phù hợp với text dài hơn
       },
       android: {
-        maxWidth: 120, // Tăng thêm cho trạng thái following
-        marginLeft: 18,
-        paddingHorizontal: 6,
+        elevation: 1,
+        maxWidth: 110, // Cùng maxWidth với followButton
+        paddingHorizontal: 10, // Giảm padding để phù hợp với text dài hơn
       },
     }),
-
   },
   followIconContainer: {
     marginRight: 4,
@@ -928,16 +957,9 @@ const modernStyles = StyleSheet.create({
     fontWeight: '500',
     flexShrink: 0, // Không cho phép text bị co lại
     textAlign: 'center',
-    ...Platform.select({
-      ios: {
-        fontSize: 11,
-        color: '#4CAF50',
-      },
-      android: {
-        fontSize: 10, // Nhỏ hơn trên Android
-        color: '#4CAF50',
-      },
-    }),
+    fontSize: 11,
+    color: '#4CAF50',
+    letterSpacing: 0.1,
   },
   followingButtonText: {
     color: '#65676B',

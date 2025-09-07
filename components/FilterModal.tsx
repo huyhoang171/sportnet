@@ -20,6 +20,7 @@ interface FilterModalProps {
   visible: boolean;
   onClose: () => void;
   onApplyFilter: (filters: FilterOptions, filteredPosts?: any[]) => void;
+  blockedUserIds?: number[];
 }
 
 export interface FilterOptions {
@@ -32,6 +33,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
   visible,
   onClose,
   onApplyFilter,
+  blockedUserIds = [],
 }) => {
   const [selectedSports, setSelectedSports] = useState<string[]>([]);
   const [selectedFunctions, setSelectedFunctions] = useState<string[]>([]);
@@ -42,6 +44,24 @@ const FilterModal: React.FC<FilterModalProps> = ({
   const [applyingFilter, setApplyingFilter] = useState(false);
   
   const slideAnim = useRef(new Animated.Value(Dimensions.get('window').width)).current;
+
+  // ✅ Filter function to remove blocked users' posts
+  const filterPostsByBlockedUsers = (posts: any[]): any[] => {
+    if (!blockedUserIds || blockedUserIds.length === 0) {
+      return posts;
+    }
+    
+    return posts.filter(post => {
+      const authorId = post.user?.id || post.User?.id || post.userId || post.User_id;
+      const isBlocked = blockedUserIds.includes(authorId);
+      
+      if (isBlocked) {
+        console.log('🚫 [FilterModal] Filtering out post from blocked user:', authorId);
+      }
+      
+      return !isBlocked;
+    });
+  };
 
   useEffect(() => {
     if (visible) {
@@ -164,12 +184,22 @@ const FilterModal: React.FC<FilterModalProps> = ({
       if (response.success) {
         console.log('✅ Filter API success:', response.data?.length, 'posts found');
         
+        // ✅ Apply blocked user filtering to filter results
+        const rawPosts = Array.isArray(response.data) ? response.data : [];
+        const filteredPosts = filterPostsByBlockedUsers(rawPosts);
+        
+        console.log('🔍 [FilterModal] Applied block user filtering:', {
+          original: rawPosts.length,
+          filtered: filteredPosts.length,
+          blocked: rawPosts.length - filteredPosts.length,
+        });
+        
         // Pass both filter options and filtered posts to parent
         onApplyFilter({
           sports: selectedSports,
           functions: selectedFunctions,
           locations: selectedLocations,
-        }, response.data);
+        }, filteredPosts);
       } else {
         console.error('❌ Filter API failed');
         // Fallback to just passing filter options

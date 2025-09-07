@@ -26,14 +26,17 @@ import {
 } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
 import PostDetailScreen from './PostDetailScreen';
+import UserProfileScreen from './UserProfileScreen';
+import VideoDetailScreen from './VideoDetailScreen';
 
 interface SearchResultsScreenProps {
   visible: boolean;
   onClose: () => void;
   initialSearchText?: string;
+  blockedUserIds?: number[]; // ✅ Add blocked users prop
 }
 
-type TabType = 'all' | 'posts' | 'people' | 'videos';
+type TabType = 'all' | 'posts' | 'people';
 
 interface TabItem {
   key: TabType;
@@ -44,7 +47,8 @@ interface TabItem {
 const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
   visible,
   onClose,
-  initialSearchText = ''
+  initialSearchText = '',
+  blockedUserIds = [] // ✅ Add blocked users with default empty array
 }) => {
   const [searchText, setSearchText] = useState(initialSearchText);
   const [activeTab, setActiveTab] = useState<TabType>('all');
@@ -52,12 +56,10 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
   const [searchResults, setSearchResults] = useState<{
     posts: any[];
     users: any[];
-    videos: any[];
     userPosts: any[]; // Bài viết từ những user được tìm thấy
   }>({
     posts: [],
     users: [],
-    videos: [], // For future use
     userPosts: [],
   });
   const [hasSearched, setHasSearched] = useState(false);
@@ -66,6 +68,10 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [selectedPost, setSelectedPost] = useState<any>(null);
   const [postDetailVisible, setPostDetailVisible] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [userProfileVisible, setUserProfileVisible] = useState(false);
+  const [selectedVideo, setSelectedVideo] = useState<any>(null);
+  const [videoDetailVisible, setVideoDetailVisible] = useState(false);
 
   useEffect(() => {
     if (initialSearchText && visible) {
@@ -88,9 +94,48 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
     }
   }, [visible]);
 
+  // ✅ Function để lọc posts từ users bị chặn
+  const filterPostsByBlockedUsers = (posts: any[]): any[] => {
+    if (!blockedUserIds || blockedUserIds.length === 0) return posts;
+
+    return posts.filter(post => {
+      const postAuthorId = post.Id_account || post.User_id || post.account?.Id;
+      const isBlocked = blockedUserIds.includes(Number(postAuthorId));
+      
+      if (isBlocked) {
+        console.log('🚫 [SearchResults] Filtering out post from blocked user:', {
+          postId: post.Id,
+          title: post.Title,
+          authorId: postAuthorId
+        });
+      }
+      
+      return !isBlocked;
+    });
+  };
+
+  // ✅ Function để lọc users bị chặn
+  const filterBlockedUsers = (users: any[]): any[] => {
+    if (!blockedUserIds || blockedUserIds.length === 0) return users;
+
+    return users.filter(user => {
+      const userId = user.Id || user.id;
+      const isBlocked = blockedUserIds.includes(Number(userId));
+      
+      if (isBlocked) {
+        console.log('🚫 [SearchResults] Filtering out blocked user:', {
+          userId,
+          name: user.Fullname || user.User_name
+        });
+      }
+      
+      return !isBlocked;
+    });
+  };
+
   const performSearch = async (query: string) => {
     if (!query.trim()) {
-      setSearchResults({ posts: [], users: [], videos: [], userPosts: [] });
+      setSearchResults({ posts: [], users: [], userPosts: [] });
       setHasSearched(false);
       return;
     }
@@ -101,12 +146,27 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
     try {
       if (activeTab === 'all') {
         const result = await searchAll(query, 10, 10);
+        
+        // ✅ Apply blocked user filtering
+        const filteredPosts = filterPostsByBlockedUsers(Array.isArray(result.posts) ? result.posts : []);
+        const filteredUsers = filterBlockedUsers(Array.isArray(result.users) ? result.users : []);
+        const filteredUserPosts = filterPostsByBlockedUsers(Array.isArray(result.userPosts) ? result.userPosts : []);
+        
         const newResults = {
-          posts: Array.isArray(result.posts) ? result.posts : [],
-          users: Array.isArray(result.users) ? result.users : [],
-          videos: [], // Video search not implemented yet
-          userPosts: Array.isArray(result.userPosts) ? result.userPosts : [],
+          posts: filteredPosts,
+          users: filteredUsers,
+          userPosts: filteredUserPosts,
         };
+        
+        console.log('🔍 [SearchResults] Filtered search results:', {
+          originalPosts: (Array.isArray(result.posts) ? result.posts : []).length,
+          filteredPosts: filteredPosts.length,
+          originalUsers: (Array.isArray(result.users) ? result.users : []).length,
+          filteredUsers: filteredUsers.length,
+          originalUserPosts: (Array.isArray(result.userPosts) ? result.userPosts : []).length,
+          filteredUserPosts: filteredUserPosts.length,
+        });
+        
         setSearchResults(newResults);
         
         // Kiểm tra follow status cho users
@@ -115,27 +175,39 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
         }
       } else if (activeTab === 'posts') {
         const posts = await searchPosts(query, 20);
+        const filteredPosts = filterPostsByBlockedUsers(Array.isArray(posts) ? posts : []);
+        
+        console.log('🔍 [SearchResults] Filtered posts search:', {
+          original: (Array.isArray(posts) ? posts : []).length,
+          filtered: filteredPosts.length,
+        });
+        
         setSearchResults(prev => ({ 
           ...prev, 
-          posts: Array.isArray(posts) ? posts : [] 
+          posts: filteredPosts
         }));
       } else if (activeTab === 'people') {
         const users = await searchUsers(query, 20);
-        const usersArray = Array.isArray(users) ? users : [];
+        const filteredUsers = filterBlockedUsers(Array.isArray(users) ? users : []);
+        
+        console.log('🔍 [SearchResults] Filtered users search:', {
+          original: (Array.isArray(users) ? users : []).length,
+          filtered: filteredUsers.length,
+        });
+        
         setSearchResults(prev => ({ 
           ...prev, 
-          users: usersArray
+          users: filteredUsers
         }));
         
         // Kiểm tra follow status cho users
-        if (usersArray.length > 0) {
-          await checkFollowStatuses(usersArray);
+        if (filteredUsers.length > 0) {
+          await checkFollowStatuses(filteredUsers);
         }
       }
-      // Videos tab - not implemented yet as requested
     } catch (error) {
       console.error('Search error:', error);
-      setSearchResults({ posts: [], users: [], videos: [], userPosts: [] });
+      setSearchResults({ posts: [], users: [], userPosts: [] });
     } finally {
       setLoading(false);
     }
@@ -147,7 +219,7 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
 
   const handleTabChange = (newTab: TabType) => {
     setActiveTab(newTab);
-    if (searchText.trim() && newTab !== 'videos') {
+    if (searchText.trim()) {
       performSearch(searchText);
     }
   };
@@ -206,6 +278,7 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
     // Chuyển đổi format từ backend sang format PostDetailScreen expects
     const formattedPost = {
       id: post.Id.toString(),
+      userId: post.account?.Id, // Add userId for follow functionality
       author: post.account?.Fullname || post.account?.User_name || 'Unknown',
       avatar: post.account?.Avatar || '',
       timeAgo: formatTimeAgo(post.Time),
@@ -249,20 +322,44 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
     setSelectedPost(null);
   };
 
+  // Handle mở user profile
+  const handleUserPress = (user: any) => {
+    setSelectedUser(user);
+    setUserProfileVisible(true);
+  };
+
+  const handleUserProfileClose = () => {
+    setUserProfileVisible(false);
+    setSelectedUser(null);
+  };
+
+  const handleShowVideoDetail = (video: any) => {
+    console.log('🎥 [SearchResults] handleShowVideoDetail called with:', video);
+    setSelectedVideo(video);
+    setVideoDetailVisible(true);
+  };
+
+  const handleVideoDetailClose = () => {
+    console.log('🎥 [SearchResults] handleVideoDetailClose called');
+    setVideoDetailVisible(false);
+    setSelectedVideo(null);
+  };
+
+  const handleShowPostDetailFromProfile = (post: any) => {
+    console.log('📝 [SearchResults] handleShowPostDetailFromProfile called with:', post);
+    setSelectedPost(post);
+    setPostDetailVisible(true);
+  };
+
   const tabs: TabItem[] = [
     { key: 'all', title: 'Tất cả', icon: 'grid-outline' },
     { key: 'posts', title: 'Bài viết', icon: 'document-text-outline' },
     { key: 'people', title: 'Mọi người', icon: 'people-outline' },
-    { key: 'videos', title: 'Video', icon: 'videocam-outline' },
   ];
 
   const renderTabBar = () => (
     <View style={styles.tabBarContainer}>
-      <ScrollView 
-        horizontal 
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.tabBarContent}
-      >
+      <View style={styles.tabBarContent}>
         {tabs.map((tab) => (
           <TouchableOpacity
             key={tab.key}
@@ -288,7 +385,7 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
             {activeTab === tab.key && <View style={styles.activeTabIndicator} />}
           </TouchableOpacity>
         ))}
-      </ScrollView>
+      </View>
     </View>
   );
 
@@ -299,7 +396,6 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
           name={
             type === 'posts' ? 'document-text-outline' :
             type === 'people' ? 'people-outline' :
-            type === 'videos' ? 'videocam-outline' :
             'search-outline'
           } 
           size={48} 
@@ -307,7 +403,7 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
         />
       </View>
       <Text style={styles.emptyStateTitle}>
-        Không tìm thấy {type === 'all' ? 'kết quả' : type === 'posts' ? 'bài viết' : type === 'people' ? 'người dùng' : 'video'} nào
+        Không tìm thấy {type === 'all' ? 'kết quả' : type === 'posts' ? 'bài viết' : 'người dùng'} nào
       </Text>
       <Text style={styles.emptyStateSubtitle}>
         {searchText ? `Thử tìm kiếm với từ khóa khác hoặc kiểm tra chính tả` : 'Nhập từ khóa để bắt đầu tìm kiếm'}
@@ -343,7 +439,12 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
           const isActionLoading = followingActions[user.Id] || false;
           
           return (
-            <TouchableOpacity key={user.Id} style={styles.personItem}>
+            <TouchableOpacity 
+              key={user.Id} 
+              style={styles.personItem}
+              onPress={() => handleUserPress(user)}
+              activeOpacity={0.7}
+            >
               <Image 
                 source={{ 
                   uri: user.Avatar ? 
@@ -370,7 +471,10 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
                     isFollowing && styles.followingButton,
                     isActionLoading && styles.followButtonDisabled
                   ]}
-                  onPress={() => handleFollowToggle(user.Id)}
+                  onPress={(e) => {
+                    e.stopPropagation(); // Prevent triggering user profile
+                    handleFollowToggle(user.Id);
+                  }}
                   disabled={isActionLoading}
                 >
                   {isActionLoading ? (
@@ -456,58 +560,6 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
     );
   };
 
-  const renderVideos = () => {
-    // Videos search not implemented yet as requested
-    return (
-      <View style={styles.emptyStateContainer}>
-        <View style={styles.emptyStateIcon}>
-          <Ionicons name="videocam-outline" size={48} color="#ccc" />
-        </View>
-        <Text style={styles.emptyStateTitle}>Tính năng tìm kiếm video</Text>
-        <Text style={styles.emptyStateSubtitle}>Sẽ được phát triển trong phiên bản tiếp theo</Text>
-      </View>
-    );
-  };
-
-  const renderSampleVideos = () => (
-    <View style={styles.videosList}>
-      {[
-        { 
-          id: 1, 
-          title: 'Kỹ thuật đá bóng cơ bản', 
-          author: 'Football Academy',
-          duration: '5:32',
-          views: '1.2K',
-          thumbnail: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=400'
-        },
-        { 
-          id: 2, 
-          title: 'Hướng dẫn serve tennis', 
-          author: 'Tennis Pro',
-          duration: '8:15',
-          views: '856',
-          thumbnail: 'https://images.unsplash.com/photo-1551698618-1dfe5d97d256?w=400'
-        },
-      ].map((video) => (
-        <TouchableOpacity key={video.id} style={styles.videoItem}>
-          <View style={styles.videoThumbnailContainer}>
-            <Image source={{ uri: video.thumbnail }} style={styles.videoThumbnail} />
-            <View style={styles.playButton}>
-              <Ionicons name="play" size={20} color="white" />
-            </View>
-            <View style={styles.videoDuration}>
-              <Text style={styles.videoDurationText}>{video.duration}</Text>
-            </View>
-          </View>
-          <View style={styles.videoContent}>
-            <Text style={styles.videoTitle}>{video.title}</Text>
-            <Text style={styles.videoMeta}>{video.author} • {video.views} lượt xem</Text>
-          </View>
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-
   const renderAllResults = () => (
     <ScrollView style={styles.contentContainer} showsVerticalScrollIndicator={false}>
       {/* Quick Filters */}
@@ -580,16 +632,6 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
           </View>
         </View>
       )} */}
-
-      <View style={styles.resultSection}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Video</Text>
-          <TouchableOpacity onPress={() => setActiveTab('videos')}>
-            <Text style={styles.seeAllText}>Xem tất cả</Text>
-          </TouchableOpacity>
-        </View>
-        {renderVideos()}
-      </View>
     </ScrollView>
   );
 
@@ -610,14 +652,6 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
           <ScrollView style={styles.contentContainer} showsVerticalScrollIndicator={false}>
             <View style={styles.resultSection}>
               {renderPeople()}
-            </View>
-          </ScrollView>
-        );
-      case 'videos':
-        return (
-          <ScrollView style={styles.contentContainer} showsVerticalScrollIndicator={false}>
-            <View style={styles.resultSection}>
-              {renderVideos()}
             </View>
           </ScrollView>
         );
@@ -657,7 +691,7 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
               <TouchableOpacity 
                 onPress={() => {
                   setSearchText('');
-                  setSearchResults({ posts: [], users: [], videos: [], userPosts: [] });
+                  setSearchResults({ posts: [], users: [], userPosts: [] });
                   setHasSearched(false);
                 }} 
                 style={styles.clearButton}
@@ -687,6 +721,33 @@ const SearchResultsScreen: React.FC<SearchResultsScreenProps> = ({
               setSelectedPost((prev: any) => ({ ...prev, comments: newCount }));
             }
           }}
+        />
+      )}
+
+      {/* UserProfileScreen Modal */}
+      {selectedUser && (
+        <UserProfileScreen
+          visible={userProfileVisible}
+          onClose={handleUserProfileClose}
+          user={selectedUser}
+        />
+      )}
+
+      {/* Video Detail Screen */}
+      {selectedVideo && (
+        <VideoDetailScreen
+          visible={videoDetailVisible}
+          onClose={handleVideoDetailClose}
+          post={selectedVideo}
+        />
+      )}
+
+      {/* Post Detail Screen from Profile */}
+      {selectedPost && postDetailVisible && (
+        <PostDetailScreen
+          visible={postDetailVisible}
+          onClose={handlePostDetailClose}
+          post={selectedPost}
         />
       )}
     </Modal>
@@ -740,14 +801,20 @@ const styles = {
     borderBottomColor: '#f0f0f0',
   },
   tabBarContent: {
-    paddingHorizontal: 16,
-  },
-  tabItem: {
     flexDirection: 'row' as const,
+    justifyContent: 'space-evenly' as const,
     alignItems: 'center' as const,
     paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  tabItem: {
+    flex: 1,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: 12,
     paddingVertical: 12,
-    marginRight: 8,
+    marginHorizontal: 4,
     borderRadius: 20,
     backgroundColor: 'transparent',
     position: 'relative' as const,
@@ -762,6 +829,7 @@ const styles = {
     fontSize: 15,
     fontWeight: '600' as const,
     color: '#666',
+    textAlign: 'center' as const,
   },
   activeTabTitle: {
     color: '#4CAF50',
@@ -769,8 +837,9 @@ const styles = {
   activeTabIndicator: {
     position: 'absolute' as const,
     bottom: -1,
-    left: 16,
-    right: 16,
+    left: '50%' as const,
+    transform: [{ translateX: -20 }] as any,
+    width: 40,
     height: 2,
     backgroundColor: '#4CAF50',
     borderRadius: 1,
@@ -976,72 +1045,6 @@ const styles = {
     color: '#4CAF50',
     fontWeight: '600' as const,
     marginLeft: 4,
-  },
-
-  // Videos List
-  videosList: {
-    paddingHorizontal: 16,
-  },
-  videoItem: {
-    backgroundColor: '#fff',
-    padding: 12,
-    marginBottom: 8,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  videoThumbnailContainer: {
-    position: 'relative' as const,
-    marginBottom: 8,
-  },
-  videoThumbnail: {
-    width: '100%' as const,
-    height: 180,
-    borderRadius: 8,
-  },
-  playButton: {
-    position: 'absolute' as const,
-    top: '50%' as const,
-    left: '50%' as const,
-    marginTop: -20,
-    marginLeft: -20,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    justifyContent: 'center' as const,
-    alignItems: 'center' as const,
-  },
-  videoDuration: {
-    position: 'absolute' as const,
-    bottom: 8,
-    right: 8,
-    backgroundColor: 'rgba(0,0,0,0.8)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  videoDurationText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600' as const,
-  },
-  videoContent: {
-    paddingHorizontal: 4,
-  },
-  videoTitle: {
-    fontSize: 16,
-    fontWeight: '600' as const,
-    color: '#333',
-    marginBottom: 4,
-    lineHeight: 20,
-  },
-  videoMeta: {
-    fontSize: 14,
-    color: '#666',
   },
 };
 

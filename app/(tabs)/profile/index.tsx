@@ -1,15 +1,19 @@
 
+import { NotificationBadge } from '@/components/NotificationBadge';
+import NotificationModal from '@/components/NotificationModal';
+import PostCard from '@/components/PostCard';
+import VideoDetailScreen from '@/components/VideoDetailScreen';
 import { useAppTheme } from '@/contexts/AppThemeContext';
-import { updateFullname, updatePassword, updateStory, uploadAvatar , getnumberfollow} from '@/services/api.service';
+import { getnumberfollow, getPostsByUserId, updateFullname, updatePassword, updateStory, uploadAvatar } from '@/services/api.service';
 import { cacheService, UserSettings } from '@/services/cache.service';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Image, Platform, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
-import NotificationModal from '@/components/NotificationModal';
-import { NotificationBadge } from '@/components/NotificationBadge';
+import * as VideoThumbnails from 'expo-video-thumbnails';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import * as apivideo from '../../../services/apivideo';
 
 export default function ProfileScreen() {
   const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
@@ -98,9 +102,136 @@ export default function ProfileScreen() {
   const [language, setLanguage] = useState<'vi' | 'en'>('vi');
   const [fontSize, setFontSize] = useState<'small' | 'normal' | 'large'>('normal');
 
+  // Profile posts state
+  const [profilePosts, setProfilePosts] = useState<any[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingPosts, setLoadingPosts] = useState(false);
+  // Videos state
+  const [userVideos, setUserVideos] = useState<any[]>([]);
+  const [loadingVideos, setLoadingVideos] = useState(false);
+  const [videoModalVisible, setVideoModalVisible] = useState(false);
+  const [selectedVideo, setSelectedVideo] = useState<any | null>(null);
+  // Keep my user id to properly tag own videos and hide follow button in detail view
+  const [myUserId, setMyUserId] = useState<number | null>(null);
+
+  // Loader for profile posts (reusable)
+  const loadProfilePosts = useCallback(async () => {
+    try {
+      setLoadingPosts(true);
+      const userData = await cacheService.getUserData();
+      const possibleId = userData?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
+      const userIdNum = typeof possibleId === 'string' ? parseInt(possibleId, 10) : possibleId;
+      console.log('[Profile] loadProfilePosts userId:', userIdNum);
+      if (userIdNum && !isNaN(userIdNum)) {
+        const res = await getPostsByUserId(Number(userIdNum));
+        if (res && res.success && Array.isArray(res.data)) {
+          setProfilePosts(res.data);
+        } else {
+          setProfilePosts([]);
+        }
+      } else {
+        setProfilePosts([]);
+      }
+    } catch (error) {
+      console.error('Error loading profile posts:', error);
+      setProfilePosts([]);
+    } finally {
+      setLoadingPosts(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  // Fetch user's videos when opening Video tab (apply same thumbnail logic as UserProfileScreen)
+  const loadUserVideos = useCallback(async () => {
+    try {
+      setLoadingVideos(true);
+      const userData = await cacheService.getUserData();
+      const uidRaw = userData?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
+      const uid = typeof uidRaw === 'string' ? parseInt(uidRaw, 10) : uidRaw;
+      if (!uid || isNaN(uid)) {
+        setUserVideos([]);
+        return;
+      }
+      const prof = await apivideo.getUserProfile(uid, uid);
+      const vids = Array.isArray((prof as any)?.videos) ? (prof as any).videos : [];
+
+      // On Android, skip client-side thumbnail generation to avoid native crashes on some devices/codecs.
+      // if (Platform.OS === 'android') {
+      //   setUserVideos(vids);
+      // } else {
+        // iOS-only: if a video lacks thumbnail, generate at 1s using expo-video-thumbnails
+        const enriched = await Promise.all(
+          vids.map(async (video: any) => {
+            try {
+              const hasThumb = !!video.thumbnail;
+              const src: string | undefined = (video.videoUrl ?? video.Video) as any;
+              if (!hasThumb && src) {
+                const { uri } = await VideoThumbnails.getThumbnailAsync(src, { time: 1000 });
+                return { ...video, thumbnail: uri };
+              }
+            } catch (e) {
+              // best-effort: keep original video if generation fails
+            }
+            return video;
+          })
+        );
+        setUserVideos(enriched);
+      // }
+    } catch (e) {
+      console.warn('[Profile] loadUserVideos failed', e);
+      setUserVideos([]);
+    } finally {
+      setLoadingVideos(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'video') {
+      loadUserVideos();
+    }
+  }, [activeTab, loadUserVideos]);
+
+  const openVideo = (v: any) => {
+    setSelectedVideo(v);
+    setVideoModalVisible(true);
+  };
+  const closeVideo = () => {
+    setVideoModalVisible(false);
+    setSelectedVideo(null);
+  };
+
+  const resolveUri = (src: any): string => {
+    if (!src) return '';
+    if (typeof src === 'string') return src;
+    try { const r = Image.resolveAssetSource(src); return r?.uri ?? ''; } catch { return ''; }
+  };
+  const getVideoHTML = (videoUrl: any) => {
+    const uri = encodeURI(resolveUri(videoUrl));
+    return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>html,body{margin:0;padding:0;background:#000;height:100%}video{width:100%;height:100%;object-fit:cover;background:#000}</style></head><body><video id="v" src="${uri}" autoplay muted playsinline webkit-playsinline controls></video><script>try{var v=document.getElementById('v'); if(v){ v.muted=false; v.volume=1.0; }}</script></body></html>`;
+  };
+
+  // Helper: detect if a post object represents a video post
+  const isVideoPost = (p: any): boolean => {
+    if (!p) return false;
+    // Common API shapes: p.type, p.postType, p.mediaType, or presence of video fields
+    const t = (p.type ?? p.postType ?? p.mediaType ?? '').toString().toLowerCase();
+    if (t === 'video' || t === 'clip' || t === 'movie') return true;
+    // If API returns a `videoUrl` / `video` / `video_id` field, treat as video
+    if (p.videoUrl || p.video || p.Video || p.videos || p.video_id || p.videoId) return true;
+    // Some payloads put media info under `media` or `attachments`
+    const media = p.media ?? p.Media ?? p.attachments ?? p.Attachments;
+    if (Array.isArray(media) && media.some((m: any) => (m.type || m.mediaType || '').toString().toLowerCase() === 'video')) return true;
+    return false;
+  };
+
+  // Memoized list of non-video posts
+  const filteredPosts = useMemo(() => {
+    return Array.isArray(profilePosts) ? profilePosts.filter(p => !isVideoPost(p)) : [];
+  }, [profilePosts]);
+
   // Load cached user data and settings on mount
   useEffect(() => {
-    const loadCachedData = async () => {
+  const loadCachedData = async () => {
       try {
         // Load user data
         const userData = await cacheService.getUserData();
@@ -108,6 +239,10 @@ export default function ProfileScreen() {
           setProfileName(userData.fullname || '');
           setProfileStory(userData.story || '');
           setAvatarUri(userData.avatar || null);
+      // cache my user id for later comparisons (e.g., hide follow on own video)
+      const uidRaw = (userData as any)?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
+      const uidNum = typeof uidRaw === 'string' ? parseInt(uidRaw, 10) : uidRaw;
+      if (uidNum && !isNaN(uidNum)) setMyUserId(Number(uidNum));
         }
 
         // Load user settings
@@ -128,8 +263,8 @@ export default function ProfileScreen() {
       } catch (error) {
         console.error('Error loading cached data:', error);
       }
-    };
-    const loadFollowingData = async () => {
+  };
+  const loadFollowingData = async () => {
       try {
         const userData = await cacheService.getUserData();
         const userId = (userData?.id ?? (userData as any)?.userid);
@@ -143,8 +278,10 @@ export default function ProfileScreen() {
         console.error('Error loading following data:', error);
       }
     };
-    loadCachedData();
-    loadFollowingData();
+  loadCachedData();
+  loadFollowingData();
+  // load posts on mount
+  loadProfilePosts();
   }, []);
 
   // Save settings to cache when they change
@@ -219,7 +356,7 @@ export default function ProfileScreen() {
   };
 
   const tabs = useMemo(() => ([
-    { key: 'activity', label: 'Hoạt động' as const, icon: 'pulse-outline' as const },
+    { key: 'activity', label: 'Bài viết' as const, icon: 'pulse-outline' as const },
     { key: 'schedule', label: 'Đặt lịch' as const, icon: 'calendar-outline' as const },
     { key: 'video', label: 'Video' as const, icon: 'play-circle-outline' as const },
   ]), []);
@@ -389,7 +526,22 @@ export default function ProfileScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: topInset + 4, backgroundColor: isDark ? '#101214' : '#f4f7f5' }] }>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { 
+          try { 
+            setRefreshing(true); 
+            if (activeTab === 'video') { 
+              await loadUserVideos(); 
+            } else { 
+              await loadProfilePosts(); 
+            } 
+          } finally { 
+            setRefreshing(false); 
+          } 
+        }} />}
+      >
         {/* Top bar */}
         <View style={styles.topBar}>
           <View style={styles.brandWrap}>
@@ -471,52 +623,48 @@ export default function ProfileScreen() {
           ))}
         </View>
 
-        {/* Feed cards (sample) */}
+        {/* Feed cards (user activity) */}
         {activeTab === 'activity' && (
           <View style={styles.feedWrap}>
-            {[1, 2].map((i) => (
-              <View key={i} style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardHeaderLeft}>
-                    <Ionicons name="chatbox-ellipses-outline" size={16} color="#6a6a6a" style={{ marginRight: 6 }} />
-                    <Text style={styles.cardHeaderText}>Tìm 2 người chơi tennis buổi tối</Text>
-                  </View>
-                  <TouchableOpacity style={styles.cardMenu}>
-                    <Ionicons name="ellipsis-horizontal" size={18} color="#7f7f7f" />
-                  </TouchableOpacity>
-                </View>
-                <Text style={styles.cardSubText}>Ai muốn chơi sân này không? Sân Landmark 81, 19h30. Sẵn sàng cho một trận đấu bùng nổ!</Text>
-                <View style={styles.cardImage}>
-                  <Image source={require('../../../assets/images/react-logo.png')} style={{ width: '100%', height: '100%', borderRadius: 14 }} resizeMode="cover" />
-                </View>
-                <View style={styles.cardMetaRow}>
-                  <View style={styles.metaItemRow}>
-                    <Ionicons name="location-outline" size={15} color="#7f7f7f" style={{ marginRight: 4 }} />
-                    <Text style={styles.metaItemText}>Sân Tennis Landmark 81</Text>
-                  </View>
-                  <Text style={styles.metaTime}>2 giờ trước</Text>
-                </View>
-                <View style={styles.cardActionsRow}>
-                  <View style={styles.actionsLeft}>
-                    <View style={styles.iconWithText}>
-                      <Ionicons name="heart-outline" size={18} color="#777" style={{ marginRight: 4 }} />
-                      <Text style={styles.actionText}>15</Text>
-                    </View>
-                    <View style={styles.iconWithText}>
-                      <Ionicons name="chatbubble-ellipses-outline" size={18} color="#777" style={{ marginRight: 4 }} />
-                      <Text style={styles.actionText}>3</Text>
-                    </View>
-                    <View style={styles.iconWithText}>
-                      <Ionicons name="arrow-redo-outline" size={18} color="#777" style={{ marginRight: 4 }} />
-                      <Text style={styles.actionText}>Chia sẻ</Text>
-                    </View>
-                  </View>
-                  <TouchableOpacity>
-                    <Ionicons name="bookmark-outline" size={20} color="#6a6a6a" />
-                  </TouchableOpacity>
-                </View>
+            {loadingPosts ? (
+              <View style={{ padding: 20, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={themePalette.hex} />
               </View>
-            ))}
+            ) : filteredPosts.length === 0 ? (
+              <View style={{ paddingHorizontal: 16 }}>
+                <Text style={{ color: '#6a6a6a' }}>Không có bài viết nào</Text>
+              </View>
+            ) : (
+              filteredPosts.map((p) => {
+                const postId = String(p.Id ?? p.id ?? p.postId ?? p.Post_id ?? p.PostId ?? '') || Math.random().toString(36).slice(2, 9);
+                const account = p.account || p.Account || {};
+                return (
+                  <PostCard
+                    key={postId}
+                    id={postId}
+                    userId={account.Id ?? account.Id_account ?? account.Id}
+                    userAvatar={account.Avatar}
+                    userName={account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng'}
+                    postTime={p.CreateAt ?? p.createdAt ?? ''}
+                    postImages={p.images ?? p.Images ?? []}
+                    tags={p.tags ?? p.Tags ?? p.hashTags ?? p.hashtags ?? []}
+                    postTitle={p.Title ?? p.title ?? ''}
+                    postContent={p.Content ?? p.content ?? ''}
+                    sport={
+                      p.sports ?? p.Sports ?? p.sport ?? p.Sport ?? p.sport_name ?? p.sportName ?? ''
+                    }
+                    topic={
+                      p.topic ?? p.Topic ?? p.topicId ?? p.TopicId ?? p.topic_name ?? p.topicName ?? ''
+                    }
+                    location={
+                      p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? ''
+                    }
+                    likes={p.like_count ?? p.Like_count ?? 0}
+                    comments={p.comment_count ?? p.CommentCount ?? 0}
+                  />
+                );
+              })
+            )}
           </View>
         )}
 
@@ -527,8 +675,44 @@ export default function ProfileScreen() {
         )}
 
         {activeTab === 'video' && (
-          <View style={{ paddingHorizontal: 16 }}>
-            <Text style={{ color: '#6a6a6a' }}>Chưa có video nào.</Text>
+          <View style={{ paddingHorizontal: 12, paddingTop: 4 }}>
+            {loadingVideos ? (
+              <View style={{ padding: 20, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={themePalette.hex} />
+              </View>
+            ) : userVideos.length === 0 ? (
+              <Text style={{ color: '#6a6a6a', paddingHorizontal: 4 }}>Chưa có video nào.</Text>
+            ) : (
+              <View style={styles.videoGrid}>
+                {userVideos.map((v: any) => {
+                  const vid = String(v.Id ?? v.id ?? v.postId ?? '');
+                  const thumb = v.thumbnail ?? v.Thumbnail ?? v.Thumb ?? v.thumb ?? v.Image ?? v.image ?? v.Cover ?? v.cover ?? v.Avatar ?? v.avatar ?? null;
+                  return (
+                    <TouchableOpacity key={vid} style={styles.videoCell} activeOpacity={0.9} onPress={() => openVideo(v)}>
+                      <View style={styles.videoThumbWrap}>
+                        {thumb ? (
+                          <Image source={typeof thumb === 'string' ? { uri: thumb } : thumb} style={styles.videoThumb} resizeMode="cover" />
+                        ) : (
+                          <Image source={require('../../../assets/images/partial-react-logo.png')} style={styles.videoThumb} resizeMode="cover" />
+                        )}
+                        <View style={styles.playOverlay}><Ionicons name="play" size={18} color="#fff" /></View>
+                        <View style={styles.videoStatBar}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <Ionicons name="heart" size={12} color="#fff" />
+                            <Text style={styles.videoStatText}>
+                              {String(v.likes ?? v.Heart_count ?? v.heart_count ?? '0')}
+                            </Text>
+                          </View>
+                          {v.duration ? (
+                            <Text style={styles.videoDuration}>{v.duration}</Text>
+                          ) : null}
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
           </View>
         )}
       </ScrollView>
@@ -946,6 +1130,78 @@ export default function ProfileScreen() {
         visible={isNotificationModalOpen}
         onClose={() => setIsNotificationModalOpen(false)}
       />
+
+      {/* Video detail modal: show full info/actions like Home profile modal */}
+      {videoModalVisible && selectedVideo && (
+        <VideoDetailScreen
+          visible={videoModalVisible}
+          onClose={closeVideo}
+          post={(() => {
+            const id = selectedVideo.Id ?? selectedVideo.id ?? '';
+            const videoUrl = selectedVideo.videoUrl ?? selectedVideo.Video ?? '';
+            // Helper: pick first non-empty string
+            const pickNonEmpty = (...vals: any[]): string | undefined => {
+              for (const v of vals) {
+                if (v === null || v === undefined) continue;
+                const s = String(v);
+                if (s.trim().length > 0) return s;
+              }
+              return undefined;
+            };
+            const rawUserId = (selectedVideo.user?.id ?? selectedVideo.User_id ?? selectedVideo.userId ?? selectedVideo.account?.Id ?? undefined);
+            const userId = rawUserId != null && String(rawUserId).trim() !== ''
+              ? rawUserId
+              : (myUserId != null ? myUserId : '');
+            // Prefer values from the video item; fall back to the current profile header (self profile)
+            const userNameRaw = pickNonEmpty(
+              selectedVideo.user?.name,
+              selectedVideo.userName,
+              selectedVideo.Fullname,
+              selectedVideo.User_name,
+              selectedVideo.account?.Fullname,
+              profileName // fallback to profile header name
+            ) || 'Người dùng';
+            // If the resolved name is just a placeholder, use the profile header name instead
+            const userName = (() => {
+              const n = String(userNameRaw || '').trim();
+              if (!n || n === 'Người dùng' || n.toLowerCase() === 'unknown user' || n.toLowerCase() === 'user') {
+                return profileName || 'Người dùng';
+              }
+              return n;
+            })();
+            const userAvatar = pickNonEmpty(
+              selectedVideo.user?.avatar,
+              selectedVideo.Avatar,
+              selectedVideo.avatar,
+              selectedVideo.account?.Avatar,
+              avatarUri || undefined // fallback to profile header avatar
+            );
+
+            // Prefer a meaningful title/description. Fall back gracefully.
+            const titleVal = selectedVideo.Title ?? selectedVideo.title ?? undefined;
+            const descVal = selectedVideo.description ?? titleVal ?? '';
+            // Hashtags/content line used in detail UI
+            const contentVal = selectedVideo.Content ?? selectedVideo.content ?? selectedVideo.hashtag ?? undefined;
+            const hashtagVal = selectedVideo.hashtag ?? (typeof contentVal === 'string' ? contentVal : '') ?? '';
+
+            const base = {
+              ...selectedVideo,
+              id,
+              videoUrl,
+              user: { id: userId, name: userName || 'Người dùng', avatar: userAvatar },
+              likes: selectedVideo.likes ?? selectedVideo.Heart_count ?? selectedVideo.heart_count ?? 0,
+              comments: selectedVideo.comments ?? selectedVideo.CommentCount ?? selectedVideo.comment_count ?? 0,
+              description: descVal,
+              hashtag: hashtagVal,
+            } as any;
+            // Only include Title/Content when present to avoid overriding with empty strings
+            if (titleVal) base.Title = titleVal;
+            if (contentVal) base.Content = contentVal;
+            return base;
+          })()}
+          showUserInfo={true}
+        />
+      )}
     </View>
   );
 }
@@ -1490,4 +1746,77 @@ const styles = StyleSheet.create({
   optionChipTextActive: { color: '#1a1c1e', fontWeight: '700' },
   colorRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
   colorSwatch: { width: 28, height: 28, borderRadius: 14, borderColor: '#1a1c1e' },
+  // Video grid styles
+  videoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  videoCell: {
+    width: '48%',
+    marginBottom: 10,
+  },
+  videoThumbWrap: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#0b0b0b',
+  },
+  videoThumb: {
+    width: '100%',
+    height: 160,
+  },
+  playOverlay: {
+    position: 'absolute',
+    top: '45%',
+    left: '45%',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoStatBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  videoStatText: {
+    color: '#fff',
+    fontSize: 11,
+    marginLeft: 4,
+  },
+  videoDuration: {
+    color: '#fff',
+    fontSize: 11,
+  },
+  viewerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  viewerBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  viewerContent: {
+    width: '96%',
+    height: '80%',
+    backgroundColor: 'black',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  viewerClose: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    zIndex: 10,
+  },
 });

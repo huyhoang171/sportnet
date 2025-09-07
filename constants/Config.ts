@@ -1,8 +1,8 @@
 // ✅ Global configuration constants
-export const API_BASE_URL = 'http://192.168.1.61:3000'; // For Android emulator
+//export const API_BASE_URL = 'http://10.10.58.254:3000'; // For Android emulator
 // export const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // export const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
-
+import { API_BASE_URL } from "@/services/api.service";
 // ✅ Helper function to convert relative URL to absolute
 export const getFullUrl = (relativePath: string): string => {
   if (!relativePath) return '';

@@ -2,18 +2,17 @@ import React from 'react';
 import { Animated, Image, PanResponder } from 'react-native';
 import * as apivideo from '../../../services/apivideo';
 import cacheService from '../../../services/cache.service';
+import {API_BASE_URL} from '../../../services/api.service'
 
 // Import the VideoItem type from the local data file
 import { VideoItem } from './data';
-
-// Base URL used by apivideo; duplicated here for avatar URL resolution
-const API_BASE_URL = 'http://192.168.1.61:3000';
 
 // WebView type is optional here; use any to avoid bundling type dependency
 type WebViewType = any;
 
 export function useVideoLogic() {
   const [currentVideoIndex, setCurrentVideoIndex] = React.useState<number>(0);
+  const [initialLoading, setInitialLoading] = React.useState<boolean>(true);
   const [isLiked, setIsLiked] = React.useState(false);
   const [isFollowing, setIsFollowing] = React.useState(false);
   const [isPlaying, setIsPlaying] = React.useState(false);
@@ -25,6 +24,7 @@ export function useVideoLogic() {
   const [videos, setVideos] = React.useState<VideoItem[]>([]);
   const fetchedIdsRef = React.useRef<Set<string>>(new Set());
   const isLoadingRef = React.useRef(false);
+  const lastErrorAtRef = React.useRef<number | null>(null);
 
   const translateY = React.useRef(new Animated.Value(0)).current;
   const webViewRef = React.useRef<WebViewType | null>(null);
@@ -38,9 +38,16 @@ export function useVideoLogic() {
   // fetch a single random video excluding already fetched ids, append to queue
   const fetchAndAppendRandom = async (): Promise<VideoItem | null> => {
     if (isLoadingRef.current) return null;
+    // basic backoff: if we recently failed (<1.5s), wait a bit
+    const now = Date.now();
+    if (lastErrorAtRef.current && now - lastErrorAtRef.current < 1500) {
+      try { console.log('[useVideoLogic] backing off after recent error'); } catch(_) {}
+      return null;
+    }
     isLoadingRef.current = true;
     try {
       const exclude = Array.from(fetchedIdsRef.current);
+      try { console.log('[useVideoLogic] fetchAndAppendRandom excludeIds', exclude); } catch(_) {}
       
       // Get current user ID for permission checking
       let userId: number | undefined;
@@ -53,6 +60,7 @@ export function useVideoLogic() {
       
       const v = await apivideo.getRandomVideo({ excludeIds: exclude, userId });
       if (v) {
+        try { console.log('[useVideoLogic] appended video', { id: v.id, url: (v as any)?.videoUrl }); } catch(_) {}
         setVideos(prev => {
           // avoid duplicates
           if (fetchedIdsRef.current.has(String(v.id))) return prev;
@@ -60,9 +68,12 @@ export function useVideoLogic() {
           return [...prev, v];
         });
         return v;
+      } else {
+        try { console.log('[useVideoLogic] no video returned from API'); } catch(_) {}
       }
     } catch (e) {
       console.warn('fetchAndAppendRandom error', e);
+      lastErrorAtRef.current = Date.now();
     } finally {
       isLoadingRef.current = false;
     }
@@ -660,11 +671,14 @@ export function useVideoLogic() {
       try {
         // fetch two videos to populate the queue
         if (mounted) {
+          setInitialLoading(true);
           await fetchAndAppendRandom();
           await fetchAndAppendRandom();
         }
       } catch (e) {
         console.warn('initial preload failed', e);
+      } finally {
+        if (mounted) setInitialLoading(false);
       }
     })();
     return () => { mounted = false; };
@@ -784,6 +798,7 @@ export function useVideoLogic() {
   return {
     currentVideoIndex,
     currentVideo,
+  initialLoading,
     isLiked,
     isFollowing,
     isPlaying,
