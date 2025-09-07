@@ -1340,7 +1340,47 @@ export const sendMessage = async (senderId: number, receiverId: number, content:
     return null;
   }
 };
+export const getfriends = async (userId : number): Promise<UserInfo[] | null> => {
+  try {
+    // Fallback to current user if invalid userId provided
+    if (!Number.isInteger(userId) || userId <= 0) {
+      try {
+        // Optional: try to derive from cache
+        const currentUser = await cacheService.getCurrentUser?.();
+        if (currentUser?.id) {
+          userId = Number(currentUser.id);
+        } else {
+          return [];
+        }
+      } catch {
+        return [];
+      }
+    }
 
+    const response = await api.get('/chat/friends', { params: { userId } });
+    const data = response.data;
+
+    // Expecting array of users { Id, User_name, Avatar }
+    const list = Array.isArray(data)
+      ? data
+      : (data && Array.isArray(data.data) ? data.data : []);
+
+    const friends: UserInfo[] = list.map((user: any) => ({
+      Id: Number(user.Id ?? user.id ?? 0),
+      User_name: user.User_name ?? user.username ?? user.UserName ?? '',
+      Avatar: user.Avatar
+        ? (String(user.Avatar).startsWith('http')
+            ? String(user.Avatar)
+            : API_BASE_URL + String(user.Avatar))
+        : undefined,
+    }));
+
+    return friends;
+  } catch (error) {
+    console.error('Failed to get friends:', error);
+    return null;
+  }
+};
 // ✅ New function to share post via chat
 export const sharePostViaChat = async (
   senderId: number, 

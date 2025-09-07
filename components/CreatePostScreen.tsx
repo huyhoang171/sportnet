@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import {
-    SafeAreaView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  SafeAreaView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 interface CreatePostScreenProps {
@@ -22,16 +23,21 @@ export default function CreatePostScreen({
 }: CreatePostScreenProps) {
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#4CAF50" barStyle="light-content" />
+      <StatusBar backgroundColor="transparent" translucent barStyle="light-content" />
       
       {/* Header */}
-      <View style={styles.header}>
+      <LinearGradient
+        colors={["#6bbe92", "#7ed08f"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.header}
+      >
         <TouchableOpacity onPress={onClose} style={styles.backButton}>
           <Ionicons name="arrow-back" size={24} color="white" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Tạo bài viết</Text>
         <View style={styles.placeholder} />
-      </View>
+      </LinearGradient>
 
       {/* Content */}
       <View style={styles.content}>
@@ -73,7 +79,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#f5f5f5',
   },
   header: {
-    backgroundColor: '#4CAF50',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
