@@ -4,7 +4,7 @@ import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý asse
 import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
-export const API_BASE_URL = 'http://192.168.1.38:3000'; // For Android emulator
+export const API_BASE_URL = 'http://192.168.1.3:3000'; // For Android emulator
 
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
@@ -1340,7 +1340,47 @@ export const sendMessage = async (senderId: number, receiverId: number, content:
     return null;
   }
 };
+export const getfriends = async (userId : number): Promise<UserInfo[] | null> => {
+  try {
+    // Fallback to current user if invalid userId provided
+    if (!Number.isInteger(userId) || userId <= 0) {
+      try {
+        // Optional: try to derive from cache
+        const currentUser = await cacheService.getCurrentUser?.();
+        if (currentUser?.id) {
+          userId = Number(currentUser.id);
+        } else {
+          return [];
+        }
+      } catch {
+        return [];
+      }
+    }
 
+    const response = await api.get('/chat/friends', { params: { userId } });
+    const data = response.data;
+
+    // Expecting array of users { Id, User_name, Avatar }
+    const list = Array.isArray(data)
+      ? data
+      : (data && Array.isArray(data.data) ? data.data : []);
+
+    const friends: UserInfo[] = list.map((user: any) => ({
+      Id: Number(user.Id ?? user.id ?? 0),
+      User_name: user.User_name ?? user.username ?? user.UserName ?? '',
+      Avatar: user.Avatar
+        ? (String(user.Avatar).startsWith('http')
+            ? String(user.Avatar)
+            : API_BASE_URL + String(user.Avatar))
+        : undefined,
+    }));
+
+    return friends;
+  } catch (error) {
+    console.error('Failed to get friends:', error);
+    return null;
+  }
+};
 // ✅ New function to share post via chat
 export const sharePostViaChat = async (
   senderId: number, 
@@ -1748,4 +1788,91 @@ export const getBlockedUsers = async (userId: number): Promise<number[]> => {
     return [];
   }
 };
+
+// ===== BOOKING API =====
+export interface BookingSummary {
+  id: number;
+  date: string; // formatted VN datetime string
+  totalPrice: number;
+  status: string; // payment status (server-defined)
+  fieldName: string | null;
+}
+
+export interface BookingSlotItem {
+  date: string; // formatted VN date
+  startTime: string; // formatted VN time
+  endTime: string; // formatted VN time
+  courtName?: string | null; // optional court/court name per slot
+}
+
+export interface BookingDetail {
+  status: string;
+  bookingId: number;
+  fieldName: string | null;
+  fieldAddress: string | null;
+  ownerEmail: string | null;
+  slots: BookingSlotItem[];
+  totalHours: number;
+  totalPrice: number;
+}
+
+// Get list of bookings (summary) for a user
+export const getBookingsByUser = async (userId: number): Promise<BookingSummary[]> => {
+  try {
+    const response = await api.get('/profile/bookings', { params: { userId } });
+    const raw = Array.isArray(response.data)
+      ? response.data
+      : (response.data?.data ?? []);
+
+    const list: BookingSummary[] = raw.map((b: any) => ({
+      id: Number(b.id ?? b.Id ?? 0),
+      date: String(b.date ?? b.Date ?? ''),
+      totalPrice: Number(b.totalPrice ?? b.TotalPrice ?? 0),
+      status: String(b.status ?? b.Status ?? ''),
+      fieldName: (b.fieldName ?? b.FieldName ?? null) as string | null,
+    }));
+    return list;
+  } catch (error) {
+    console.error('❌ [API] getBookingsByUser error:', error);
+    return [];
+  }
+};
+
+// Get detailed booking info for a user and bookingId
+export const getBookingDetailByUser = async (
+  userId: number,
+  bookingId: number
+): Promise<BookingDetail | null> => {
+  try {
+    const response = await api.get('/profile/booking-detail', {
+      params: { userId, bookingId },
+    });
+
+    const d = response.data?.data ?? response.data;
+    if (!d) return null;
+
+    const normalized: BookingDetail = {
+      status: String(d.status ?? d.Status ?? ''),
+      bookingId: Number(d.bookingId ?? d.Id ?? d.id ?? 0),
+      fieldName: (d.fieldName ?? d.FieldName ?? null) as string | null,
+      fieldAddress: (d.fieldAddress ?? d.FieldAddress ?? null) as string | null,
+      ownerEmail: (d.ownerEmail ?? d.OwnerEmail ?? null) as string | null,
+      slots: Array.isArray(d.slots)
+        ? d.slots.map((s: any) => ({
+            date: String(s.date ?? s.Date ?? ''),
+            startTime: String(s.startTime ?? s.StartTime ?? ''),
+            endTime: String(s.endTime ?? s.EndTime ?? ''),
+            courtName: (s.courtName ?? s.CourtName ?? s.court_name ?? (s.court ? s.court.name : undefined) ?? null) as string | null,
+          }))
+        : [],
+      totalHours: Number(d.totalHours ?? d.TotalHours ?? 0),
+      totalPrice: Number(d.totalPrice ?? d.TotalPrice ?? 0),
+    };
+    return normalized;
+  } catch (error) {
+    console.error('❌ [API] getBookingDetailByUser error:', error);
+    return null;
+  }
+};
+
 

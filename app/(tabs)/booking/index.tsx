@@ -1,108 +1,105 @@
-import React, { useState, useMemo } from 'react';
+import { Ionicons as Icon } from '@expo/vector-icons';
+import { Link } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
+  FlatList,
+  ImageBackground,
+  Modal,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
-  View,
-  SafeAreaView,
   TouchableOpacity,
-  ImageBackground,
-  FlatList,
-  Modal,
-  StatusBar,
-  ScrollView,
+  View,
 } from 'react-native';
-import { Ionicons as Icon } from '@expo/vector-icons';
-import { Link } from 'expo-router'; // QUAN TRỌNG: Import Link để điều hướng
+import { getSportFields } from '../../../services/api';
 
-// --- Dữ liệu mẫu ---
+// --- BƯỚC 1: KHÔI PHỤC LẠI DATA CỨNG CHO CÁC BỘ LỌC CHƯA CÓ API ---
+// Trong thực tế, các danh sách này cũng nên được lấy từ API
 const LOCATIONS: { [key: string]: string[] } = {
-  'Hà Nội': ['Ba Đình', 'Cầu Giấy', 'Hoàn Kiếm', 'Đống Đa', 'Hai Bà Trưng'],
-  'Đà Nẵng': ['Hải Châu', 'Thanh Khê', 'Ngũ Hành Sơn', 'Sơn Trà', 'Liên Chiểu'],
-  'TP. Hồ Chí Minh': ['Quận 1', 'Quận 3', 'Quận 7', 'TP. Thủ Đức', 'Bình Thạnh'],
+  'Hà Nội': ['Tất cả', 'Ba Đình', 'Cầu Giấy', 'Hoàn Kiếm', 'Đống Đa', 'Hai Bà Trưng'],
+  'Đà Nẵng': ['Tất cả', 'Hải Châu', 'Thanh Khê', 'Ngũ Hành Sơn', 'Sơn Trà', 'Liên Chiểu'],
+  'TP. Hồ Chí Minh': ['Tất cả', 'Quận 1', 'Quận 3', 'Quận 7', 'TP. Thủ Đức', 'Bình Thạnh'],
 };
-const CITIES = Object.keys(LOCATIONS);
-const SPORTS = ['Pickleball', 'Bóng đá', 'Cầu lông', 'Tennis'];
-const TIME_SLOTS = {
-    'Sáng': '6h - 12h',
-    'Chiều': '12h - 18h',
-    'Tối': '18h - 22h'
-};
-const TIME_SLOT_KEYS = Object.keys(TIME_SLOTS);
+const SPORTS = ['Tất cả', 'Pickleball', 'Bóng đá', 'Cầu lông', 'Tennis'];
+const TIME_OPTIONS = ['6h-12h', '13h-17h', '18h-24h'];
 
-const VENUE_DATA = [
-  { id: '1', name: 'Nana Pickleball', address: '01 Phan Tứ, Bắc Mỹ An, Ngũ Hành Sơn, Đà Nẵng', rating: 4.8, price: '120-180k/giờ', image: 'https://media.istockphoto.com/id/983979694/vi/anh/%C4%91%C6%B0%E1%BB%9Dng-g%C3%B3c-c%E1%BB%A7a-s%C3%A2n-t%E1%BA%ADp-b%C3%B3ng-%C4%91%C3%A1-trong-nh%C3%A0.jpg?s=1024x1024&w=is&k=20&c=_DPnU-yE6ZBIx59JOKU6b-6LvIU5uyhWN_TapqEAWxU=', sport: 'Pickleball', city: 'Đà Nẵng', district: 'Ngũ Hành Sơn', open: '05:00 - 22:30', phone: '0935087817', distance: '590.0m'},
-  { id: '2', name: 'Sân bóng đá Mỹ Đình 2', address: '150 Lê Quang Đạo, Cầu Giấy, Hà Nội', rating: 4.7, price: '500-800k/giờ', image: 'https://images.unsplash.com/photo-1551952237-954a01c67568?q=80&w=2070&auto=format=fit=crop', sport: 'Bóng đá', city: 'Hà Nội', district: 'Cầu Giấy', open: '06:00 - 23:00', phone: '0912345678', distance: '1.2km'},
-  { id: '3', name: 'CLB Tennis Tao Đàn', address: '01 Huyền Trân Công Chúa, Bến Thành, Quận 1, TP.HCM', rating: 4.9, price: '250-400k/giờ', image: 'https://images.unsplash.com/photo-1559427958-00a469a45695?q=80&w=1974&auto=format=fit=crop', sport: 'Tennis', city: 'TP. Hồ Chí Minh', district: 'Quận 1', open: '05:30 - 22:00', phone: '0987654321', distance: '2.1km'},
-  { id: '4', name: 'Sân cầu lông Tuyên Sơn', address: '02 Phan Đăng Lưu, Hải Châu, Đà Nẵng', rating: 4.6, price: '100-150k/giờ', image: 'https://images.unsplash.com/photo-1521587524332-9cff536aa66d?q=80&w=2070&auto=format=fit=crop', sport: 'Cầu lông', city: 'Đà Nẵng', district: 'Hải Châu', open: '06:00 - 21:00', phone: '0905112233', distance: '3.5km'},
-  { id: '5', name: 'Khu thể thao Celadon City', address: '88 N1, Sơn Kỳ, Tân Phú, TP.HCM', rating: 4.8, price: '300-450k/giờ', image: 'https://images.unsplash.com/photo-1596328492210-3d5f49b1efc8?q=80&w=1974&auto=format=fit=crop', sport: 'Tennis', city: 'TP. Hồ Chí Minh', district: 'Tân Phú', open: '05:00 - 22:00', phone: '0939888999', distance: '8.2km'},
-  { id: '6', name: 'Sân bóng An Dương', address: '12 ngõ 76 An Dương, Ba Đình, Hà Nội', rating: 4.5, price: '400-600k/giờ', image: 'https://images.unsplash.com/photo-1599335345980-dd22868285c5?q=80&w=2070&auto=format=fit=crop', sport: 'Bóng đá', city: 'Hà Nội', district: 'Ba Đình', open: '07:00 - 22:00', phone: '0977123456', distance: '4.7km'},
-  { id: '7', name: 'CLB Pickleball Thủ Đức', address: '200 Võ Văn Ngân, Bình Thọ, TP. Thủ Đức, TP.HCM', rating: 4.9, price: '150-220k/giờ', image: 'https://plus.unsplash.com/premium_photo-1681390234898-4c8f5a60aed1?q=80&w=2071&auto=format=fit=crop', sport: 'Pickleball', city: 'TP. Hồ Chí Minh', district: 'TP. Thủ Đức', open: '06:00 - 22:00', phone: '0909555666', distance: '6.8km'},
-  { id: '8', name: 'Sân cầu lông Bách Khoa', address: '17 Tạ Quang Bửu, Hai Bà Trưng, Hà Nội', rating: 4.7, price: '120-180k/giờ', image: 'https://images.unsplash.com/photo-1594499456244-a9b739626453?q=80&w=1974&auto=format=fit=crop', sport: 'Cầu lông', city: 'Hà Nội', district: 'Hai Bà Trưng', open: '05:30 - 21:30', phone: '0988777666', distance: '2.5km'},
-  { id: '9', name: 'Sân bóng đá Chuyên Việt', address: '220/66 Xô Viết Nghệ Tĩnh, Bình Thạnh, TP.HCM', rating: 4.6, price: '450-700k/giờ', image: 'https://images.unsplash.com/photo-1526233139288-53c5c510c5a2?q=80&w=2070&auto=format=fit=crop', sport: 'Bóng đá', city: 'TP. Hồ Chí Minh', district: 'Bình Thạnh', open: '06:00 - 23:00', phone: '0944333222', distance: '5.1km'},
-  { id: '10', name: 'Sân Tennis Sơn Trà', address: '99 Ngô Quyền, An Hải Bắc, Sơn Trà, Đà Nẵng', rating: 4.8, price: '200-350k/giờ', image: 'https://images.unsplash.com/photo-1574287482996-03c081e59b62?q=80&w=2070&auto=format=fit=crop', sport: 'Tennis', city: 'Đà Nẵng', district: 'Sơn Trà', open: '05:00 - 22:00', phone: '0905888777', distance: '1.8km'},
-];
 
+// --- Component Modal không đổi ---
 type SelectionModalProps = {
   visible: boolean; title: string; options: string[]; onSelect: (option: string) => void; onClose: () => void;
 };
-
 const SelectionModal = ({ visible, title, options, onSelect, onClose }: SelectionModalProps) => (
   <Modal visible={visible} transparent={true} animationType="fade" onRequestClose={onClose}>
     <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={onClose}>
-      <View style={styles.modalContent}>
-        <Text style={styles.modalTitle}>{title}</Text>
-        {options.map((option) => (
-          <TouchableOpacity key={option} style={styles.modalOption} onPress={() => onSelect(option)}>
-            <Text style={styles.modalOptionText}>{option}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      <View style={styles.modalContent}><Text style={styles.modalTitle}>{title}</Text>{options.map((option) => (<TouchableOpacity key={option} style={styles.modalOption} onPress={() => onSelect(option)}><Text style={styles.modalOptionText}>{option}</Text></TouchableOpacity>))}</View>
     </TouchableOpacity>
   </Modal>
 );
 
+// --- Type và Component VenueCard không đổi ---
 type VenueItem = {
-  id: string;
-  name: string;
-  address: string;
-  rating: number;
-  price: string;
-  image: string;
-  sport: string;
-  city: string;
-  district: string;
-  open: string;
-  phone: string;
-  distance: string;
+  id: number; name: string; address: string; rating: number; image: string; city: string;
+  // Giả sử API trả về thêm các trường này để lọc
+  district?: string;
+  sport?: string;
+  courts: { name :string ; weekdayPrice: number; weekendPrice: number }[];
 };
-
+// --- Cập nhật VenueCard ---
 const VenueCard = ({ item }: { item: VenueItem }) => {
+  // Tính toán dải giá từ sân đầu tiên để hiển thị
+  const priceRange = item.courts.length > 0
+    ? `${(item.courts[0].weekdayPrice / 1000).toFixed(0)}-${(item.courts[0].weekendPrice / 1000).toFixed(0)}k/giờ`
+    : 'Liên hệ';
+  
+  // Lấy giá chi tiết để truyền đi
+  const weekdayPrice = item.courts.length > 0 ? item.courts[0].weekdayPrice : 0;
+  const weekendPrice = item.courts.length > 0 ? item.courts[0].weekendPrice : 0;
+
+ if (!item || !item.id) {
+    // Trả về null hoặc một component loading nhỏ nếu item không hợp lệ
+    // để tránh làm crash toàn bộ danh sách
+    return null;
+  }
+
   return (
-    // SỬA ĐỔI CHÍNH: Bọc thẻ sân bằng <Link> để tạo liên kết
-    // - href: Đường dẫn tới màn hình chi tiết, ví dụ: /venue/1
-    // - params: Gửi toàn bộ dữ liệu của "item" sang màn hình chi tiết
-    // - asChild: Giúp Link sử dụng TouchableOpacity làm component tương tác
     <Link
       href={{
-        // pathname: Chỉ định route bạn muốn đến.
-        // Quan trọng: Bắt đầu bằng dấu / và không chứa (tabs)
         pathname: `/venue/${item.id}`,
-        
-        // params: Gửi toàn bộ dữ liệu của `item` sang màn hình tiếp theo.
-        // Màn hình [id].tsx sẽ nhận được dữ liệu này qua `useLocalSearchParams()`.
-        params: { ...item }
+        // Chuyển đổi sang string một cách an toàn
+        params: { 
+          id: String(item.id),
+          name: item.name || 'Không có tên',
+          address: item.address || 'Không có địa chỉ',
+          image: item.image || '',
+          city: item.city || 'Không rõ',
+          // Kiểm tra rating trước khi toString()
+          rating: String(item.rating || 0), 
+
+          priceRange,
+          weekdayPrice: String(weekdayPrice),
+          weekendPrice: String(weekendPrice),
+          courts: JSON.stringify(item.courts), // Chuyển mảng courts thành chuỗi JSON
+          
+          distance: '1.2km', 
+          open: '05:00 - 23:00',
+          phone: '0987654321',
+        }
       }}
       asChild
     >
       <TouchableOpacity style={styles.cardContainer}>
         <ImageBackground source={{ uri: item.image }} style={styles.cardImage} imageStyle={{ borderTopLeftRadius: 12, borderTopRightRadius: 12 }}>
-            <View style={styles.cardTagContainer}>
-              <View style={styles.cardTag}><Text style={styles.cardTagText}>{item.city}</Text></View>
-            </View>
-            <View style={styles.cardRating}>
-              <Icon name="star" size={16} color="#FFD700" />
-              <Text style={styles.cardRatingText}>{item.rating}</Text>
-            </View>
+            <View style={styles.cardTagContainer}><View style={styles.cardTag}><Text style={styles.cardTagText}>{item.city}</Text></View></View>
+            {/* Chỉ hiển thị rating nếu nó tồn tại và lớn hơn 0 */}
+            {item.rating && item.rating > 0 && (
+              <View style={styles.cardRating}>
+                <Icon name="star" size={16} color="#FFD700" />
+                <Text style={styles.cardRatingText}>{item.rating}</Text>
+              </View>
+            )}
         </ImageBackground>
         
         <View style={styles.cardDetails}>
@@ -110,32 +107,20 @@ const VenueCard = ({ item }: { item: VenueItem }) => {
             <View style={styles.cardLogo}><Text style={styles.cardLogoText}>{item.name.substring(0,2).toUpperCase()}</Text></View>
             <View style={{flex: 1}}>
                 <Text style={styles.cardTitle}>{item.name}</Text>
-                <Text style={styles.cardAddress} numberOfLines={2}>
-                  <Icon name="location-sharp" size={13} color="#666" />
-                  ({item.distance}) {item.address}
-                </Text>
+                <Text style={styles.cardAddress} numberOfLines={2}><Icon name="location-sharp" size={13} color="#666" />{item.address}</Text>
             </View>
           </View>
           
           <View style={styles.cardInfoGrid}>
             <View style={{flex: 1, justifyContent: 'space-between'}}>
-              <View style={styles.cardHoursPhone}>
-                  <Icon name="time-outline" size={16} color="#555" /><Text style={styles.cardDetailText}>{item.open}</Text>
-              </View>
-              <View style={styles.cardHoursPhone}>
-                <Icon name="call-outline" size={16} color="#555" /><Text style={styles.cardDetailText}>{item.phone}</Text>
-              </View>
-              <View style={styles.sportTag}><Text style={styles.sportTagText}>{item.sport}</Text></View>
+              {/* Có thể thêm các thông tin này vào API sau */}
+              <View style={styles.cardHoursPhone}><Icon name="time-outline" size={16} color="#555" /><Text style={styles.cardDetailText}>05:00 - 22:30</Text></View>
+              <View style={styles.cardHoursPhone}><Icon name="call-outline" size={16} color="#555" /><Text style={styles.cardDetailText}>0935087817</Text></View>
+              {item.sport && <View style={styles.sportTag}><Text style={styles.sportTagText}>{item.sport}</Text></View>}
             </View>
             <View style={{alignItems: 'flex-end', justifyContent: 'space-between'}}>
-              <View>
-                <Text style={styles.priceLabel}>Giá từ</Text>
-                <Text style={styles.priceText}>{item.price}</Text>
-              </View>
-              <TouchableOpacity style={styles.bookingButton}>
-                <Icon name="calendar-outline" size={18} color="#fff" />
-                <Text style={styles.bookingButtonText}>ĐẶT LỊCH</Text>
-              </TouchableOpacity>
+              <View><Text style={styles.priceLabel}>Giá từ</Text><Text style={styles.priceText}>{priceRange}</Text></View>
+              <TouchableOpacity style={styles.bookingButton}><Icon name="calendar-outline" size={18} color="#fff" /><Text style={styles.bookingButtonText}>ĐẶT LỊCH</Text></TouchableOpacity>
             </View>
           </View>
         </View>
@@ -145,41 +130,83 @@ const VenueCard = ({ item }: { item: VenueItem }) => {
 };
 
 export default function BookingScreen() {
-  const [filters, setFilters] = useState<{city: string; district: string | null; sport: string; timeSlot: string;}>({
-    city: 'Đà Nẵng', district: null, sport: 'Pickleball', timeSlot: 'Hôm nay',
+  const [venues, setVenues] = useState<VenueItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  
+  // --- BƯỚC 2: KHÔI PHỤC STATE CHO 4 BỘ LỌC ---
+  const [filters, setFilters] = useState<{
+    city: string | null;
+    district: string | null;
+    sport: string | null;
+    time: string | null;
+  }>({
+    city: null, district: null, sport: null, time: 'Hôm nay',
   });
   const [modalVisible, setModalVisible] = useState<null | 'city' | 'district' | 'sport' | 'time'>(null);
 
-  const handleFilterChange = (key: string, value: string) => {
+  useEffect(() => {
+    const fetchVenues = async () => {
+      try {
+        const response = await getSportFields();
+        setVenues(response.data);
+      } catch (error) {
+        console.error("Lỗi khi lấy danh sách sân:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchVenues();
+  }, []);
+
+  const handleFilterChange = (key: 'city' | 'district' | 'sport' | 'time', value: string | null) => {
     setFilters(prevFilters => {
       const newFilters = { ...prevFilters, [key]: value };
-      if (key === 'city') newFilters.district = null;
+      if (key === 'city') {
+        newFilters.district = null; // Reset quận/huyện khi đổi thành phố
+      }
       return newFilters;
     });
     setModalVisible(null);
   };
   
+  // --- BƯỚC 3: CẬP NHẬT LOGIC LỌC ĐẦY ĐỦ ---
   const filteredData = useMemo(() => {
-    return VENUE_DATA.filter(item => {
-        const cityMatch = !filters.city || item.city === filters.city;
-        const districtMatch = !filters.district || item.district === filters.district;
-        const sportMatch = !filters.sport || item.sport === filters.sport;
-        return cityMatch && districtMatch && sportMatch;
+    return venues.filter(item => {
+      const cityMatch = !filters.city || filters.city === 'Tất cả' || item.city === filters.city;
+      // Lưu ý: Dữ liệu từ API cần có trường `district` và `sport` để các bộ lọc này hoạt động
+      const districtMatch = !filters.district || filters.district === 'Tất cả' || item.district === filters.district;
+      const sportMatch = !filters.sport || filters.sport === 'Tất cả' || item.sport === filters.sport;
+      
+      // Khi API cập nhật, bạn chỉ cần trả về: return cityMatch && districtMatch && sportMatch;
+      return cityMatch && districtMatch && sportMatch;
     });
-  }, [filters]);
+  }, [filters, venues]);
+
+  // Lấy danh sách các lựa chọn cho bộ lọc từ dữ liệu động
+  const availableCities = useMemo(() => ['Tất cả', ...new Set(venues.map(v => v.city))], [venues]);
+  const availableDistricts = filters.city ? LOCATIONS[filters.city] || [] : [];
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#6BBE92" />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" />
       
-      <SelectionModal visible={modalVisible === 'city'} title="Chọn Tỉnh/Thành phố" options={CITIES} onSelect={(value) => handleFilterChange('city', value)} onClose={() => setModalVisible(null)} />
-      <SelectionModal visible={modalVisible === 'district'} title="Chọn Quận/Huyện" options={filters.city ? LOCATIONS[filters.city] : []} onSelect={(value) => handleFilterChange('district', value)} onClose={() => setModalVisible(null)} />
+      <SelectionModal visible={modalVisible === 'city'} title="Chọn Tỉnh/Thành phố" options={availableCities} onSelect={(value) => handleFilterChange('city', value)} onClose={() => setModalVisible(null)} />
+      <SelectionModal visible={modalVisible === 'district'} title="Chọn Quận/Huyện" options={availableDistricts} onSelect={(value) => handleFilterChange('district', value)} onClose={() => setModalVisible(null)} />
       <SelectionModal visible={modalVisible === 'sport'} title="Chọn Môn thể thao" options={SPORTS} onSelect={(value) => handleFilterChange('sport', value)} onClose={() => setModalVisible(null)} />
-      <SelectionModal visible={modalVisible === 'time'} title="Chọn Khung giờ" options={TIME_SLOT_KEYS.map(k => `${k} (${TIME_SLOTS[k as keyof typeof TIME_SLOTS]})`)} onSelect={(value) => handleFilterChange('timeSlot', value.split(' ')[0])} onClose={() => setModalVisible(null)} />
+      <SelectionModal visible={modalVisible === 'time'} title="Chọn Ngày" options={TIME_OPTIONS} onSelect={(value) => handleFilterChange('time', value)} onClose={() => setModalVisible(null)} />
 
       <View style={styles.header}><Text style={styles.headerTitle}>Đặt sân</Text><Icon name="location-outline" size={24} color="#FFF" /></View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
+          {/* --- BƯỚC 4: KHÔI PHỤC GIAO DIỆN BỘ LỌC --- */}
           <View style={styles.filterCard}>
               <Text style={styles.filterTitle}>Tìm sân phù hợp</Text>
               <Text style={styles.filterSubtitle}>Khám phá các sân thể thao chất lượng</Text>
@@ -192,9 +219,9 @@ export default function BookingScreen() {
                     </TouchableOpacity>
                   </View>
                   <View style={styles.filterInputWrapper}>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setModalVisible('district')} disabled={!filters.city}>
-                        <Icon name="map-outline" size={20} color={!filters.city ? '#ccc' : '#888'} />
-                        <Text style={[styles.filterInputText, !filters.city && {color: '#ccc'}]}>{filters.district || 'Quận/Huyện'}</Text>
+                    <TouchableOpacity style={styles.filterInput} onPress={() => setModalVisible('district')} disabled={!filters.city || filters.city === 'Tất cả'}>
+                        <Icon name="map-outline" size={20} color={!filters.city || filters.city === 'Tất cả' ? '#ccc' : '#888'} />
+                        <Text style={[styles.filterInputText, (!filters.city || filters.city === 'Tất cả') && {color: '#ccc'}]}>{filters.district || 'Quận/Huyện'}</Text>
                     </TouchableOpacity>
                   </View>
               </View>
@@ -209,23 +236,25 @@ export default function BookingScreen() {
                   <View style={styles.filterInputWrapper}>
                     <TouchableOpacity style={styles.filterInput} onPress={() => setModalVisible('time')}>
                         <Icon name="time-outline" size={20} color="#888" />
-                        <Text style={styles.filterInputText}>{filters.timeSlot}</Text>
+                        <Text style={styles.filterInputText}>{filters.time || 'Hôm nay'}</Text>
                     </TouchableOpacity>
                   </View>
               </View>
 
               <View style={styles.buttonRow}>
                 <TouchableOpacity style={styles.searchButton}><Icon name="search" size={20} color="#FFF" /><Text style={styles.searchButtonText}>Tìm kiếm</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.resetButton}><Icon name="refresh-outline" size={24} color="#555" /></TouchableOpacity>
+                <TouchableOpacity style={styles.resetButton} onPress={() => setFilters({city: null, district: null, sport: null, time: 'Hôm nay'})}>
+                    <Icon name="refresh-outline" size={24} color="#555" />
+                </TouchableOpacity>
               </View>
           </View>
 
           <View style={styles.resultsHeader}>
               <Text style={styles.resultsText}>Tìm thấy {filteredData.length} sân phù hợp</Text>
-              <View style={styles.resultsLocation}><Icon name="location-sharp" size={16} color="#555" /><Text style={styles.resultsLocationText}>{filters.city}</Text></View>
+              {filters.city && filters.city !== 'Tất cả' && <View style={styles.resultsLocation}><Icon name="location-sharp" size={16} color="#555" /><Text style={styles.resultsLocationText}>{filters.city}</Text></View>}
           </View>
           
-          <FlatList data={filteredData} renderItem={({ item }) => <VenueCard item={item} />} keyExtractor={item => item.id} contentContainerStyle={styles.listContainer} scrollEnabled={false} />
+          <FlatList data={filteredData} renderItem={({ item }) => <VenueCard item={item} />} keyExtractor={item => item.id.toString()} contentContainerStyle={styles.listContainer} scrollEnabled={false} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -233,6 +262,12 @@ export default function BookingScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F0F4F3' },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F0F4F3',
+  },
   header: {
     backgroundColor: '#6BBE92',
     paddingHorizontal: 20,

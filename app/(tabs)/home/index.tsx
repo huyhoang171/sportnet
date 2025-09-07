@@ -8,7 +8,7 @@ import PostDetailScreen from '@/components/PostDetailScreen';
 import SearchResultsScreen from '@/components/SearchResultsScreen';
 import UserProfileScreen from '@/components/UserProfileScreen';
 import VideoDetailScreen from '@/components/VideoDetailScreen';
-import { API_BASE_URL, ChatMessage, FollowingItem, getChatHistory, getFollowing, getAllPosts, getUserProfileSimple, checkFollowStatus } from '@/services/api.service';
+import { API_BASE_URL, ChatMessage, FollowingItem, getChatHistory, getfriends, getAllPosts, getUserProfileSimple, checkFollowStatus } from '@/services/api.service';
 import { cacheService } from '@/services/cache.service';
 import { ConversationSummary, groupByPartner } from '@/services/chat.utils';
 import { websocketService } from '@/services/websocket.service';
@@ -128,7 +128,7 @@ export default function HomeScreen() {
     return () => subscription?.remove();
   }, []);
 
-  // Fetch chat history and following as soon as Home mounts (so header badge shows correct unread counts)
+  // Fetch chat history and friends (mutual follows) as soon as Home mounts
   useEffect(() => {
     let mounted = true;
     const loadInitialChat = async () => {
@@ -146,15 +146,15 @@ export default function HomeScreen() {
           console.warn('Socket connect failed on mount', e);
         }
 
-        const [hist, following] = await Promise.all([
+        const [hist, friends] = await Promise.all([
           getChatHistory(me.id),
-          getFollowing(me.id),
+          getfriends(me.id),
         ]);
 
         if (!mounted) return;
 
         setChatHistory(hist || []);
-        setFollowingList(following || []);
+        setFollowingList(friends || []);
 
         try {
           const conv = groupByPartner(hist || [], me.id);
@@ -760,15 +760,14 @@ export default function HomeScreen() {
                 // Connect to WebSocket if not already connected
                 if (!websocketService.isSocketConnected()) {
                   await websocketService.connect(me.id);
-                }
-
-                const [hist, following] = await Promise.all([
+                }               
+                const [hist, friends] = await Promise.all([
                   getChatHistory(me.id),
-                  getFollowing(me.id),
+                  getfriends(me.id),
                 ]);
 
                 setChatHistory(hist || []);
-                setFollowingList(following || []);
+                setFollowingList(friends || []);
                 // group into conversations for display
                 try {
                   const conv = groupByPartner(hist || [], me.id);
