@@ -1,5 +1,5 @@
 // ✅ Global configuration constants
-export const API_BASE_URL = 'http://192.168.1.21:3000'; // For Android emulator
+export const API_BASE_URL = 'http://192.168.1.61:3000'; // For Android emulator
 // export const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // export const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 

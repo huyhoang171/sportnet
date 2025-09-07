@@ -7,7 +7,7 @@ import cacheService from '../../../services/cache.service';
 import { VideoItem } from './data';
 
 // Base URL used by apivideo; duplicated here for avatar URL resolution
-const API_BASE_URL = 'http://192.168.1.21:3000';
+const API_BASE_URL = 'http://192.168.1.61:3000';
 
 // WebView type is optional here; use any to avoid bundling type dependency
 type WebViewType = any;
