@@ -185,6 +185,25 @@ export default function ProfileScreen() {
     }
   }, []);
 
+  // Load followers/following counters
+  const loadFollowingData = useCallback(async () => {
+    try {
+      const userData = await cacheService.getUserData();
+      const uidRaw = (userData as any)?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
+      const uidNum = typeof uidRaw === 'string' ? parseInt(uidRaw, 10) : uidRaw;
+      if (uidNum && !isNaN(uidNum)) {
+        const followData = await getnumberfollow(Number(uidNum));
+        setFollowersCount(followData.numberfollower || 0);
+        setFollowingCount(followData.numberfollowing || 0);
+      } else {
+        setFollowersCount(0);
+        setFollowingCount(0);
+      }
+    } catch (error) {
+      console.error('Error loading following data:', error);
+    }
+  }, []);
+
   useEffect(() => {
     if (activeTab === 'video') {
       loadUserVideos();
@@ -264,25 +283,11 @@ export default function ProfileScreen() {
         console.error('Error loading cached data:', error);
       }
   };
-  const loadFollowingData = async () => {
-      try {
-        const userData = await cacheService.getUserData();
-        const userId = (userData?.id ?? (userData as any)?.userid);
-        const userIdNum = typeof userId === 'string' ? parseInt(userId, 10) : userId;
-        if (userIdNum && !isNaN(userIdNum)) {
-          const followData = await getnumberfollow(userData?.id ?? (userData as any)?.userid);
-          setFollowersCount(followData.numberfollower || 0);
-          setFollowingCount(followData.numberfollowing || 0);
-        }
-      } catch (error) {
-        console.error('Error loading following data:', error);
-      }
-    };
   loadCachedData();
   loadFollowingData();
   // load posts on mount
   loadProfilePosts();
-  }, []);
+  }, [loadFollowingData, loadProfilePosts]);
 
   // Save settings to cache when they change
   const saveSettingsToCache = async () => {
@@ -532,11 +537,10 @@ export default function ProfileScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { 
           try { 
             setRefreshing(true); 
-            if (activeTab === 'video') { 
-              await loadUserVideos(); 
-            } else { 
-              await loadProfilePosts(); 
-            } 
+            await Promise.all([
+              activeTab === 'video' ? loadUserVideos() : loadProfilePosts(),
+              loadFollowingData(),
+            ]);
           } finally { 
             setRefreshing(false); 
           } 

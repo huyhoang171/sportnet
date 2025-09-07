@@ -1,25 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
-import {
-    Alert,
-    SafeAreaView,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
-    ActivityIndicator,
-    // FlatList, // ✅ Removed để tránh nested VirtualizedList warning
-} from 'react-native';
 import { Image } from 'expo-image'; // ✅ Sử dụng expo-image cho hiệu suất tốt hơn
 import * as ImagePicker from 'expo-image-picker';
-import { MediaTypeOptions } from 'expo-image-picker'; // ✅ Import MediaTypeOptions riêng
-import * as ImageManipulator from 'expo-image-manipulator'; // ✅ Để resize ảnh
-import { createPost, uploadPostImagesBase64, addImagesToPost, uploadSampleImagesToPost } from '../services/api.service';
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { createPost, uploadPostImagesBase64, uploadSampleImagesToPost } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
-import { optimizeImageForMultipleUse, OptimizedImage } from '../utils/imageOptimizer'; // ✅ Import image optimizer
+import { OptimizedImage, optimizeImageForMultipleUse } from '../utils/imageOptimizer'; // ✅ Import image optimizer
 
 // ✅ 4. Component con tối ưu để render device image với expo-image
 const DeviceImageItem = memo(({ 
@@ -515,16 +513,21 @@ export default function CreateTextPostScreen({
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar backgroundColor="#4CAF50" barStyle="light-content" />
+      <StatusBar backgroundColor="transparent" translucent barStyle="light-content" />
       
       {/* Header */}
-      <View style={styles.header}>
+      <LinearGradient
+        colors={["#6bbe92", "#7ed08f"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.header}
+      >
         <TouchableOpacity onPress={onClose} style={styles.backButton}>
           <Ionicons name="arrow-back" size={24} color="white" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Tạo bài viết</Text>
         <View style={styles.placeholder} />
-      </View>
+      </LinearGradient>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {/* Title Input */}
@@ -750,14 +753,17 @@ export default function CreateTextPostScreen({
 
       {/* Publish Button */}
       <View style={styles.publishContainer}>
-        <TouchableOpacity 
-          style={[styles.publishButton, isLoading && styles.publishButtonDisabled]} 
-          onPress={handlePublish}
-          disabled={isLoading}
-        >
-          <Text style={styles.publishButtonText}>
-            {isLoading ? 'Đang đăng...' : 'Đăng'}
-          </Text>
+        <TouchableOpacity onPress={handlePublish} disabled={isLoading} activeOpacity={0.8}>
+          <LinearGradient
+            colors={["#6bbe92", "#7ed08f"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={[styles.publishButton, isLoading && styles.publishButtonDisabled]}
+          >
+            <Text style={styles.publishButtonText}>
+              {isLoading ? 'Đang đăng...' : 'Đăng'}
+            </Text>
+          </LinearGradient>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -770,7 +776,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#f5f5f5',
   },
   header: {
-    backgroundColor: '#4CAF50',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -939,7 +944,6 @@ const styles = StyleSheet.create({
     borderTopColor: '#e0e0e0',
   },
   publishButton: {
-    backgroundColor: '#4CAF50',
     borderRadius: 25,
     paddingVertical: 16,
     alignItems: 'center',
@@ -950,7 +954,7 @@ const styles = StyleSheet.create({
     color: 'white',
   },
   publishButtonDisabled: {
-    backgroundColor: '#cccccc',
+    opacity: 0.6,
   },
   TitleContent: {
     fontSize: 16,
