@@ -14,7 +14,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { filterPosts, FilterPostsDto } from '../services/api.service';
+import { filterPosts, FilterPostsDto, getFollowing } from '../services/api.service';
+import { cacheService } from '../services/cache.service';
 
 interface FilterModalProps {
   visible: boolean;
@@ -27,6 +28,7 @@ export interface FilterOptions {
   sports: string[];
   functions: string[];
   locations: string[];
+  audience: string; // 'all' | 'friends' | 'public'
 }
 
 const FilterModal: React.FC<FilterModalProps> = ({
@@ -38,6 +40,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
   const [selectedSports, setSelectedSports] = useState<string[]>([]);
   const [selectedFunctions, setSelectedFunctions] = useState<string[]>([]);
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
+  const [selectedAudience, setSelectedAudience] = useState<string>('all'); // 'all' | 'friends' | 'public'
   const [provinces, setProvinces] = useState<any[]>([]);
   const [loadingProvinces, setLoadingProvinces] = useState(false);
   const [showLocationDropdown, setShowLocationDropdown] = useState(false);
@@ -60,6 +63,55 @@ const FilterModal: React.FC<FilterModalProps> = ({
       }
       
       return !isBlocked;
+    });
+  };
+
+  // ✅ Filter function for audience-based filtering
+  const filterPostsByAudience = async (posts: any[], audience: string, currentUserId?: number): Promise<any[]> => {
+    if (!posts || posts.length === 0) return [];
+    
+    console.log('👥 [FilterModal] Filtering posts by audience:', audience, 'User ID:', currentUserId);
+    
+    if (audience === 'all') {
+      // "Mọi người" - Tất cả bài viết trừ các bài viết ở trạng thái Riêng tư (private)
+      return posts.filter(post => {
+        const postMode = post.Mode?.toLowerCase() || 'public';
+        return postMode !== 'private';
+      });
+    }
+    
+    if (audience === 'friends') {
+      // "Bạn bè" - Những bài viết của những người mà mình follow họ
+      if (!currentUserId) {
+        console.log('👥 [FilterModal] No current user, returning empty for friends filter');
+        return [];
+      }
+      
+      try {
+        const followingList = await getFollowing(currentUserId);
+        const followingIds = followingList.map((user: any) => user.Id || user.id);
+        
+        console.log('👥 [FilterModal] Following IDs:', followingIds);
+        
+        return posts.filter(post => {
+          const postAuthorId = post.User_id || post.Id_account || post.account?.Id;
+          const isFollowing = followingIds.includes(postAuthorId);
+          
+          // Also include own posts
+          const isOwnPost = postAuthorId === currentUserId;
+          
+          return isFollowing || isOwnPost;
+        });
+      } catch (error) {
+        console.error('❌ [FilterModal] Error getting following list:', error);
+        return [];
+      }
+    }
+    
+    // Default: return all posts (same as 'all')
+    return posts.filter(post => {
+      const postMode = post.Mode?.toLowerCase() || 'public';
+      return postMode !== 'private';
     });
   };
 
@@ -186,12 +238,23 @@ const FilterModal: React.FC<FilterModalProps> = ({
         
         // ✅ Apply blocked user filtering to filter results
         const rawPosts = Array.isArray(response.data) ? response.data : [];
-        const filteredPosts = filterPostsByBlockedUsers(rawPosts);
+        const filteredByBlockedUsers = filterPostsByBlockedUsers(rawPosts);
         
         console.log('🔍 [FilterModal] Applied block user filtering:', {
           original: rawPosts.length,
-          filtered: filteredPosts.length,
-          blocked: rawPosts.length - filteredPosts.length,
+          filtered: filteredByBlockedUsers.length,
+          blocked: rawPosts.length - filteredByBlockedUsers.length,
+        });
+
+        // ✅ Apply audience filtering
+        const currentUser = await cacheService.getUserData();
+        const currentUserId = currentUser?.id;
+        const filteredByAudience = await filterPostsByAudience(filteredByBlockedUsers, selectedAudience, currentUserId);
+        
+        console.log('🔍 [FilterModal] Applied audience filtering:', {
+          audience: selectedAudience,
+          beforeAudience: filteredByBlockedUsers.length,
+          afterAudience: filteredByAudience.length,
         });
         
         // Pass both filter options and filtered posts to parent
@@ -199,7 +262,8 @@ const FilterModal: React.FC<FilterModalProps> = ({
           sports: selectedSports,
           functions: selectedFunctions,
           locations: selectedLocations,
-        }, filteredPosts);
+          audience: selectedAudience,
+        }, filteredByAudience);
       } else {
         console.error('❌ Filter API failed');
         // Fallback to just passing filter options
@@ -207,6 +271,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
           sports: selectedSports,
           functions: selectedFunctions,
           locations: selectedLocations,
+          audience: selectedAudience,
         });
       }
     } catch (error) {
@@ -216,6 +281,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
         sports: selectedSports,
         functions: selectedFunctions,
         locations: selectedLocations,
+        audience: selectedAudience,
       });
     } finally {
       setApplyingFilter(false);
@@ -246,6 +312,50 @@ const FilterModal: React.FC<FilterModalProps> = ({
     setSelectedSports([]);
     setSelectedFunctions([]);
     setSelectedLocations([]);
+    setSelectedAudience('all');
+  };
+
+  const renderAudienceSection = () => {
+    const audienceOptions = [
+      { key: 'all', label: 'Mọi người', description: 'Tất cả bài viết công khai' },
+      { key: 'friends', label: 'Bạn bè', description: 'Chỉ bài viết từ người mình theo dõi' }
+    ];
+
+    return (
+      <View style={styles.filterSection}>
+        <Text style={styles.sectionTitle}>Đối tượng</Text>
+        <View style={styles.audienceContainer}>
+          {audienceOptions.map((option) => (
+            <TouchableOpacity
+              key={option.key}
+              style={[
+                styles.audienceOption,
+                selectedAudience === option.key && styles.selectedAudienceOption
+              ]}
+              onPress={() => setSelectedAudience(option.key)}
+            >
+              <View style={styles.audienceOptionContent}>
+                <Text style={[
+                  styles.audienceOptionLabel,
+                  selectedAudience === option.key && styles.selectedAudienceLabel
+                ]}>
+                  {option.label}
+                </Text>
+                <Text style={[
+                  styles.audienceOptionDescription,
+                  selectedAudience === option.key && styles.selectedAudienceDescription
+                ]}>
+                  {option.description}
+                </Text>
+              </View>
+              {selectedAudience === option.key && (
+                <Ionicons name="checkmark-circle" size={20} color="#6bbe92" />
+              )}
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+    );
   };
 
   const renderFilterSection = (
@@ -440,6 +550,9 @@ const FilterModal: React.FC<FilterModalProps> = ({
             </LinearGradient>
 
             <ScrollView style={styles.content}>
+              {/* Audience Filter */}
+              {renderAudienceSection()}
+
               {/* Sports Filter */}
               {renderFilterSection('Môn thể thao', sportOptions, selectedSports, handleSportToggle)}
 
@@ -829,6 +942,49 @@ const styles = StyleSheet.create({
   selectedDropdownItemText: {
     color: '#8A2BE2',
     fontWeight: '600',
+  },
+  // ✅ Audience section styles
+  audienceContainer: {
+    marginTop: 5,
+  },
+  audienceOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 15,
+    marginBottom: 10,
+    backgroundColor: 'white',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e1e8ed',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  selectedAudienceOption: {
+    borderColor: '#6bbe92',
+    backgroundColor: '#f0f9f4',
+  },
+  audienceOptionContent: {
+    flex: 1,
+  },
+  audienceOptionLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 4,
+  },
+  selectedAudienceLabel: {
+    color: '#6bbe92',
+  },
+  audienceOptionDescription: {
+    fontSize: 13,
+    color: '#666',
+    fontWeight: '400',
+  },
+  selectedAudienceDescription: {
+    color: '#6bbe92',
   },
 });
 
