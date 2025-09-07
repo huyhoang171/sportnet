@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import { getUserNotifications, getUnreadNotificationCount, NotificationItem } from '../services/api.service';
+import { useEffect, useRef, useState } from 'react';
+import { getUnreadNotificationCount, getUserNotifications, NotificationItem } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
 
 export const useNotifications = () => {
@@ -67,10 +67,22 @@ export const useNotifications = () => {
   };
 
   useEffect(() => {
+    // Start background polling
     startPolling();
-    
+
+    // Subscribe to user changes to refresh counts immediately on login/logout/switch
+    const unsubscribe = cacheService.addUserChangeListener(async (user) => {
+      // Reset state quickly to avoid stale badge
+      setNotifications([]);
+      setUnreadCount(0);
+      if (user?.id) {
+        await loadNotifications();
+      }
+    });
+
     return () => {
       stopPolling();
+      unsubscribe();
     };
   }, []);
 
