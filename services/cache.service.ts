@@ -21,6 +21,7 @@ export interface UserData {
   isLoggedIn: boolean;
   lastLogin?: string;
   story?: string;
+  phone?: string; // Added phone field
 }
 
 // User settings interface
