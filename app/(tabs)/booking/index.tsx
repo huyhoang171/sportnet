@@ -1,19 +1,19 @@
-import { Ionicons as Icon } from '@expo/vector-icons';
-import { Link } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
-  ActivityIndicator,
-  FlatList,
-  ImageBackground,
-  Modal,
-  SafeAreaView,
-  ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
+  SafeAreaView,
+  TouchableOpacity,
+  ImageBackground,
+  FlatList,
+  Modal,
+  StatusBar,
+  ScrollView,
+  ActivityIndicator,
 } from 'react-native';
+import { Ionicons as Icon } from '@expo/vector-icons';
+import { Link } from 'expo-router';
 import { getSportFields } from '../../../services/api';
 
 // --- BƯỚC 1: KHÔI PHỤC LẠI DATA CỨNG CHO CÁC BỘ LỌC CHƯA CÓ API ---
