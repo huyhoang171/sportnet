@@ -4,6 +4,7 @@ import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý asse
 import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
+
 export const API_BASE_URL = 'http://192.168.110.231:3000'; // For Android emulator
 
 
