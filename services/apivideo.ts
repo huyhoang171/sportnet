@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { VideoItem } from '../app/(tabs)/video/data';
-import {API_BASE_URL} from './api.service'
+import { API_BASE_URL } from './api.service';
 
 
 
@@ -462,6 +462,17 @@ export async function deleteNotification(userId: number, notificationId: number)
     return resp.data && resp.data.data ? resp.data.data : resp.data;
   } catch (e) {
     console.warn('deleteNotification error', e);
+    throw e;
+  }
+}
+
+// Delete a post. Caller must pass userId to authorize deletion (only owner can delete).
+export async function deletePost(postId: string | number, userId: number) {
+  try {
+    const resp = await client.delete(`/video/${postId}`, { params: { userId } });
+    return resp.data && resp.data.data ? resp.data.data : resp.data;
+  } catch (e) {
+    console.warn('deletePost error', e);
     throw e;
   }
 }

@@ -114,6 +114,7 @@ export default function ProfileScreen() {
   const [selectedVideo, setSelectedVideo] = useState<any | null>(null);
   // Keep my user id to properly tag own videos and hide follow button in detail view
   const [myUserId, setMyUserId] = useState<number | null>(null);
+  const [profileOwnerId, setProfileOwnerId] = useState<number | null>(null);
   // Bookings state
   const [bookings, setBookings] = useState<Array<{ id: number; date: string; totalPrice: number; status: string; fieldName: string | null }>>([]);
   const [loadingBookings, setLoadingBookings] = useState(false);
@@ -156,7 +157,9 @@ export default function ProfileScreen() {
         setUserVideos([]);
         return;
       }
-      const prof = await apivideo.getUserProfile(uid, uid);
+  // record which user's profile/videos we're loading
+  setProfileOwnerId(uid);
+  const prof = await apivideo.getUserProfile(uid, uid);
       const vids = Array.isArray((prof as any)?.videos) ? (prof as any).videos : [];
 
       // On Android, skip client-side thumbnail generation to avoid native crashes on some devices/codecs.
@@ -275,6 +278,41 @@ export default function ProfileScreen() {
   const filteredPosts = useMemo(() => {
     return Array.isArray(profilePosts) ? profilePosts.filter(p => !isVideoPost(p)) : [];
   }, [profilePosts]);
+
+  // Delete post handler (used for both posts and videos)
+  const deletePostFromProfile = async (postId: string | number) => {
+    try {
+      const userData = await cacheService.getUserData();
+      const uidRaw = (userData as any)?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
+      const uid = typeof uidRaw === 'string' ? parseInt(uidRaw, 10) : uidRaw;
+      if (!uid || isNaN(uid)) {
+        Alert.alert('Lỗi', 'Không xác định được người dùng. Vui lòng đăng nhập lại.');
+        return;
+      }
+
+      Alert.alert('Xóa bài viết', 'Bạn có chắc muốn xóa bài viết này?', [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Xóa',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await apivideo.deletePost(postId, Number(uid));
+              // refresh lists
+              await Promise.all([loadProfilePosts(), loadUserVideos(), loadFollowingData()]);
+              Alert.alert('Đã xóa', 'Bài viết đã được xóa.');
+            } catch (e) {
+              const msg = extractApiErrorMessage(e);
+              Alert.alert('Lỗi', msg || 'Không thể xóa bài viết.');
+            }
+          }
+        }
+      ]);
+    } catch (e) {
+      console.error('deletePostFromProfile failed', e);
+      Alert.alert('Lỗi', 'Không thể xóa bài viết.');
+    }
+  };
 
   // Load cached user data and settings on mount
   useEffect(() => {
@@ -670,30 +708,43 @@ export default function ProfileScreen() {
               filteredPosts.map((p) => {
                 const postId = String(p.Id ?? p.id ?? p.postId ?? p.Post_id ?? p.PostId ?? '') || Math.random().toString(36).slice(2, 9);
                 const account = p.account || p.Account || {};
+                const authorId = account.Id ?? account.Id_account ?? undefined;
+                const postRightAccessory = (myUserId && authorId && Number(myUserId) === Number(authorId)) ? (
+                  <TouchableOpacity onPress={() => deletePostFromProfile(postId)} style={styles.deleteBtn}>
+                    <Ionicons name="trash-outline" size={18} color="#fff" />
+                  </TouchableOpacity>
+                ) : null;
+
                 return (
-                  <PostCard
-                    key={postId}
-                    id={postId}
-                    userId={account.Id ?? account.Id_account ?? account.Id}
-                    userAvatar={account.Avatar}
-                    userName={account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng'}
-                    postTime={p.CreateAt ?? p.createdAt ?? ''}
-                    postImages={p.images ?? p.Images ?? []}
-                    tags={p.tags ?? p.Tags ?? p.hashTags ?? p.hashtags ?? []}
-                    postTitle={p.Title ?? p.title ?? ''}
-                    postContent={p.Content ?? p.content ?? ''}
-                    sport={
-                      p.sports ?? p.Sports ?? p.sport ?? p.Sport ?? p.sport_name ?? p.sportName ?? ''
-                    }
-                    topic={
-                      p.topic ?? p.Topic ?? p.topicId ?? p.TopicId ?? p.topic_name ?? p.topicName ?? ''
-                    }
-                    location={
-                      p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? ''
-                    }
-                    likes={p.like_count ?? p.Like_count ?? 0}
-                    comments={p.comment_count ?? p.CommentCount ?? 0}
-                  />
+                  <View key={postId} style={{ position: 'relative' }}>
+                    <PostCard
+                      id={postId}
+                      userId={account.Id ?? account.Id_account ?? account.Id}
+                      userAvatar={account.Avatar}
+                      userName={account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng'}
+                      postTime={p.CreateAt ?? p.createdAt ?? ''}
+                      postImages={p.images ?? p.Images ?? []}
+                      tags={p.tags ?? p.Tags ?? p.hashTags ?? p.hashtags ?? []}
+                      postTitle={p.Title ?? p.title ?? ''}
+                      postContent={p.Content ?? p.content ?? ''}
+                      sport={
+                        p.sports ?? p.Sports ?? p.sport ?? p.Sport ?? p.sport_name ?? p.sportName ?? ''
+                      }
+                      topic={
+                        p.topic ?? p.Topic ?? p.topicId ?? p.TopicId ?? p.topic_name ?? p.topicName ?? ''
+                      }
+                      location={
+                        p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? ''
+                      }
+                      likes={p.like_count ?? p.Like_count ?? 0}
+                      comments={p.comment_count ?? p.CommentCount ?? 0}
+                    />
+                    {postRightAccessory ? (
+                      <View style={styles.postDeleteOverlay} pointerEvents="box-none">
+                        {postRightAccessory}
+                      </View>
+                    ) : null}
+                  </View>
                 );
               })
             )}
@@ -768,28 +819,39 @@ export default function ProfileScreen() {
                 {userVideos.map((v: any) => {
                   const vid = String(v.Id ?? v.id ?? v.postId ?? '');
                   const thumb = v.thumbnail ?? v.Thumbnail ?? v.Thumb ?? v.thumb ?? v.Image ?? v.image ?? v.Cover ?? v.cover ?? v.Avatar ?? v.avatar ?? null;
+                  const authorId = v.user?.id ?? v.User_id ?? v.account?.Id ?? undefined;
+                  const authorIdStr = authorId != null ? String(authorId) : '';
+                  const myIdStr = myUserId != null ? String(myUserId) : '';
+                  const ownerIdStr = profileOwnerId != null ? String(profileOwnerId) : '';
                   return (
-                    <TouchableOpacity key={vid} style={styles.videoCell} activeOpacity={0.9} onPress={() => openVideo(v)}>
-                      <View style={styles.videoThumbWrap}>
-                        {thumb ? (
-                          <Image source={typeof thumb === 'string' ? { uri: thumb } : thumb} style={styles.videoThumb} resizeMode="cover" />
-                        ) : (
-                          <Image source={require('../../../assets/images/partial-react-logo.png')} style={styles.videoThumb} resizeMode="cover" />
-                        )}
-                        <View style={styles.playOverlay}><Ionicons name="play" size={18} color="#fff" /></View>
-                        <View style={styles.videoStatBar}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                            <Ionicons name="heart" size={12} color="#fff" />
-                            <Text style={styles.videoStatText}>
-                              {String(v.likes ?? v.Heart_count ?? v.heart_count ?? '0')}
-                            </Text>
+                    <View key={vid} style={[styles.videoCell, { position: 'relative' }] }>
+                      <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.9} onPress={() => openVideo(v)}>
+                        <View style={styles.videoThumbWrap}>
+                          {thumb ? (
+                            <Image source={typeof thumb === 'string' ? { uri: thumb } : thumb} style={styles.videoThumb} resizeMode="cover" />
+                          ) : (
+                            <Image source={require('../../../assets/images/partial-react-logo.png')} style={styles.videoThumb} resizeMode="cover" />
+                          )}
+                          <View style={styles.playOverlay}><Ionicons name="play" size={18} color="#fff" /></View>
+                          <View style={styles.videoStatBar}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                              <Ionicons name="heart" size={12} color="#fff" />
+                              <Text style={styles.videoStatText}>
+                                {String(v.likes ?? v.Heart_count ?? v.heart_count ?? '0')}
+                              </Text>
+                            </View>
+                            {v.duration ? (
+                              <Text style={styles.videoDuration}>{v.duration}</Text>
+                            ) : null}
                           </View>
-                          {v.duration ? (
-                            <Text style={styles.videoDuration}>{v.duration}</Text>
-                          ) : null}
                         </View>
-                      </View>
-                    </TouchableOpacity>
+                      </TouchableOpacity>
+                      { (myIdStr && authorIdStr && myIdStr === authorIdStr) || (myIdStr && !authorIdStr && ownerIdStr && myIdStr === ownerIdStr) ? (
+                        <TouchableOpacity style={styles.videoDeleteBtn} onPress={() => deletePostFromProfile(vid)}>
+                          <Ionicons name="trash" size={14} color="#fff" />
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
                   );
                 })}
               </View>
@@ -1531,6 +1593,32 @@ const styles = StyleSheet.create({
   menuOverlay: {
     ...StyleSheet.absoluteFillObject,
     flexDirection: 'row',
+  },
+  deleteBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 18,
+    backgroundColor: 'rgba(220,53,69,0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoDeleteBtn: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+  width: 36,
+  height: 36,
+  borderRadius: 18,
+  backgroundColor: 'rgba(220,53,69,0.95)',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 20,
+  elevation: 20,
+  },
+  postDeleteOverlay: {
+    position: 'absolute',
+    top: 8,
+    right: 12,
   },
   overlayTouchable: {
     flex: 1,
