@@ -120,19 +120,39 @@ const LayoutTab = ({ courts }: { courts: CourtItem[] }) => {
 };
 
 
-const PhotosTab = () => (
-    <ScrollView style={styles.tabContentContainer}>
-        <View style={styles.photoGrid}>
-            {PHOTOS.map((uri, index) => (
-                <View key={index} style={styles.photoWrapper}>
-                    <ImageBackground source={{uri}} style={styles.photoItem} imageStyle={{borderRadius: 8}}>
-                        <View style={styles.photoLabel}><Text style={styles.photoLabelText}>Ảnh {index + 1}</Text></View>
-                    </ImageBackground>
-                </View>
-            ))}
-        </View>
-    </ScrollView>
-);
+const PhotosTab = () => {
+    const venuePhotos = useMemo(() => {
+        const photos = [
+            require('../../assets/images/booking/1.jpg'),
+            require('../../assets/images/booking/2.jpg'),
+            require('../../assets/images/booking/3.jpg'),
+            require('../../assets/images/booking/4.jpg'),
+            require('../../assets/images/booking/5.jpg'),
+            require('../../assets/images/booking/6.jpg'),
+            require('../../assets/images/booking/7.jpg'),
+            require('../../assets/images/booking/8.jpg'),
+            require('../../assets/images/booking/9.jpg'),
+            require('../../assets/images/booking/10.jpg'),
+        ];
+
+        // Select 4 images cyclically for the venue
+        return photos.slice(0, 4);
+    }, []);
+
+    return (
+        <ScrollView style={styles.tabContentContainer}>
+            <View style={styles.photoGrid}>
+                {venuePhotos.map((uri, index) => (
+                    <View key={index} style={styles.photoWrapper}>
+                        <ImageBackground source={uri} style={styles.photoItem} imageStyle={{ borderRadius: 8 }}>
+                            <View style={styles.photoLabel}><Text style={styles.photoLabelText}>Ảnh {index + 1}</Text></View>
+                        </ImageBackground>
+                    </View>
+                ))}
+            </View>
+        </ScrollView>
+    );
+};
 
 const ReviewsTab = ({ venue }: { venue: VenueParams }) => (
     <ScrollView style={styles.tabContentContainer}>

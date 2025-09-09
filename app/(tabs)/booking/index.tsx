@@ -15,6 +15,7 @@ import {
 import { Ionicons as Icon } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import { getSportFields } from '../../../services/api';
+import axios from 'axios';
 
 // --- BƯỚC 1: KHÔI PHỤC LẠI DATA CỨNG CHO CÁC BỘ LỌC CHƯA CÓ API ---
 // Trong thực tế, các danh sách này cũng nên được lấy từ API
@@ -45,10 +46,29 @@ type VenueItem = {
   // Giả sử API trả về thêm các trường này để lọc
   district?: string;
   sport?: string;
-  courts: { name :string ; weekdayPrice: number; weekendPrice: number }[];
+  courts: { name: string; weekdayPrice: number; weekendPrice: number }[];
 };
 // --- Cập nhật VenueCard ---
 const VenueCard = ({ item }: { item: VenueItem }) => {
+  const [ownerPhone, setOwnerPhone] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchOwnerPhone = async () => {
+      try {
+        const response = await axios.get(`/sport-fields/${item.id}/owner-phone`);
+        if (response.data.success) {
+          setOwnerPhone(response.data.phone);
+        } else {
+          console.error('Failed to fetch owner phone:', response.data.message);
+        }
+      } catch (error) {
+        console.error('Error fetching owner phone:', error);
+      }
+    };
+
+    fetchOwnerPhone();
+  }, [item.id]);
+
   // Tính toán dải giá từ sân đầu tiên để hiển thị
   const priceRange = item.courts.length > 0
     ? `${(item.courts[0].weekdayPrice / 1000).toFixed(0)}-${(item.courts[0].weekendPrice / 1000).toFixed(0)}k/giờ`
@@ -85,7 +105,7 @@ const VenueCard = ({ item }: { item: VenueItem }) => {
           
           distance: '1.2km', 
           open: '05:00 - 23:00',
-          phone: '0987654321',
+          phone: ownerPhone || 'Không có thông tin',
         }
       }}
       asChild
@@ -115,7 +135,7 @@ const VenueCard = ({ item }: { item: VenueItem }) => {
             <View style={{flex: 1, justifyContent: 'space-between'}}>
               {/* Có thể thêm các thông tin này vào API sau */}
               <View style={styles.cardHoursPhone}><Icon name="time-outline" size={16} color="#555" /><Text style={styles.cardDetailText}>05:00 - 22:30</Text></View>
-              <View style={styles.cardHoursPhone}><Icon name="call-outline" size={16} color="#555" /><Text style={styles.cardDetailText}>0935087817</Text></View>
+              <View style={styles.cardHoursPhone}><Icon name="call-outline" size={16} color="#555" /><Text style={styles.cardDetailText}>{ownerPhone || 'Không có thông tin'}</Text></View>
               {item.sport && <View style={styles.sportTag}><Text style={styles.sportTagText}>{item.sport}</Text></View>}
             </View>
             <View style={{alignItems: 'flex-end', justifyContent: 'space-between'}}>

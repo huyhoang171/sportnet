@@ -1,19 +1,27 @@
-import React, { useState, useRef } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, TouchableOpacity, ScrollView, StatusBar, Image, Alert } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { StyleSheet, Text, View, SafeAreaView, TouchableOpacity, ScrollView, StatusBar, Image, Alert, TextInput } from 'react-native';
 import { Ionicons as Icon } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
 import ViewShot from 'react-native-view-shot';
-import { createBooking } from '../../services/api'; // 1. IMPORT API
+import { useUser } from '../../context/UserContext';
+import { createBookingWithProof } from '../../services/api'; // 1. IMPORT API MỚI
+import axios from 'axios';
 
 // Giả sử bạn có ảnh QR code trong assets
 const QR_CODE_IMAGE = require('../../assets/images/QR.jpg'); 
 
 export default function PaymentScreen() {
+    const { user } = useUser(); // Lấy thông tin người dùng từ context
     const params = useLocalSearchParams();
     const router = useRouter();
     const viewShotRef = useRef<ViewShot>(null);
+    const [phone, setPhone] = useState<string | null>(null);
+    const [paymentProof, setPaymentProof] = useState<string | null>(null);
+    const [status, requestPermission] = MediaLibrary.usePermissions();
+    const [isSubmitting, setIsSubmitting] = useState(false); // 2. THÊM STATE LOADING
+    const [note, setNote] = useState(''); // State for note
 
     // Xử lý dữ liệu nhận được
     const venueName = params.venueName as string;
@@ -22,10 +30,6 @@ export default function PaymentScreen() {
     const selectedDateString = params.selectedDateString as string; // Nhận ngày đã chọn
     type Slot = { courtId: number; time: string }; // courtId nên là number
     const selectedSlots: Slot[] = JSON.parse(params.selectedSlots as string);
-
-    const [paymentProof, setPaymentProof] = useState<string | null>(null);
-    const [status, requestPermission] = MediaLibrary.usePermissions();
-    const [isSubmitting, setIsSubmitting] = useState(false); // 2. THÊM STATE LOADING
 
     // Hàm chọn ảnh bằng chứng thanh toán
     const pickImage = async () => {
@@ -70,24 +74,38 @@ export default function PaymentScreen() {
           Alert.alert("Thiếu thông tin", "Vui lòng tải lên bằng chứng thanh toán.");
           return;
         }
+
+        // Kiểm tra xem đã có thông tin user chưa
+        if (!user || !user.id) {
+          Alert.alert("Lỗi xác thực", "Không tìm thấy thông tin người dùng. Vui lòng đăng nhập lại.");
+          return;
+        }
+
         setIsSubmitting(true);
         try {
           // --- Chuẩn bị payload dữ liệu gửi lên backend ---
-          const userId = 1; // Tạm thời hardcode, sau này sẽ lấy từ state global (redux, zustand,...)
+          const userId = user.id; // SỬ DỤNG USER ID TỪ CONTEXT
           
           const slotsToSubmit = selectedSlots.map(slot => {
-              // Kết hợp ngày và giờ để tạo đối tượng Date, sau đó chuyển sang chuỗi ISO
-              const startTimeISO = new Date(`${selectedDateString}T${slot.time}:00`).toISOString();
+              const localTime = new Date(`${selectedDateString}T${slot.time}:00`);
+              // Chuyển đổi thời gian sang UTC trước khi gửi
+              const startTimeISO = new Date(localTime.getTime() - (localTime.getTimezoneOffset() * 60000)).toISOString();
               return {
-                  courtId: Number(slot.courtId), // Đảm bảo courtId là number
+                  courtId: Number(slot.courtId),
                   startTime: startTimeISO,
               };
           });
 
-          const bookingData = { userId, slots: slotsToSubmit };
+          const bookingData = { 
+              userId, 
+              fullname: user.fullname, // Include fullname
+              phone: user.phone,       // Include phone
+              note,                    // Include note
+              slots: slotsToSubmit 
+          };
           
-          // --- Gọi API ---
-          await createBooking(bookingData);
+          // --- Gọi API mới ---
+          await createBookingWithProof(bookingData, paymentProof);
           
           Alert.alert(
             "Đặt sân thành công!", 
@@ -109,6 +127,25 @@ export default function PaymentScreen() {
           setIsSubmitting(false);
         }
     };
+
+    useEffect(() => {
+        const fetchPhone = async () => {
+            if (user?.id) {
+                try {
+                    const response = await axios.get(`/user/${user.id}/phone`);
+                    if (response.data.success) {
+                        setPhone(response.data.phone);
+                    } else {
+                        console.error('Failed to fetch phone:', response.data.message);
+                    }
+                } catch (error) {
+                    console.error('Error fetching phone:', error);
+                }
+            }
+        };
+
+        fetchPhone();
+    }, [user]);
 
     return (
         <SafeAreaView style={styles.container}>
@@ -133,7 +170,7 @@ export default function PaymentScreen() {
                     <Text style={styles.sectionTitle}>Khung giờ đã chọn</Text>
                     {selectedSlots.map(({ courtId, time }, index) => (
                         <View key={index} style={styles.slotItem}>
-                            <Text style={styles.slotText}>Sân {courtId} - {time}</Text>
+                            <Text style={styles.slotText}>Sân {courtId} - {selectedDateString} {time}</Text>
                             <Text style={styles.slotPrice}>{(totalPrice / selectedSlots.length).toLocaleString('vi-VN')}đ</Text>
                         </View>
                     ))}
@@ -170,6 +207,24 @@ export default function PaymentScreen() {
                             </>
                         )}
                     </TouchableOpacity>
+                </View>
+
+                {/* Thông tin người đặt */}
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Thông tin người đặt</Text>
+                    <Text>Họ và tên: {user?.fullname || 'Không có thông tin'}</Text>
+                    <Text>Số điện thoại: {phone || 'Không có thông tin'}</Text>
+                </View>
+
+                {/* Ghi chú */}
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Ghi chú</Text>
+                    <TextInput
+                        style={styles.noteInput}
+                        placeholder="Nhập ghi chú..."
+                        value={note}
+                        onChangeText={setNote}
+                    />
                 </View>
             </ScrollView>
 
@@ -214,4 +269,12 @@ const styles = StyleSheet.create({
     submitButton: { backgroundColor: '#6BBE92', height: 50, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
     submitButtonDisabled: { backgroundColor: '#A5D6A7' },
     submitButtonText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
+    noteInput: {
+        borderWidth: 1,
+        borderColor: '#E0E0E0',
+        borderRadius: 8,
+        padding: 10,
+        marginTop: 10,
+        backgroundColor: '#FFF',
+    },
 });

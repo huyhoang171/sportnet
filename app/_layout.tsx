@@ -20,6 +20,7 @@ import { AppThemeProvider, useAppTheme } from '@/contexts/AppThemeContext';
 import { NotificationProvider } from '@/contexts/NotificationContext';
 import { cacheService } from '@/services/cache.service';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { UserProvider } from '../context/UserContext';
 
 function AppStack() {
   const { resolvedTheme } = useAppTheme();
@@ -84,7 +85,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppThemeProvider>
         <NotificationProvider>
-          <AppStack />
+          <UserProvider>
+            <AppStack />
+          </UserProvider>
         </NotificationProvider>
       </AppThemeProvider>
     </SafeAreaProvider>
