@@ -1,11 +1,17 @@
-import React, { useState, useMemo } from 'react';
-import {
-  StyleSheet, Text, View, SafeAreaView, TouchableOpacity,
-  ImageBackground, ScrollView, FlatList, StatusBar, ActivityIndicator
-} from 'react-native';
 import { Ionicons as Icon } from '@expo/vector-icons';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
-import { useLocalSearchParams, useRouter, Stack, Link } from 'expo-router';
+import { Link, Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  ImageBackground,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet, Text,
+  TouchableOpacity,
+  View
+} from 'react-native';
 
 
 // --- PHẦN 1: KHÔI PHỤC DỮ LIỆU MẪU CHO CÁC TAB ---
@@ -29,6 +35,41 @@ const PHOTOS = [
     'https://images.unsplash.com/photo-1551952237-954a01c67568?q=80&w=2070&auto=format&fit=crop',
     'https://images.unsplash.com/photo-1596328492210-3d_f49b1efc8?q=80&w=1974&auto=format&fit=crop',
 ];
+
+// Map of local images per sport. We require a handful of images from each folder
+// so we can pick one at random at runtime (dynamic require isn't supported by Metro).
+const SPORT_IMAGES = {
+  tennis: [
+    require('../../assets/images/tennis/san1.jpg'),
+    require('../../assets/images/tennis/san2.jpg'),
+    require('../../assets/images/tennis/san3.jpg'),
+    require('../../assets/images/tennis/san4.jpg'),
+  ],
+  badminton: [
+    require('../../assets/images/badminton/san1.jpg'),
+    require('../../assets/images/badminton/san2.jpg'),
+    require('../../assets/images/badminton/san3.jpg'),
+    require('../../assets/images/badminton/san4.jpg'),
+  ],
+  football: [
+    require('../../assets/images/football/san1.jpg'),
+    require('../../assets/images/football/san2.jpg'),
+    require('../../assets/images/football/san3.jpg'),
+    require('../../assets/images/football/san4.jpg'),
+  ],
+  pickleball: [
+    require('../../assets/images/Pickleball/san1.jpg'),
+    require('../../assets/images/Pickleball/san2.jpg'),
+    require('../../assets/images/Pickleball/san3.jpg'),
+    require('../../assets/images/Pickleball/san4.jpg'),
+  ],
+  booking: [
+    require('../../assets/images/booking/1.jpg'),
+    require('../../assets/images/booking/2.jpg'),
+    require('../../assets/images/booking/3.jpg'),
+    require('../../assets/images/booking/4.jpg'),
+  ],
+};
 
 // --- PHẦN 1: COMPONENT CHO CÁC TAB ---
 
@@ -209,13 +250,31 @@ export default function VenueDetailScreen() {
     return <SafeAreaView style={styles.loadingContainer}><ActivityIndicator color="#6BBE92" /></SafeAreaView>;
   }
 
+  // Determine sport from venue name (simple keyword match). Lowercase for comparison.
+  const sportKey = useMemo(() => {
+    const name = (venueParams.name || '').toLowerCase();
+    if (name.includes('tennis')) return 'tennis';
+    if (name.includes('badminton') || name.includes('cầu lông')) return 'badminton';
+    if (name.includes('football') || name.includes('bóng đá') || name.includes('sân')) return 'football';
+    if (name.includes('pickle') || name.includes('pickleball')) return 'pickleball';
+    return 'booking';
+  }, [venueParams.name]);
+
+  // Pick a random local image for the determined sport. Metro bundler requires static requires,
+  // so we prepared SPORT_IMAGES above.
+  const headerImageSource = useMemo(() => {
+    const list = (SPORT_IMAGES as any)[sportKey] || SPORT_IMAGES.booking;
+    const idx = Math.floor(Math.random() * list.length);
+    return list[idx];
+  }, [sportKey]);
+
   return (
     <SafeAreaView style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} /> 
       <StatusBar barStyle="light-content" />
 
       <ScrollView stickyHeaderIndices={[1]}>
-        <ImageBackground source={{ uri: venueParams.image }} style={styles.headerImage}>
+  <ImageBackground source={headerImageSource || { uri: venueParams.image }} style={styles.headerImage}>
           <View style={styles.headerOverlay}>
             <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
               <Icon name="chevron-back" size={28} color="#FFF" />
