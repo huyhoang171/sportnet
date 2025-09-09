@@ -73,6 +73,8 @@ export interface LoginResponse {
   role?: string; 
   story?:string;
   avatar?: string;
+  phone?: string;
+  qr_payment?: string;
 }
 
 export const checkLogin = async (username: string, password: string): Promise<LoginResponse> => {
@@ -81,7 +83,16 @@ export const checkLogin = async (username: string, password: string): Promise<Lo
   console.log('Login response data:', data);
   console.log('User ID from login:', data.userid);
   console.log('User ID type:', typeof data.userid);
-  data.avatar = API_BASE_URL + data.avatar;
+  // Ensure avatar/qr_payment are absolute URLs (prefix API_BASE_URL only when needed)
+  const withBase = (u?: string): string => {
+    if (!u) return '';
+    if (u.startsWith('http://') || u.startsWith('https://')) return u;
+    const base = API_BASE_URL.replace(/\/$/, '');
+    const path = u.startsWith('/') ? u : `/${u}`;
+    return base + path;
+  };
+  data.avatar = withBase(data.avatar);
+  data.qr_payment = withBase(data.qr_payment);
   if (data.success) {
     const userDataToSave = {
       id: data.userid,
@@ -91,6 +102,8 @@ export const checkLogin = async (username: string, password: string): Promise<Lo
       role: data.role || '',
       avatar: data.avatar || '',
       story: data.story || '',
+      phone: data.phone || '',
+      qrPayment: data.qr_payment || '',
       isLoggedIn: true,
     };
     console.log('Rendering avatarUri:', data.avatar);
@@ -98,7 +111,7 @@ export const checkLogin = async (username: string, password: string): Promise<Lo
   return data;
 };
 
-export const registerUser = async (data: { username: string; email: string; password: string ;role:string}): Promise<{ success: boolean; message: string }> => {
+export const registerUser = async (data: { username: string; email: string; password: string ;role:string;phone : string}): Promise<{ success: boolean; message: string }> => {
   const response = await api.post('/auth/register', data);
   return response.data;
 };
@@ -146,6 +159,30 @@ export const uploadAvatar = async (userId: number, avatarUri: string): Promise<{
     throw new Error(errText || 'Upload avatar failed');
   }
   return await res.json();
+};
+
+// Upload QR Payment image and persist to user's QR_Payment via backend
+export const uploadQrPayment = async (
+  userId: number,
+  qrImageUri: string
+): Promise<{ success: boolean; message: string; qrUrl?: string }> => {
+  const formData = new FormData();
+  formData.append('userId', String(userId));
+  const fileName = qrImageUri.split('/').pop() || `qr_${Date.now()}.jpg`;
+  const fileType = fileName.endsWith('.png') ? 'image/png' : 'image/jpeg';
+  formData.append('file', {
+    uri: qrImageUri,
+    name: fileName,
+    type: fileType,
+  } as any);
+
+  const res = await fetch(`${API_BASE_URL}/profile/upload-qr-payment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'multipart/form-data' },
+    body: formData as any,
+  });
+  const data = await res.json();
+  return data;
 };
 
 export interface CreatePostDto {
@@ -1814,6 +1851,8 @@ export interface BookingDetail {
   ownerEmail: string | null;
   bookedBy?: string | null;
   bookedEmail?: string | null;
+  note?: string | null;
+  paymentProof?: string | null;
   slots: BookingSlotItem[];
   totalHours: number;
   totalPrice: number;
@@ -2047,6 +2086,15 @@ export const getOwnerBookingDetail = async (
     const d = response.data?.data ?? response.data;
     if (!d) return null;
 
+    const toAbs = (u?: string | null): string | null => {
+      if (!u) return null;
+      const s = String(u);
+      if (s.startsWith('http://') || s.startsWith('https://')) return s;
+      const base = API_BASE_URL.replace(/\/$/, '');
+      const path = s.startsWith('/') ? s : `/${s}`;
+      return base + path;
+    };
+
     const normalized: BookingDetail = {
       status: String(d.status ?? d.Status ?? ''),
       bookingId: Number(d.bookingId ?? d.Id ?? d.id ?? bookingId),
@@ -2059,6 +2107,12 @@ export const getOwnerBookingDetail = async (
       ownerEmail: (
         d.ownerEmail ?? d.OwnerEmail ?? d.owner?.email ?? d.Owner?.Email ?? d.contactEmail ?? d.ContactEmail ?? null
       ) as string | null,
+      note: (
+        d.note ?? d.Note ?? d.notes ?? d.Notes ?? d.bookingNote ?? d.BookingNote ?? d.description ?? d.Description ?? null
+      ) as string | null,
+      paymentProof: toAbs(
+        (d.paymentProof ?? d.PaymentProof ?? d.payment_proof ?? d.Payment_proof ?? null) as string | null
+      ),
       // Try common variants for the person who booked (name)
       bookedBy: (
         d.bookedBy ?? d.BookedBy ??
@@ -2115,12 +2169,27 @@ export const getBookingDetailByUser = async (
     const d = response.data?.data ?? response.data;
     if (!d) return null;
 
+    const toAbs = (u?: string | null): string | null => {
+      if (!u) return null;
+      const s = String(u);
+      if (s.startsWith('http://') || s.startsWith('https://')) return s;
+      const base = API_BASE_URL.replace(/\/$/, '');
+      const path = s.startsWith('/') ? s : `/${s}`;
+      return base + path;
+    };
+
     const normalized: BookingDetail = {
       status: String(d.status ?? d.Status ?? ''),
       bookingId: Number(d.bookingId ?? d.Id ?? d.id ?? 0),
       fieldName: (d.fieldName ?? d.FieldName ?? null) as string | null,
       fieldAddress: (d.fieldAddress ?? d.FieldAddress ?? null) as string | null,
       ownerEmail: (d.ownerEmail ?? d.OwnerEmail ?? null) as string | null,
+      note: (
+        d.note ?? d.Note ?? d.notes ?? d.Notes ?? d.bookingNote ?? d.BookingNote ?? d.description ?? d.Description ?? null
+      ) as string | null,
+      paymentProof: toAbs(
+        (d.paymentProof ?? d.PaymentProof ?? d.payment_proof ?? d.Payment_proof ?? null) as string | null
+      ),
       slots: Array.isArray(d.slots)
         ? d.slots.map((s: any) => ({
             date: String(s.date ?? s.Date ?? ''),

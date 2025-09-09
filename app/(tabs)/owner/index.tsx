@@ -57,7 +57,13 @@ export default function OwnerDashboardScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient colors={["#6bbe92", "#7ed08f"]} style={[styles.header, { paddingTop: topInset }]}> 
-        <Text style={styles.headerTitle}>Quản lý sân</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={styles.headerTitle}>Quản lý sân</Text>
+          <TouchableOpacity onPress={() => router.push('/owner/qr' as any)} style={{ paddingVertical: 6, paddingHorizontal: 10, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 8, flexDirection: 'row', alignItems: 'center' }}>
+            <Ionicons name="qr-code-outline" size={18} color="#fff" style={{ marginRight: 6 }} />
+            <Text style={{ color: '#fff', fontWeight: '600' }}>Quản lý ảnh thanh toán</Text>
+          </TouchableOpacity>
+        </View>
       </LinearGradient>
 
       <FlatList

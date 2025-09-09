@@ -77,6 +77,7 @@ export default function ProfileScreen() {
   const [profileName, setProfileName] = useState('');
   const [profileStory, setProfileStory] = useState('');
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
+  const [profilePhone, setProfilePhone] = useState('');
 
   // Edit form state
   const [editFullname, setEditFullname] = useState(profileName);
@@ -286,6 +287,7 @@ export default function ProfileScreen() {
           setProfileName(userData.fullname || '');
           setProfileStory(userData.story || '');
           setAvatarUri(userData.avatar || null);
+          setProfilePhone(userData.phone || '');
       // cache my user id for later comparisons (e.g., hide follow on own video)
       const uidRaw = (userData as any)?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
       const uidNum = typeof uidRaw === 'string' ? parseInt(uidRaw, 10) : uidRaw;
@@ -634,6 +636,12 @@ export default function ProfileScreen() {
             <Ionicons name="tennisball-outline" size={16} color="#2c5647" style={{ marginRight: 6 }} />
             <Text style={styles.bioText}>{profileStory}</Text>
           </View>
+          {profilePhone ? (
+            <View style={styles.metaRow}>
+              <Ionicons name="call-outline" size={14} color="#2c5647" style={{ marginRight: 6 }} />
+              <Text style={styles.metaText}>{profilePhone}</Text>
+            </View>
+          ) : null}
   
         </LinearGradient>
 
@@ -714,11 +722,19 @@ export default function ProfileScreen() {
                 const rawStatus = String(b.status || '');
                 const s = rawStatus.toLowerCase();
                 const normalizedUpper = rawStatus.replace(/\s+/g, '_').toUpperCase();
-                const isConfirmed = s.includes('xác nhận') || s.includes('confirmed') || s.includes('success');
                 const isPending = s.includes('chờ') || s.includes('pending') || normalizedUpper === 'PENDING';
-                const statusBg = isConfirmed ? '#e6f5ee' : isPending ? '#fff4e5' : '#eef1f4';
-                const statusColor = isConfirmed ? '#2ca06f' : isPending ? '#e6a23c' : '#6a6a6a';
-                const statusLabel = normalizedUpper === 'PENDING' ? 'Đang chờ xác nhận' : (b.status || 'Trạng thái');
+                const isConfirmed = s.includes('xác nhận') || s.includes('confirmed') || normalizedUpper === 'CONFIRMED' || normalizedUpper === 'CONFIRMER' || normalizedUpper === 'CONFIRM';
+                const isRejected = s.includes('từ chối') || s.includes('rejected') || normalizedUpper === 'REJECTED';
+                // Colors: PENDING = yellow, CONFIRMER/CONFIRMED = green, REJECTED = red
+                const statusBg = isRejected ? '#fde8e8' : isConfirmed ? '#e6f5ee' : isPending ? '#fff4e5' : '#eef1f4';
+                const statusColor = isRejected ? '#d64545' : isConfirmed ? '#2ca06f' : isPending ? '#e6a23c' : '#6a6a6a';
+                const statusLabel = normalizedUpper === 'PENDING'
+                  ? 'Đang chờ xác nhận'
+                  : (normalizedUpper === 'CONFIRMER' || normalizedUpper === 'CONFIRMED')
+                    ? 'Đã xác nhận'
+                    : (normalizedUpper === 'REJECTED')
+                      ? 'Đã từ chối'
+                      : (b.status || 'Trạng thái');
 
                 // Format price to VND string, e.g., 320.000đ
                 const priceText = (() => {

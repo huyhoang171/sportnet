@@ -1,5 +1,5 @@
 import axios from 'axios';
-import {API_BASE_URL} from './api.service'
+import { API_BASE_URL } from './api.service';
 // --- CẤU HÌNH QUAN TRỌNG ---
 
 // THAY ĐỔI ĐỊA CHỈ NÀY CHO PHÙ HỢP VỚI MÁY CỦA BẠN
@@ -34,6 +34,58 @@ export const getSportFields = () => {
  */
 export const getAvailability = (sportFieldId: number, date: string) => {
   return apiClient.get(`/booking/availability?sportFieldId=${sportFieldId}&date=${date}`);
+};
+
+// --- BOOKING QR PAYMENT LOOKUP APIS ---
+// Helper to convert possibly-relative URL to absolute using API_BASE_URL
+const toAbsoluteUrl = (u?: string | null): string | null => {
+  if (!u || typeof u !== 'string') return null;
+  const trimmedBase = API_BASE_URL.replace(/\/$/, '');
+  if (u.startsWith('http://') || u.startsWith('https://')) return u;
+  const path = u.startsWith('/') ? u : `/${u}`;
+  return `${trimmedBase}${path}`;
+};
+
+// Try to extract a QR URL from various server shapes
+const extractQrUrl = (data: any): string | null => {
+  if (!data) return null;
+  // common shapes: { success, qrUrl }, { data: { qrUrl } }, { qr_payment }, string
+  const candidate =
+    data.qrUrl ??
+    data.qrurl ??
+    data.qr_payment ??
+    data.qr ??
+    data?.data?.qrUrl ??
+    data?.data?.qr_payment ??
+    (typeof data === 'string' ? data : null);
+  return toAbsoluteUrl(candidate ?? null);
+};
+
+export const getOwnerQrPayment = async (ownerId: number): Promise<string | null> => {
+  try {
+    const res = await apiClient.get('/booking/qr-payment', { params: { ownerId } });
+    return extractQrUrl(res.data);
+  } catch (e) {
+    return null;
+  }
+};
+
+export const getQrByField = async (fieldId: number): Promise<string | null> => {
+  try {
+    const res = await apiClient.get(`/booking/qr-by-field/${fieldId}`);
+    return extractQrUrl(res.data);
+  } catch (e) {
+    return null;
+  }
+};
+
+export const getQrByCourt = async (courtId: number): Promise<string | null> => {
+  try {
+    const res = await apiClient.get(`/booking/qr-by-court/${courtId}`);
+    return extractQrUrl(res.data);
+  } catch (e) {
+    return null;
+  }
 };
 
 /**
