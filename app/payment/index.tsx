@@ -1,15 +1,15 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, TouchableOpacity, ScrollView, StatusBar, Image, Alert, TextInput } from 'react-native';
 import { Ionicons as Icon } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Image, Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import { useUser } from '../../context/UserContext';
-import { createBookingWithProof } from '../../services/api'; // 1. IMPORT API MỚI
-import axios from 'axios';
+import { createBookingWithProof, getQrByCourt, getQrByField } from '../../services/api'; // Import booking APIs
 
-// Giả sử bạn có ảnh QR code trong assets
+// Placeholder QR image if remote not available
 const QR_CODE_IMAGE = require('../../assets/images/QR.jpg'); 
 
 export default function PaymentScreen() {
@@ -20,6 +20,7 @@ export default function PaymentScreen() {
     const [phone, setPhone] = useState<string | null>(null);
     const [paymentProof, setPaymentProof] = useState<string | null>(null);
     const [status, requestPermission] = MediaLibrary.usePermissions();
+    const [qrUrl, setQrUrl] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false); // 2. THÊM STATE LOADING
     const [note, setNote] = useState(''); // State for note
 
@@ -28,8 +29,33 @@ export default function PaymentScreen() {
     const venueAddress = params.venueAddress as string;
     const totalPrice = parseFloat(params.totalPrice as string);
     const selectedDateString = params.selectedDateString as string; // Nhận ngày đã chọn
+    const fieldIdParam = params.fieldId as string | undefined;
     type Slot = { courtId: number; time: string }; // courtId nên là number
     const selectedSlots: Slot[] = JSON.parse(params.selectedSlots as string);
+
+    // Fetch venue/court QR image: prefer most specific court -> fallback to field
+    useEffect(() => {
+        const fetchQr = async () => {
+            try {
+                // Try by the first selected court (they belong to same field)
+                const firstCourtId = selectedSlots?.[0]?.courtId;
+                if (firstCourtId) {
+                    const byCourt = await getQrByCourt(Number(firstCourtId));
+                    if (byCourt) { setQrUrl(byCourt); return; }
+                }
+                // Fallback: by fieldId if provided
+                if (fieldIdParam) {
+                    const byField = await getQrByField(Number(fieldIdParam));
+                    if (byField) { setQrUrl(byField); return; }
+                }
+                setQrUrl(null);
+            } catch (e) {
+                setQrUrl(null);
+            }
+        };
+        fetchQr();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     // Hàm chọn ảnh bằng chứng thanh toán
     const pickImage = async () => {
@@ -152,7 +178,7 @@ export default function PaymentScreen() {
             <Stack.Screen options={{ headerShown: false }} />
             <StatusBar barStyle="dark-content" />
 
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0 }]}>
                 <TouchableOpacity onPress={() => router.back()}><Icon name="arrow-back" size={24} color="#333" /></TouchableOpacity>
                 <Text style={styles.headerTitle}>Xác nhận & Thanh toán</Text>
                 <View style={{ width: 24 }} />
@@ -185,7 +211,11 @@ export default function PaymentScreen() {
                     <Text style={styles.sectionTitle}>Quét mã để thanh toán</Text>
                     <View style={styles.qrContainer}>
                         <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 1 }}>
-                            <Image source={QR_CODE_IMAGE} style={styles.qrImage} />
+                            {qrUrl ? (
+                                <Image source={{ uri: qrUrl }} style={styles.qrImage} />
+                            ) : (
+                                <Image source={QR_CODE_IMAGE} style={styles.qrImage} />
+                            )}
                         </ViewShot>
                         <TouchableOpacity style={styles.downloadButton} onPress={saveQrCode}>
                             <Icon name="download-outline" size={18} color="#6BBE92" />

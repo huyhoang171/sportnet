@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export default function BookingDetailScreen() {
   const router = useRouter();
@@ -15,6 +15,7 @@ export default function BookingDetailScreen() {
 
   const [userName, setUserName] = useState<string>('');
   const [userEmail, setUserEmail] = useState<string>('');
+  const [userPhone, setUserPhone] = useState<string>('');
 
   const load = useCallback(async () => {
     try {
@@ -24,6 +25,7 @@ export default function BookingDetailScreen() {
       const uid = typeof uidRaw === 'string' ? parseInt(uidRaw, 10) : uidRaw;
       setUserName((userData as any)?.fullname || (userData as any)?.User_name || '');
       setUserEmail((userData as any)?.email || (userData as any)?.Email || '');
+  setUserPhone((userData as any)?.phone || (userData as any)?.Phone || '');
       if (!uid || isNaN(uid) || !bookingId) {
         setDetail(null);
         return;
@@ -110,6 +112,7 @@ export default function BookingDetailScreen() {
             <View style={{ marginTop: 8 }} />
             <InfoRow label="Tên khách" value={userName || '—'} />
             <InfoRow label="Email" value={userEmail || '—'} />
+            <InfoRow label="Số điện thoại" value={userPhone || '—'} />
           </View>
 
           {/* Booking info */}
@@ -125,6 +128,10 @@ export default function BookingDetailScreen() {
             <InfoRow label="Tên sân" value={detail.fieldName || '—'} />
             <InfoRow label="Địa chỉ" value={detail.fieldAddress || '—'} multiline />
             <InfoRow label="Liên hệ" value={detail.ownerEmail || '—'} />
+            {/* Note */}
+            {detail.note ? (
+              <InfoRow label="Ghi chú" value={detail.note} multiline />
+            ) : null}
             {/* Court names per slot with times, formatted as two columns; label placed above */}
             <View style={{ marginTop: 6 }}>
               <Text style={styles.infoLabel}>Sơ đồ</Text>
@@ -154,6 +161,20 @@ export default function BookingDetailScreen() {
             <InfoRow label="Tổng giờ" value={`${detail.totalHours || 0} giờ`} />
             <InfoRow label="Tổng tiền" value={formatVnd(detail.totalPrice)} strong />
             <InfoRow label="Trạng thái thanh toán" value={paidMeta.label} valueColor={paidMeta.color} />
+            {detail.paymentProof ? (
+              <View style={{ marginTop: 10 }}>
+                <Text style={styles.infoLabel}>Bằng chứng thanh toán</Text>
+                <Image
+                  source={{ uri: detail.paymentProof }}
+                  style={{ width: '100%', height: 240, borderRadius: 8, marginTop: 6 }}
+                  resizeMode="contain"
+                  onError={(e) => {
+                    console.warn('[PaymentProof][Profile] failed to load:', detail.paymentProof, e?.nativeEvent?.error);
+                  }}
+                />
+                
+              </View>
+            ) : null}
           </View>
 
           <TouchableOpacity

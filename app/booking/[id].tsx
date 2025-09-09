@@ -1,9 +1,9 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator } from 'react-native';
 import { Ionicons as Icon } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
-import { format, addDays, isSameDay, getDay } from 'date-fns';
+import { addDays, format, getDay, isSameDay } from 'date-fns';
 import { vi } from 'date-fns/locale';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { getAvailability } from '../../services/api'; // Import API service
 
 // --- DỮ LIỆU CỨNG CÒN LẠI ---
@@ -226,6 +226,7 @@ export default function DirectBookingScreen() {
                         params: { 
                           venueName: venue.name,
                           venueAddress: venue.address,
+                          fieldId: String(venue.id),
                           totalPrice: totalPrice,
                           selectedSlots: JSON.stringify(selectedSlots),
                           selectedDateString: format(selectedDate, 'yyyy-MM-dd'), // Gửi ngày đã chọn

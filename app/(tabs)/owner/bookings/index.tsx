@@ -6,12 +6,12 @@ import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Platform, RefreshControl, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-const statusLabel = (s: string) => {
-  const x = s?.toUpperCase?.() ?? s;
-  if (x === 'PENDING') return 'Đang chờ xác nhận';
-  if (x === 'CONFIRMED') return 'Đã thanh toán';
-  if (x === 'REJECTED') return 'Đã hủy';
-  return s || '';
+const resolveStatus = (s: string) => {
+  const upper = (s || '').replace(/\s+/g, '_').toUpperCase();
+  if (upper === 'PENDING') return { label: 'Đang chờ xác nhận', bg: '#fff4e5', color: '#e6a23c' } as const; // yellow
+  if (upper === 'CONFIRMER' || upper === 'CONFIRMED') return { label: 'Đã xác nhận', bg: '#e6f5ee', color: '#2ca06f' } as const; // green
+  if (upper === 'REJECTED') return { label: 'Đã từ chối', bg: '#fde8e8', color: '#d64545' } as const; // red
+  return { label: s || 'Trạng thái', bg: '#eef1f4', color: '#6a6a6a' } as const;
 };
 
 export default function OwnerBookingsScreen() {
@@ -79,7 +79,11 @@ export default function OwnerBookingsScreen() {
               <Text style={styles.sub}>Mã: #{item.id} • {item.date}</Text>
               <Text style={[styles.sub, { marginTop: 2 }]}>Tổng tiền: {new Intl.NumberFormat('vi-VN').format(item.totalPrice)}₫</Text>
             </View>
-            <View style={styles.pill}><Text style={styles.pillText}>{statusLabel(item.status)}</Text></View>
+            {(() => { const m = resolveStatus(item.status); return (
+              <View style={[styles.pill, { backgroundColor: m.bg }]}>
+                <Text style={[styles.pillText, { color: m.color }]}>{m.label}</Text>
+              </View>
+            ); })()}
           </TouchableOpacity>
         )}
         ListEmptyComponent={!loading ? (
@@ -109,6 +113,6 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 16, fontWeight: '700', color: '#111' },
   sub: { marginTop: 4, fontSize: 13, color: '#666' },
-  pill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: '#e8f5ea' },
-  pillText: { color: '#2e7d32', fontSize: 12, fontWeight: '700' },
+  pill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  pillText: { fontSize: 12, fontWeight: '700' },
 });
