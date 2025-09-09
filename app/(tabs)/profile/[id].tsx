@@ -42,7 +42,7 @@ export default function BookingDetailScreen() {
   const statusMeta = useMemo(() => {
     const raw = detail?.status || '';
     const upper = raw.replace(/\s+/g, '_').toUpperCase();
-    if (upper === 'PENDING_PAYMENT' || raw.toLowerCase().includes('pending') || raw.toLowerCase().includes('chờ')) {
+    if (upper === 'PENDING' || raw.toLowerCase().includes('pending') || raw.toLowerCase().includes('chờ')) {
       return { label: 'Đang chờ xác nhận', color: '#e6a23c', bg: 'rgba(230,162,60,0.12)', dot: '#e6a23c' };
     }
     return { label: raw && raw.trim() ? 'Đã xác nhận' : 'Trạng thái', color: '#2ca06f', bg: 'rgba(44,160,111,0.12)', dot: '#2ca06f' };
@@ -56,7 +56,7 @@ export default function BookingDetailScreen() {
     if (s.includes('paid') || s.includes('success') || s.includes('đã thanh toán')) {
       return { label: 'Đã thanh toán', color: '#2ca06f' };
     }
-    if (upper === 'PENDING_PAYMENT' || s.includes('chờ')) {
+    if (upper === 'PENDING' || s.includes('chờ')) {
       return { label: 'Chưa thanh toán', color: '#e6a23c' };
     }
     return { label: 'Trạng thái không xác định', color: '#6a6a6a' };
