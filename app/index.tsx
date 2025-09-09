@@ -37,9 +37,7 @@ export default function App() {
   }
 
   // Redirect dựa trên trạng thái đăng nhập
-  if (isLoggedIn) {
-    return <Redirect href="/(tabs)/home" />;
-  } else {
-    return <Redirect href="/(auth)/login" />;
-  }
+  return (
+    isLoggedIn ? <Redirect href="/(tabs)/home" /> : <Redirect href="/(auth)/login" />
+  );
 }

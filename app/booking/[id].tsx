@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { StyleSheet, Text, View, SafeAreaView, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator } from 'react-native';
 import { Ionicons as Icon } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter, Stack, Link } from 'expo-router';
+import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { format, addDays, isSameDay, getDay } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { getAvailability } from '../../services/api'; // Import API service
@@ -37,32 +37,37 @@ export default function DirectBookingScreen() {
 
     // --- GỌI API LẤY LỊCH TRỐNG ---
     useEffect(() => {
-        const fetchAvailability = async () => {
-          setLoadingSlots(true);
-          try {
-            const dateString = format(selectedDate, 'yyyy-MM-dd');
-            const response = await getAvailability(venue.id, dateString);
-            
-            const formattedBookedSlots = response.data.reduce((acc: Record<string, string[]>, slot: any) => {
-              const time = format(new Date(slot.startTime), 'HH:mm');
-              if (!acc[slot.courtId]) acc[slot.courtId] = [];
-              acc[slot.courtId].push(time);
-              return acc;
-            }, {} as Record<string, string[]>);
-            setBookedSlots(formattedBookedSlots);
+            const fetchAvailability = async () => {
+                setLoadingSlots(true);
+                try {
+                    const dateString = format(selectedDate, 'yyyy-MM-dd');
+                    const response = await getAvailability(venue.id, dateString);
 
-          } catch (error) {
-            console.error("Lỗi khi lấy lịch trống:", error);
-            setBookedSlots({}); // Reset nếu có lỗi
-          } finally {
-            setLoadingSlots(false);
-          }
-        };
+                    const formattedBookedSlots = response.data.reduce((acc: Record<string, string[]>, slot: any) => {
+                        const utcTime = new Date(slot.startTime);
+                        const localTime = new Date(utcTime.getTime() + 7 * 60 * 60 * 1000); // Chuyển từ UTC sang GMT+7
+                        const time = format(localTime, 'HH:mm');
+                        if (!acc[slot.courtId]) acc[slot.courtId] = [];
+                        acc[slot.courtId].push(time);
+                        return acc;
+                    }, {} as Record<string, string[]>);
 
-        if (venue.id) {
+                    // Kiểm tra xem dữ liệu có đầy đủ không
+                    if (Object.keys(formattedBookedSlots).length === 0) {
+                        console.warn('Không có dữ liệu khung giờ đã đặt từ API.');
+                    }
+
+                    setBookedSlots(formattedBookedSlots);
+                } catch (error) {
+                    console.error("Lỗi khi lấy lịch trống:", error);
+                    setBookedSlots({}); // Reset nếu có lỗi
+                } finally {
+                    setLoadingSlots(false);
+                }
+            };
+
             fetchAvailability();
-        }
-    }, [selectedDate, venue.id]);
+        }, [selectedDate, venue.id]);
 
     // --- LOGIC TÍNH TOÁN ---
     const weekDates = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(new Date(), i)), []);
@@ -82,6 +87,12 @@ export default function DirectBookingScreen() {
 
     // --- HÀM XỬ LÝ SỰ KIỆN ---
     const handleSelectSlot = (courtId: number, time: string) => {
+        const isBooked = bookedSlots[courtId]?.includes(time);
+        if (isBooked) {
+            alert('Khung giờ này đã được đặt. Vui lòng chọn khung giờ khác.');
+            return;
+        }
+
         const slotIndex = selectedSlots.findIndex(s => s.courtId === courtId && s.time === time);
         if (slotIndex > -1) {
             setSelectedSlots(current => current.filter((_, index) => index !== slotIndex));
@@ -97,7 +108,7 @@ export default function DirectBookingScreen() {
 
     return (
         <SafeAreaView style={styles.container}>
-            <Stack.Screen options={{ headerShown: false }} />
+    ú        <Stack.Screen options={{ headerShown: false }} />
             <StatusBar barStyle="dark-content" />
             
             <View style={styles.header}>
@@ -205,26 +216,29 @@ export default function DirectBookingScreen() {
                         </ScrollView>
                     </View>
                 )}
-                <Link 
-                  href={{ 
-                    pathname: '/payment', 
-                    params: { 
-                      venueName: venue.name,
-                      venueAddress: venue.address,
-                      totalPrice: totalPrice,
-                      selectedSlots: JSON.stringify(selectedSlots),
-                      selectedDateString: format(selectedDate, 'yyyy-MM-dd'), // Gửi ngày đã chọn
-                    } 
-                  }} 
-                  asChild
+                <TouchableOpacity 
+                  style={[styles.checkoutButton, selectedSlots.length === 0 && styles.checkoutButtonDisabled]} 
+                  disabled={selectedSlots.length === 0}
+                  onPress={() => {
+                    if (selectedSlots.length > 0) {
+                      router.push({ 
+                        pathname: '/payment', 
+                        params: { 
+                          venueName: venue.name,
+                          venueAddress: venue.address,
+                          totalPrice: totalPrice,
+                          selectedSlots: JSON.stringify(selectedSlots),
+                          selectedDateString: format(selectedDate, 'yyyy-MM-dd'), // Gửi ngày đã chọn
+                        }
+                      });
+                    }
+                  }}
                 >
-                    <TouchableOpacity style={[styles.checkoutButton, selectedSlots.length === 0 && styles.checkoutButtonDisabled]} disabled={selectedSlots.length === 0}>
-                        <Icon name="card-outline" size={20} color={selectedSlots.length > 0 ? "#FFF" : "#A0A0A0"} />
-                        <Text style={[styles.checkoutButtonText, selectedSlots.length === 0 && styles.checkoutButtonTextDisabled]}>
-                            {selectedSlots.length > 0 ? 'Thanh toán ngay' : 'Chọn khung giờ để thanh toán'}
-                        </Text>
-                    </TouchableOpacity>
-                </Link>
+                    <Icon name="card-outline" size={20} color={selectedSlots.length > 0 ? "#FFF" : "#A0A0A0"} />
+                    <Text style={[styles.checkoutButtonText, selectedSlots.length === 0 && styles.checkoutButtonTextDisabled]}>
+                        {selectedSlots.length > 0 ? 'Thanh toán ngay' : 'Chọn khung giờ để thanh toán'}
+                    </Text>
+                </TouchableOpacity>
             </View>
         </SafeAreaView>
     );
