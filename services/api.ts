@@ -37,13 +37,48 @@ export const getAvailability = (sportFieldId: number, date: string) => {
 };
 
 /**
- * Tạo một lượt đặt sân mới.
- * @param data Dữ liệu booking từ frontend
- * @returns Thông tin booking đã được tạo thành công.
+ * @deprecated Use createBookingWithProof for payments screen. This function does not handle file uploads.
  */
 export const createBooking = (data: { userId: number; slots: { courtId: number; startTime: string }[] }) => {
-  // Endpoint này đã đúng từ trước
   return apiClient.post('/booking', data);
+};
+
+/**
+ * Tạo một lượt đặt sân mới KÈM THEO MINH CHỨNG THANH TOÁN.
+ * @param bookingData Dữ liệu đặt sân (userId, slots)
+ * @param paymentProofUri URI của tệp ảnh minh chứng
+ * @returns Thông tin booking đã được tạo thành công.
+ */
+export const createBookingWithProof = (
+  bookingData: { userId: number; slots: { courtId: number; startTime: string }[]; note?: string },
+  paymentProofUri: string,
+) => {
+  const formData = new FormData();
+
+  // 1. Thêm dữ liệu đặt sân vào FormData dưới dạng chuỗi JSON
+  // Backend sẽ cần parse chuỗi này
+  formData.append('createBookingDto', JSON.stringify(bookingData));
+
+  // 2. Thêm tệp ảnh vào FormData
+  const uriParts = paymentProofUri.split('/');
+  const fileName = uriParts[uriParts.length - 1];
+  
+  const file = {
+    uri: paymentProofUri,
+    name: fileName,
+    type: `image/${fileName.split('.').pop()}`,
+  };
+
+  // TypeScript có thể không nhận diện đúng kiểu của `file` trong append
+  // nên chúng ta ép kiểu nó thành `any`
+  formData.append('file', file as any);
+
+  // 3. Gửi request với header 'multipart/form-data'
+  return apiClient.post('/booking', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
 };
 
 
@@ -57,5 +92,4 @@ export const getBookingHistory = (userId: number) => {
     return apiClient.get(`/booking/history/${userId}`);
 };
 
-
-// LƯU Ý: Đã xóa MOCK_SPORT_FIELDS vì không cần thiết nữa.
+// LƯU Ý: Đã xóa các hàm upload không cần thiết và MOCK_SPORT_FIELDS.
