@@ -1,18 +1,32 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 import { HapticTab } from '@/components/HapticTab';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { TabRefreshProvider, useTabRefresh } from '@/contexts/TabRefreshContext';
 import { useColorScheme } from '@/hooks/useColorScheme';
+import { cacheService } from '@/services/cache.service';
 import { LinearGradient } from 'expo-linear-gradient';
 
 function TabLayoutContent() {
   const colorScheme = useColorScheme();
   const { primaryColor } = useAppTheme();
   const { homeTabRefreshRef } = useTabRefresh();
+  const [isOwner, setIsOwner] = useState(false);
+
+  useEffect(() => {
+    let unsub: (() => void) | undefined;
+    (async () => {
+      const u = await cacheService.getUserData();
+      setIsOwner(((u as any)?.Role || u?.role) === 'OWNER');
+      unsub = cacheService.addUserChangeListener((user) => {
+        setIsOwner(((user as any)?.Role || user?.role) === 'OWNER');
+      });
+    })();
+    return () => { if (unsub) unsub(); };
+  }, []);
 
   const gradient = useMemo(() => {
     switch (primaryColor) {
@@ -146,6 +160,52 @@ function TabLayoutContent() {
           tabBarIcon: () => null,
           href: null,
         }}
+      />
+      <Tabs.Screen
+        name="owner/index"
+        options={{
+          // Hide when not OWNER; show when OWNER
+          href: isOwner ? undefined : null,
+          title: isOwner ? 'Quản lý' : '',
+          tabBarIcon: isOwner
+            ? ({ color }) => (
+                <Ionicons size={28} name="construct-outline" color={color} />
+              )
+            : () => null,
+        }}
+      />
+      {/* Hide owner sub-pages from TabBar */}
+      <Tabs.Screen
+        name="owner/fields/index"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
+      />
+      <Tabs.Screen
+        name="owner/fields/new"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
+      />
+      <Tabs.Screen
+        name="owner/fields/[id]"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
+      />
+      <Tabs.Screen
+        name="owner/bookings/index"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
+      />
+      <Tabs.Screen
+        name="owner/bookings/[id]"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
+      />
+      <Tabs.Screen
+        name="owner/courts/index"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
+      />
+      <Tabs.Screen
+        name="owner/courts/new"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
+      />
+      <Tabs.Screen
+        name="owner/courts/[id]"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
       />
     </Tabs>
   );
