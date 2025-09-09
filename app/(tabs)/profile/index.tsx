@@ -715,10 +715,10 @@ export default function ProfileScreen() {
                 const s = rawStatus.toLowerCase();
                 const normalizedUpper = rawStatus.replace(/\s+/g, '_').toUpperCase();
                 const isConfirmed = s.includes('xác nhận') || s.includes('confirmed') || s.includes('success');
-                const isPending = s.includes('chờ') || s.includes('pending') || normalizedUpper === 'PENDING_PAYMENT';
+                const isPending = s.includes('chờ') || s.includes('pending') || normalizedUpper === 'PENDING';
                 const statusBg = isConfirmed ? '#e6f5ee' : isPending ? '#fff4e5' : '#eef1f4';
                 const statusColor = isConfirmed ? '#2ca06f' : isPending ? '#e6a23c' : '#6a6a6a';
-                const statusLabel = normalizedUpper === 'PENDING_PAYMENT' ? 'Đang chờ xác nhận' : (b.status || 'Trạng thái');
+                const statusLabel = normalizedUpper === 'PENDING' ? 'Đang chờ xác nhận' : (b.status || 'Trạng thái');
 
                 // Format price to VND string, e.g., 320.000đ
                 const priceText = (() => {
@@ -730,7 +730,7 @@ export default function ProfileScreen() {
                 })();
 
                 return (
-                  <TouchableOpacity key={String(b.id)} style={styles.bookingCard} activeOpacity={0.9} onPress={() => router.push({ pathname: '/(tabs)/profile/[id]', params: { id: String(b.id) } })}>
+                  <TouchableOpacity key={String(b.id)} style={styles.bookingCard} activeOpacity={0.9} onPress={() => router.push({ pathname: '/profile/[id]', params: { id: String(b.id) } })}>
                     <View style={styles.bookingLeft}>
                       <View style={styles.bookingIconCircle}>
                         <Ionicons name="tennisball-outline" size={18} color="#2ca06f" />
