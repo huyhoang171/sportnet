@@ -457,7 +457,7 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
   };
 
   const tabs = useMemo(() => ([
-    { key: 'activity', label: 'Hoạt động', icon: 'pulse-outline' },
+    { key: 'activity', label: 'Bài viết', icon: 'pulse-outline' },
     { key: 'video', label: 'Video', icon: 'play-circle-outline' },
   ]), []);
 

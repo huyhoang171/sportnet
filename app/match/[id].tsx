@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Dimensions, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import matchDetailData from '../../data/matchDetailData.json';
+import scheduleData from '../../data/scheduleData.json';
 
 const PAGE_WIDTH = Dimensions.get('window').width - 32;
 const SANS_SERIF = Platform.OS === 'ios' ? 'Inter' : 'Roboto';
@@ -19,12 +20,51 @@ function PlaceholderLogo({ label }: { label: string }) {
 export default function MatchDetail() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  // try parse data param
+  // try parse data param and id
   const raw = (params.data as string) ?? null;
-  let match: any = null;
-  try { match = raw ? JSON.parse(String(raw)) : null; } catch (e) { match = null; }
+  const idParam = (params.id as string) ?? null;
+  let matchFromRoute: any = null;
+  try { matchFromRoute = raw ? JSON.parse(String(raw)) : null; } catch (e) { matchFromRoute = null; }
 
-  const data = { ...matchDetailData, ...match };
+  // Resolve detail by id (prefer explicit id param), fall back to route-provided object
+  const detailId = idParam || matchFromRoute?.id || matchFromRoute?.matchId || null;
+  let detailById = detailId ? (matchDetailData as any)[detailId] : null;
+
+  // If not present in matchDetailData, try to find minimal info from scheduleData
+  if (!detailById && detailId) {
+    for (const group of (scheduleData as any).MATCHES || []) {
+      const found = (group.matches || []).find((m: any) => m.id === detailId);
+      if (found) {
+        detailById = {
+          league: found.league || group.type || (matchDetailData as any)._default.league,
+          round: "-",
+          dateLabel: `${group.date} | ${found.time || ''}`,
+          stadium: found.stadium || group.stadium || "-",
+          home: found.home || { name: 'Home', logo: '' },
+          away: found.away || { name: 'Away', logo: '' },
+          score: found.score || 'VS',
+          status: found.status || (matchDetailData as any)._default.status,
+          channel: found.channel || '',
+          liveUpdates: [],
+          referee: '-',
+          weather: '-',
+          attendance: '-',
+          stadiumInfo: found.stadium || '-',
+          stats: { possession: '-', shotsOnTarget: '-' },
+          events: [],
+          lineups: { home: [], away: [] },
+          comments: [],
+        };
+        break;
+      }
+    }
+  }
+
+  const data = {
+    ...(matchDetailData as any)._default,
+    ...(detailById || {}),
+    ...(matchFromRoute || {}),
+  };
 
   const [tab, setTab] = useState<'overview'|'stats'|'events'|'lineups'|'comments'>('overview');
   const scrollRef = useRef<ScrollView | null>(null);
