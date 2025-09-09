@@ -45,7 +45,7 @@ export default function DirectBookingScreen() {
 
                     const formattedBookedSlots = response.data.reduce((acc: Record<string, string[]>, slot: any) => {
                         const utcTime = new Date(slot.startTime);
-                        const localTime = new Date(utcTime.getTime() + 7 * 60 * 60 * 1000); // Chuyển từ UTC sang GMT+7
+                        const localTime = new Date(utcTime.getTime() - 7 * 60 * 60 * 1000); // Chuyển từ UTC sang GMT+7
                         const time = format(localTime, 'HH:mm');
                         if (!acc[slot.courtId]) acc[slot.courtId] = [];
                         acc[slot.courtId].push(time);
