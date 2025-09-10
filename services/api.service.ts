@@ -4,7 +4,8 @@ import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý asse
 import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
-export const API_BASE_URL = 'http://192.168.111.12:3000'; // For Android emulator
+export const API_BASE_URL = 'http://10.149.204.33:3000'; // For Android emulator
+
 
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
@@ -1811,6 +1812,8 @@ export interface BookingDetail {
   fieldName: string | null;
   fieldAddress: string | null;
   ownerEmail: string | null;
+  bookedBy?: string | null;
+  bookedEmail?: string | null;
   slots: BookingSlotItem[];
   totalHours: number;
   totalPrice: number;
@@ -1835,6 +1838,267 @@ export const getBookingsByUser = async (userId: number): Promise<BookingSummary[
   } catch (error) {
     console.error('❌ [API] getBookingsByUser error:', error);
     return [];
+  }
+};
+
+// ===== OWNER MANAGEMENT API =====
+export interface OwnerField {
+  id: number;
+  name: string;
+  address?: string | null;
+}
+
+export interface OwnerBookingSummary {
+  id: number;
+  date: string; // formatted
+  status: string;
+  totalPrice: number;
+  fieldName?: string | null;
+}
+
+export const getOwnerFields = async (ownerId: number): Promise<OwnerField[]> => {
+  try {
+    const res = await api.get('/owner/fields', { params: { ownerId } });
+    const raw = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
+    return raw.map((f: any) => ({
+      id: Number(f.id ?? f.Id ?? 0),
+      name: String(f.name ?? f.Name ?? ''),
+      address: (f.address ?? f.Address ?? null) as string | null,
+    }));
+  } catch (e) {
+    console.error('❌ [API] getOwnerFields error:', e);
+    return [];
+  }
+};
+
+export const getOwnerBookings = async (ownerId: number): Promise<OwnerBookingSummary[]> => {
+  try {
+    const res = await api.get('/owner/bookings', { params: { ownerId } });
+    const raw = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
+    return raw.map((b: any) => ({
+      id: Number(b.id ?? b.Id ?? b.bookingId ?? b.BookingId ?? 0),
+      // Try multiple common variants for date/time fields
+      date: String(
+        b.date ?? b.Date ?? b.bookingDate ?? b.BookingDate ??
+        b.dateText ?? b.DateText ?? b.datetime ?? b.DateTime ??
+        b.createdAt ?? b.CreateAt ?? b.createAt ?? b.created_at ?? ''
+      ),
+      status: String(b.status ?? b.Status ?? b.paymentStatus ?? b.PaymentStatus ?? ''),
+      totalPrice: Number(
+        b.totalPrice ?? b.TotalPrice ?? b.total_price ?? b.Total_price ??
+        b.amount ?? b.Amount ?? b.total ?? b.Total ?? 0
+      ),
+      // Field name may come nested via field or court.field
+      fieldName: (
+        b.fieldName ?? b.FieldName ??
+        b.field?.name ?? b.Field?.Name ??
+        b.court?.field?.name ?? b.Court?.Field?.Name ??
+        null
+      ) as string | null,
+    }));
+  } catch (e) {
+    console.error('❌ [API] getOwnerBookings error:', e);
+    return [];
+  }
+};
+
+export interface OwnerCourt {
+  id: number;
+  name: string;
+  code?: string | null;
+  fieldId: number;
+  fieldName?: string | null;
+}
+
+// Owner Fields CRUD
+export const createOwnerField = async (ownerId: number, payload: { name: string; address?: string }): Promise<OwnerField | null> => {
+  try {
+    const res = await api.post('/owner/fields', { ownerId, ...payload });
+    const d = res.data?.data ?? res.data;
+    return d ? { id: Number(d.id ?? d.Id ?? 0), name: String(d.name ?? d.Name ?? ''), address: (d.address ?? d.Address ?? null) } : null;
+  } catch (e) {
+    console.error('❌ [API] createOwnerField error:', e);
+    return null;
+  }
+};
+
+export const updateOwnerField = async (fieldId: number, payload: { name?: string; address?: string }): Promise<boolean> => {
+  try {
+    const res = await api.put(`/owner/fields/${fieldId}`, payload);
+    return !!(res.data?.success ?? true);
+  } catch (e) {
+    console.error('❌ [API] updateOwnerField error:', e);
+    return false;
+  }
+};
+
+export const deleteOwnerField = async (fieldId: number): Promise<boolean> => {
+  try {
+    const res = await api.delete(`/owner/fields/${fieldId}`);
+    return !!(res.data?.success ?? true);
+  } catch (e) {
+    console.error('❌ [API] deleteOwnerField error:', e);
+    return false;
+  }
+};
+
+// Owner Courts CRUD
+export const getOwnerCourts = async (ownerId: number, fieldId?: number): Promise<OwnerCourt[]> => {
+  try {
+    const res = await api.get('/owner/courts', { params: { ownerId, fieldId } });
+    const raw = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
+    return raw.map((c: any) => ({
+      id: Number(c.id ?? c.Id ?? 0),
+      name: String(c.name ?? c.Name ?? ''),
+      code: (c.code ?? c.Code ?? null) as string | null,
+      fieldId: Number(c.fieldId ?? c.FieldId ?? c.field_id ?? 0),
+      fieldName: (c.fieldName ?? c.FieldName ?? c.field?.name ?? null) as string | null,
+    }));
+  } catch (e) {
+    console.error('❌ [API] getOwnerCourts error:', e);
+    return [];
+  }
+};
+
+export const createOwnerCourt = async (payload: { ownerId: number; fieldId: number; name: string; code?: string }): Promise<OwnerCourt | null> => {
+  try {
+    const res = await api.post('/owner/courts', payload);
+    const d = res.data?.data ?? res.data;
+    return d ? {
+      id: Number(d.id ?? d.Id ?? 0),
+      name: String(d.name ?? d.Name ?? ''),
+      code: (d.code ?? d.Code ?? null),
+      fieldId: Number(d.fieldId ?? d.FieldId ?? d.field_id ?? 0),
+      fieldName: (d.fieldName ?? d.FieldName ?? d.field?.name ?? null),
+    } : null;
+  } catch (e) {
+    console.error('❌ [API] createOwnerCourt error:', e);
+    return null;
+  }
+};
+
+export const updateOwnerCourt = async (courtId: number, payload: { name?: string; code?: string; fieldId?: number }): Promise<boolean> => {
+  try {
+    const res = await api.put(`/owner/courts/${courtId}`, payload);
+    return !!(res.data?.success ?? true);
+  } catch (e) {
+    console.error('❌ [API] updateOwnerCourt error:', e);
+    return false;
+  }
+};
+
+export const deleteOwnerCourt = async (courtId: number): Promise<boolean> => {
+  try {
+    const res = await api.delete(`/owner/courts/${courtId}`);
+    return !!(res.data?.success ?? true);
+  } catch (e) {
+    console.error('❌ [API] deleteOwnerCourt error:', e);
+    return false;
+  }
+};
+
+// Owner Booking updates
+export const updateOwnerBookingStatus = async (
+  bookingId: number,
+  status: string,
+  ownerId?: number
+): Promise<boolean> => {
+  try {
+    const mapped = (() => {
+      const up = (status || '').toUpperCase();
+      if (up === 'PENDING' || up === 'PENDING') return 'PENDING';
+      if (up === 'CONFIRMED') return 'CONFIRMED';
+      if (up === 'REJECTED' || up === 'REJECTED') return 'REJECTED';
+      return status;
+    })();
+    const body: any = { status: mapped };
+    if (typeof ownerId === 'number' && Number.isFinite(ownerId)) body.ownerId = ownerId;
+  const res = await api.patch(
+      `/owner/bookings/${bookingId}/status`,
+      body,
+      ownerId ? { params: { ownerId } } : undefined as any
+    );
+  // If HTTP status is 2xx, consider it success
+  if (res.status >= 200 && res.status < 300) return true;
+    // Accept boolean, { success: true }, or an updated booking object
+    const data = res.data;
+    if (data === true) return true;
+    if (data && typeof data === 'object') {
+      // booking update commonly returns updated entity with id/status
+      const hasId = 'id' in data || 'Id' in data;
+      const hasStatus = 'status' in data || 'Status' in data;
+      if (hasId || hasStatus) return true;
+      if ('success' in data) return !!data.success;
+    }
+    return false;
+  } catch (e) {
+    console.error('❌ [API] updateOwnerBookingStatus error:', e);
+    return false;
+  }
+};
+
+// Get detailed booking info for an owner by bookingId
+export const getOwnerBookingDetail = async (
+  bookingId: number,
+  ownerId?: number
+): Promise<BookingDetail | null> => {
+  try {
+    const response = await api.get(`/owner/bookings/${bookingId}`, ownerId ? { params: { ownerId } } : undefined as any);
+    const d = response.data?.data ?? response.data;
+    if (!d) return null;
+
+    const normalized: BookingDetail = {
+      status: String(d.status ?? d.Status ?? ''),
+      bookingId: Number(d.bookingId ?? d.Id ?? d.id ?? bookingId),
+      fieldName: (
+        d.fieldName ?? d.FieldName ?? d.field?.name ?? d.Field?.Name ?? d.sportfield?.name ?? d.sportField?.name ?? d.SportField?.Name ?? null
+      ) as string | null,
+      fieldAddress: (
+        d.fieldAddress ?? d.FieldAddress ?? d.field?.address ?? d.Field?.Address ?? d.sportfield?.address ?? d.sportField?.address ?? d.SportField?.Address ?? null
+      ) as string | null,
+      ownerEmail: (
+        d.ownerEmail ?? d.OwnerEmail ?? d.owner?.email ?? d.Owner?.Email ?? d.contactEmail ?? d.ContactEmail ?? null
+      ) as string | null,
+      // Try common variants for the person who booked (name)
+      bookedBy: (
+        d.bookedBy ?? d.BookedBy ??
+        d.bookerName ?? d.BookerName ??
+        d.customerName ?? d.CustomerName ?? d.customer_name ?? d.Customer_name ??
+        d.userFullname ?? d.user_fullname ??
+        d.Fullname ?? d.fullname ??
+        d.user?.Fullname ?? d.user?.User_name ?? d.user_name ?? d.username ??
+        d.account?.Fullname ?? d.Account?.Fullname ?? d.account?.User_name ??
+        d.customer?.Fullname ?? d.customer?.Name ?? d.customer?.User_name ??
+        null
+      ) as string | null,
+      // Try common variants for the person who booked (email)
+      bookedEmail: (
+        d.bookedEmail ?? d.BookedEmail ??
+        d.bookerEmail ?? d.BookerEmail ??
+        d.customerEmail ?? d.CustomerEmail ??
+        d.Email ?? d.email ??
+        d.user?.Email ?? d.account?.Email ?? d.customer?.Email ??
+        null
+      ) as string | null,
+      slots: Array.isArray(d.slots ?? d.Slots ?? d.details ?? d.bookingDetails)
+        ? (d.slots ?? d.Slots ?? d.details ?? d.bookingDetails).map((s: any) => ({
+            date: String(
+              s.date ?? s.Date ??
+              // derive date from start time if not provided
+              ((s.startTime ?? s.StartTime) ? new Date(s.startTime ?? s.StartTime).toISOString().slice(0,10) : (d.date ?? d.Date ?? ''))
+            ),
+            startTime: String(s.startTime ?? s.StartTime ?? s.start_time ?? ''),
+            endTime: String(s.endTime ?? s.EndTime ?? s.end_time ?? ''),
+            courtName: (s.courtName ?? s.CourtName ?? s.court_name ?? (s.court ? s.court.name : undefined) ?? null) as string | null,
+          }))
+        : [],
+      totalHours: Number(d.totalHours ?? d.TotalHours ?? d.total_hours ?? 0),
+      totalPrice: Number(d.totalPrice ?? d.TotalPrice ?? d.amount ?? d.total ?? 0),
+    };
+    return normalized;
+  } catch (e) {
+    console.error('❌ [API] getOwnerBookingDetail error:', e);
+    return null;
   }
 };
 

@@ -23,6 +23,10 @@ export default function PaymentScreen() {
     const [isSubmitting, setIsSubmitting] = useState(false); // 2. THÊM STATE LOADING
     const [note, setNote] = useState(''); // State for note
 
+    // Thêm state để lưu thông tin ngân hàng và mã ngân hàng
+    const [bank, setBank] = useState('BIDV'); // Giá trị mặc định là BIDV
+    const [code, setCode] = useState('5602000488'); // Giá trị mặc định là 5602000488
+
     // Xử lý dữ liệu nhận được
     const venueName = params.venueName as string;
     const venueAddress = params.venueAddress as string;
@@ -147,6 +151,25 @@ export default function PaymentScreen() {
         fetchPhone();
     }, [user]);
 
+    // Lấy thông tin ngân hàng và mã ngân hàng
+    useEffect(() => {
+        const fetchAccountInfo = async () => {
+            try {
+                const response = await axios.get('/account'); // Gọi API để lấy thông tin ngân hàng và mã ngân hàng
+                if (response.data.success) {
+                    setBank(response.data.bank || 'BIDV'); // Nếu không có giá trị, dùng giá trị mặc định
+                    setCode(response.data.code || '5602000488');
+                } else {
+                    console.error('Không thể lấy thông tin tài khoản:', response.data.message);
+                }
+            } catch (error) {
+                console.error('Lỗi khi lấy thông tin tài khoản:', error);
+            }
+        };
+
+        fetchAccountInfo();
+    }, []); // Chỉ gọi một lần khi component được mount
+
     return (
         <SafeAreaView style={styles.container}>
             <Stack.Screen options={{ headerShown: false }} />
@@ -185,8 +208,14 @@ export default function PaymentScreen() {
                     <Text style={styles.sectionTitle}>Quét mã để thanh toán</Text>
                     <View style={styles.qrContainer}>
                         <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 1 }}>
-                            <Image source={QR_CODE_IMAGE} style={styles.qrImage} />
-                        </ViewShot>
+    <Image
+        style={styles.qrImage}
+        source={{
+            uri: `https://img.vietqr.io/image/${bank}-${code}-compact.png?amount=${totalPrice}&addInfo=Thanh%20toan%20dat%20san`
+        }}
+    />
+</ViewShot>
+
                         <TouchableOpacity style={styles.downloadButton} onPress={saveQrCode}>
                             <Icon name="download-outline" size={18} color="#6BBE92" />
                             <Text style={styles.downloadButtonText}>Tải mã QR</Text>
