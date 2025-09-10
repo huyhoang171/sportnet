@@ -1,20 +1,20 @@
-import { API_BASE_URL, ChatMessage, getConversation, getPostById, getUserInfo, updateMessageStatus } from '@/services/api.service';
+import { ChatMessage, getConversation, getPostById, getUserInfo, updateMessageStatus } from '@/services/api.service';
 import { cacheService } from '@/services/cache.service';
 import { websocketService } from '@/services/websocket.service';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-    ActivityIndicator,
-    FlatList,
-    Image,
-    KeyboardAvoidingView,
-    Platform,
-    SafeAreaView,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  FlatList,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  SafeAreaView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View
 } from 'react-native';
 import { getFullUrl } from '../constants/Config'; // ✅ Import standardized getFullUrl
 import PostDetailScreen from './PostDetailScreen';
@@ -24,9 +24,11 @@ import VideoDetailScreen from './VideoDetailScreen'; // ✅ Import VideoDetailSc
 interface ChatThreadProps {
   partnerId: number;
   onClose: () => void;
+  // Notify parent that this conversation has been marked as read
+  onMarkedRead?: (partnerId: number) => void;
 }
 
-export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
+export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThreadProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [partnerInfo, setPartnerInfo] = useState<any>(null);
@@ -52,6 +54,14 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
       // Cleanup WebSocket handlers
       websocketService.removeMessageHandler(handleNewMessage);
       websocketService.removeConversationHandler(handleConversation);
+      // Backstop: ensure marking read on exit
+      if (meId) {
+        try {
+          updateMessageStatus(meId, partnerId)
+            .then((ok) => { if (ok) onMarkedRead?.(partnerId); })
+            .catch(() => {});
+        } catch {}
+      }
     };
   }, [partnerId]);
 
@@ -89,7 +99,15 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
         // Load conversation history
         await loadConversationHistory(userData.id);
 
-        updateMessageStatus(userData.id, partnerId);
+        // Mark messages as read on open and notify parent immediately
+        try {
+          const ok = await updateMessageStatus(userData.id, partnerId);
+          if (ok) {
+            onMarkedRead?.(partnerId);
+          }
+        } catch (e) {
+          // non-blocking
+        }
         setIsLoading(false);
       }
     } catch (error) {
@@ -155,6 +173,14 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
           }, 100);
         }
       });
+      // If incoming to me while this thread is open, mark as read immediately
+      try {
+        if (meId && message.receiverId === meId) {
+          updateMessageStatus(meId, partnerId)
+            .then((ok) => { if (ok) onMarkedRead?.(partnerId); })
+            .catch(() => {});
+        }
+      } catch {}
     }
   };
 
