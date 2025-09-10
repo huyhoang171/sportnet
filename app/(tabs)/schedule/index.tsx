@@ -7,6 +7,7 @@ import {
     Modal,
     Platform,
     Pressable,
+    SafeAreaView,
     ScrollView,
     StatusBar,
     StyleSheet,
@@ -162,24 +163,65 @@ export default function ScheduleScreen() {
   }, [matchesInRange, search, leagueFilter, regionFilter, selectedSport, selectedScope]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#f7f8fc" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: "#f7f8fc" }}>
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        style={{ height: 20, justifyContent: "center" }}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+      >
+        <StatusBar backgroundColor="#6bbe92" barStyle="light-content" />
+      </LinearGradient>
+
       {/* Header */}
       <LinearGradient
-       colors={['#6bbe92', '#7ed08f']}
-               start={{ x: 0, y: 0 }}
-               end={{ x: 1, y: 0 }}
-               style={{
-                 paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
-                 paddingHorizontal: 25,
-                 height: 104,
-                 flexDirection: 'row',
-                 alignItems: 'center',
-                 justifyContent: 'space-between',
-               }}
+        colors={['#6bbe92', '#7ed08f']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{
+          paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+          paddingHorizontal: 16,
+          paddingVertical: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
       >
-        <Text style={styles.headerTitle}>Lịch Thi Đấu / Sự Kiện</Text>
-        <TouchableOpacity style={styles.headerIcon} onPress={() => setShowFilter(true)}>
-          <MaterialCommunityIcons name="filter-variant" size={24} color="#fff" />
+        {/* Logo và tên */}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{
+            width: 40,
+            height: 40,
+            borderRadius: 8,
+            backgroundColor: 'white',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 12,
+          }}>
+            <Text style={{
+              color: '#6bbe92',
+              fontSize: 20,
+              fontWeight: '700',
+            }}>
+              SN
+            </Text>
+          </View>
+          <Text style={{
+            color: 'white',
+            fontSize: 20,
+            fontWeight: '700',
+            letterSpacing: 1,
+          }}>
+            LỊCH THI ĐẤU
+          </Text>
+        </View>
+
+        {/* Filter Icon */}
+        <TouchableOpacity
+          style={{ padding: 8 }}
+          onPress={() => setShowFilter(true)}
+        >
+          <MaterialCommunityIcons name="filter-variant" size={28} color="white" />
         </TouchableOpacity>
       </LinearGradient>
 
@@ -396,7 +438,7 @@ export default function ScheduleScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 

@@ -64,6 +64,7 @@ export default function HomeScreen() {
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const [blockedUserIds, setBlockedUserIds] = useState<number[]>([]);
   const lastRefreshTime = useRef<number>(0);
+  const scrollViewRef = useRef<ScrollView>(null);
 
   // 🔄 Function để refresh posts (có thể gọi từ tab press hoặc focus effect)
   const refreshPosts = useCallback(() => {
@@ -378,15 +379,30 @@ export default function HomeScreen() {
         });
         setPosts(transformedPosts);
         console.log(`✅ [loadPosts] Successfully loaded ${transformedPosts.length} image posts`);
+        
+        // Scroll to top after loading posts
+        setTimeout(() => {
+          scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+        }, 100);
       } else {
         console.error('[loadPosts] Failed to load posts from API');
         // Fallback to sample data if API fails
         setPosts(getSamplePosts());
+        
+        // Scroll to top for fallback data too
+        setTimeout(() => {
+          scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+        }, 100);
       }
     } catch (error) {
       console.error('[loadPosts] Error loading posts:', error);
       // Fallback to sample data if API fails
       setPosts(getSamplePosts());
+      
+      // Scroll to top for error case too
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      }, 100);
     } finally {
       setIsLoading(false);
       console.log('📋 [loadPosts] Finished loading posts');
@@ -929,6 +945,7 @@ export default function HomeScreen() {
       )} */}
 
       <ScrollView
+        ref={scrollViewRef}
         style={styles.content}
         refreshControl={
           <RefreshControl
@@ -999,7 +1016,6 @@ export default function HomeScreen() {
             comments={post.comments}
             currentUserId={meId || undefined} // ✅ Pass current user ID
             onComment={() => console.log('Comment pressed for post', post.id)}
-            onMessage={() => console.log('Message pressed for post', post.id)}
             onShare={() => console.log('Share pressed for post', post.id)}
             onMenuPress={() => console.log('Menu pressed for post', post.id)}
             onViewDetail={() => handleViewDetail(post)}

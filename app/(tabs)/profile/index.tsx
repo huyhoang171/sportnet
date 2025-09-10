@@ -662,7 +662,9 @@ export default function ProfileScreen() {
               {avatarUri ? (
                 <Image source={{ uri: avatarUri }} style={styles.avatar} resizeMode="cover" />
               ) : (
-                <Image source={require('../../../assets/images/icon.png')} style={styles.avatar} resizeMode="cover" />
+                <View style={[styles.avatar, styles.defaultAvatar]}>
+                  <Ionicons name="person" size={35} color="#666" />
+                </View>
               )}
             </View>
             <View style={styles.headerInfo}>
@@ -1452,6 +1454,11 @@ const styles = StyleSheet.create({
   avatar: {
     width: '100%',
     height: '100%',
+  },
+  defaultAvatar: {
+    backgroundColor: '#f0f0f0',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerInfo: {
     flex: 1,

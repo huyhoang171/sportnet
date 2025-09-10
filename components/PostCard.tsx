@@ -58,7 +58,6 @@ interface PostCardProps {
   onLike?: (postId: string, userId: number) => void;
   onUnlike?: (postId: string, userId: number) => void;
   onComment?: () => void;
-  onMessage?: () => void;
   onShare?: () => void;
   onMenuPress?: () => void;
   onViewDetail?: () => void;
@@ -91,7 +90,6 @@ export default function PostCard({
   onLike,
   onUnlike,
   onComment,
-  onMessage,
   onShare,
   onMenuPress,
   onViewDetail,
@@ -562,11 +560,9 @@ export default function PostCard({
                   resizeMode="cover"
                 />
               ) : (
-                <Image
-                  source={require('../assets/images/icon.png')}
-                  style={styles.avatarImage}
-                  resizeMode="cover"
-                />
+                <View style={[styles.avatarImage, styles.defaultAvatarContainer]}>
+                  <Ionicons name="person" size={20} color="#666" />
+                </View>
               )}
             </View>
             <View style={styles.userNameContainer}>
@@ -642,48 +638,37 @@ export default function PostCard({
         {renderModernImageLayout()}
 
         <View style={modernStyles.postStats}>
-          <View style={modernStyles.leftActions}>
-            <TouchableOpacity style={modernStyles.actionButton} onPress={handleLike}>
-              <View style={[modernStyles.iconContainer, isLikedState && modernStyles.likedContainer]}>
-                <Ionicons
-                  name={isLikedState ? "heart" : "heart-outline"}
-                  size={23}
-                  color={isLikedState ? "#FF3040" : "#65676B"}
-                />
-              </View>
-              {likesCount > 0 && (
-                <Text style={[modernStyles.actionText, isLikedState && modernStyles.likedText]}>
-                  {likesCount > 999 ? `${Math.floor(likesCount / 1000)}K` : likesCount}
-                </Text>
-              )}
-            </TouchableOpacity>
+          <TouchableOpacity style={modernStyles.actionButton} onPress={handleLike}>
+            <View style={[modernStyles.iconContainer, isLikedState && modernStyles.likedContainer]}>
+              <Ionicons
+                name={isLikedState ? "heart" : "heart-outline"}
+                size={23}
+                color={isLikedState ? "#FF3040" : "#65676B"}
+              />
+            </View>
+            {likesCount > 0 && (
+              <Text style={[modernStyles.actionText, isLikedState && modernStyles.likedText]}>
+                {likesCount > 999 ? `${Math.floor(likesCount / 1000)}K` : likesCount}
+              </Text>
+            )}
+          </TouchableOpacity>
 
-            <TouchableOpacity style={modernStyles.actionButton} onPress={onShowDetail}>
-              <View style={modernStyles.iconContainerComment}>
-                <Ionicons name="chatbubble-outline" size={20} color="#65676B" />
-              </View>
-              {commentsCount > 0 && (
-                <Text style={modernStyles.actionText}>
-                  {commentsCount > 999 ? `${Math.floor(commentsCount / 1000)}K` : commentsCount}
-                </Text>
-              )}
-            </TouchableOpacity>
+          <TouchableOpacity style={modernStyles.actionButton} onPress={onShowDetail}>
+            <View style={modernStyles.iconContainerComment}>
+              <Ionicons name="chatbubble-outline" size={20} color="#65676B" />
+            </View>
+            {commentsCount > 0 && (
+              <Text style={modernStyles.actionText}>
+                {commentsCount > 999 ? `${Math.floor(commentsCount / 1000)}K` : commentsCount}
+              </Text>
+            )}
+          </TouchableOpacity>
 
-            <TouchableOpacity style={modernStyles.actionButton} onPress={onMessage}>
-              <View style={modernStyles.iconContainer}>
-                <Ionicons name="paper-plane-outline" size={20} color="#65676B" />
-              </View>
-              <Text style={modernStyles.actionText}>Nhắn tin</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={modernStyles.rightActions}>
-            <TouchableOpacity style={modernStyles.shareButton} onPress={handleShare}>
-              <View style={modernStyles.iconContainer}>
-                <Ionicons name="share-outline" size={20} color="#65676B" />
-              </View>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity style={modernStyles.actionButton} onPress={handleShare}>
+            <View style={modernStyles.iconContainer}>
+              <Ionicons name="share-outline" size={20} color="#65676B" />
+            </View>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -778,15 +763,16 @@ const modernStyles = StyleSheet.create({
   },
   postStats: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'space-around',
     alignItems: 'center',
-    paddingTop: 8,
-    paddingBottom: 4,
+    paddingTop: 12,
+    paddingBottom: 8,
     paddingHorizontal: 4,
     marginTop: 8,
     borderTopWidth: 0.5,
     borderTopColor: '#E4E6EA',
-    minHeight: 48,
+    minHeight: 52,
+    flexWrap: 'nowrap',
   },
 
   leftActions: {
@@ -807,30 +793,49 @@ const modernStyles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
     paddingHorizontal: 8,
-    marginRight: 4,
     borderRadius: 18,
     minHeight: 32,
     backgroundColor: 'transparent',
     justifyContent: 'center',
+    flex: 1,
+    minWidth: 60,
   },
 
   iconContainer: {
     marginRight: 4,
-    padding: 4,
-    borderRadius: 16,
-    minWidth: 24,
-    minHeight: 24,
+    padding: 6,
+    borderRadius: 18,
+    minWidth: 36,
+    minHeight: 36,
+    backgroundColor: '#F0F0F0',
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
   },
   iconContainerComment: {
-    padding: 4,
-    borderRadius: 16,
+    padding: 6,
+    borderRadius: 18,
     marginRight: 4,
-    minWidth: 24,
-    minHeight: 24,
+    minWidth: 36,
+    minHeight: 36,
+    backgroundColor: '#F0F0F0',
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
   },
   likedContainer: {
     backgroundColor: 'rgba(255, 48, 64, 0.1)',
@@ -844,7 +849,10 @@ const modernStyles = StyleSheet.create({
     color: '#65676B',
     letterSpacing: 0.1,
     marginLeft: 2,
-    flexShrink: 1,
+    flexShrink: 0,
+    flexGrow: 0,
+    textAlign: 'center',
+    minWidth: 20,
   },
 
   likedText: {

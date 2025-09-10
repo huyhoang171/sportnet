@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState, useEffect } from 'react';
 import {
     Image, KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView,
@@ -892,16 +893,21 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             presentationStyle="fullScreen"
         >
             <View style={styles.container}>
-                <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+                <StatusBar barStyle="light-content" backgroundColor="#6bbe92" />
 
                 {/* Header */}
-                <View style={styles.header}>
+                <LinearGradient
+                    colors={['#6bbe92', '#7ed08f']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.header}
+                >
                     <TouchableOpacity onPress={onClose} style={styles.backButton}>
                         <Ionicons name="chevron-back" size={24} color="#ffffffff" />
                     </TouchableOpacity>
                     <Text style={styles.headerTitle}>Chi tiết bài viết</Text>
                     <View style={styles.placeholder} />
-                </View>
+                </LinearGradient>
 
                 <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
                     {/* User Info */}
@@ -936,9 +942,11 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                     </Text>
                                 </TouchableOpacity>
                             )}
-                            <TouchableOpacity style={styles.menuButton} onPress={handleOpenMore}>
-                                <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
-                            </TouchableOpacity>
+                            {currentUser?.id && post.userId && currentUser.id !== post.userId && (
+                                <TouchableOpacity style={styles.menuButton} onPress={handleOpenMore}>
+                                    <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
+                                </TouchableOpacity>
+                            )}
                         </View>
                     </View>
 
@@ -1044,16 +1052,6 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                 <Ionicons name="chatbubble-outline" size={18} color="#666" />
                             </View>
                             <Text style={styles.actionText}>{getTotalCommentsCount(commentsData)}</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={styles.actionButton}
-                            activeOpacity={0.7}
-                        >
-                            <View style={styles.actionIconContainer}>
-                                <Ionicons name="paper-plane-outline" size={18} color="#666" />
-                            </View>
-                            <Text style={styles.actionText}>Nhắn tin</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
@@ -1239,9 +1237,7 @@ const styles = StyleSheet.create({
         paddingVertical: 12,
         borderBottomWidth: 1,
         borderBottomColor: '#E0E0E0',
-        backgroundColor: '#4CAF50',
-        paddingTop: 20,
-
+        paddingTop: 30,
     },
     backButton: {
         padding: 4,
@@ -1401,10 +1397,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         paddingVertical: 8,
-        paddingHorizontal: 12,
+        paddingHorizontal: 16,
         borderRadius: 20,
         backgroundColor: 'transparent',
-        minWidth: 70,
         transform: [{ scale: 1 }],
     },
 
