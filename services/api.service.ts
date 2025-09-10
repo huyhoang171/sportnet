@@ -4,9 +4,7 @@ import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý asse
 import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
-
-export const API_BASE_URL = 'http://192.168.1.29:3000'; // For Android emulator
-
+export const API_BASE_URL = 'http://192.168.1.3:3000'; // For Android emulator
 
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
@@ -22,7 +20,6 @@ const api = axios.create({
   }
 });
 
-// Request interceptor để log tất cả requests
 api.interceptors.request.use(
   (config) => {
     console.log('📤 API Request:', {
@@ -184,6 +181,49 @@ export const uploadQrPayment = async (
   });
   const data = await res.json();
   return data;
+};
+
+// VietQR settings (OWNER only)
+export interface VietqrSettings {
+  Id: number;
+  vietqr_bank_code?: string | null;
+  vietqr_account_number?: string | null;
+  vietqr_account_name?: string | null;
+  vietqr_is_enabled?: boolean | null;
+  vietqr_addinfo_prefix?: string | null;
+  vietqr_template?: string | null;
+  QR_Payment?: string | null;
+}
+
+export const getVietqrSettings = async (userId: number): Promise<VietqrSettings | null> => {
+  try {
+    const res = await api.get('/profile/vietqr/settings', { params: { userId } });
+    const data = res.data;
+    if (data?.success && data?.data) return data.data as VietqrSettings;
+    return null;
+  } catch (e) {
+    console.error('Failed to get VietQR settings:', e);
+    return null;
+  }
+};
+
+export const updateVietqrSettings = async (
+  userId: number,
+  payload: {
+    vietqr_bank_code?: string;
+    vietqr_account_number?: string;
+    vietqr_account_name?: string;
+    vietqr_is_enabled?: boolean;
+    vietqr_addinfo_prefix?: string;
+  }
+): Promise<{ success: boolean; message?: string }> => {
+  try {
+    const res = await api.post('/profile/vietqr/update', { userId, ...payload });
+    return res.data;
+  } catch (e: any) {
+    console.error('Failed to update VietQR settings:', e?.response?.data || e?.message || e);
+    return { success: false, message: e?.response?.data?.message || 'Update failed' };
+  }
 };
 
 export interface CreatePostDto {

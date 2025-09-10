@@ -1,24 +1,23 @@
 import ChatThread from '@/components/ChatThread';
 import CreateTextPostScreen from '@/components/CreateTextPostScreen';
 import FilterModal, { FilterOptions } from '@/components/FilterModal';
-import NotificationModal from '@/components/NotificationModal';
 import { NotificationBadge } from '@/components/NotificationBadge';
+import NotificationModal from '@/components/NotificationModal';
 import PostCard from '@/components/PostCard';
 import PostDetailScreen from '@/components/PostDetailScreen';
 import SearchResultsScreen from '@/components/SearchResultsScreen';
 import UserProfileScreen from '@/components/UserProfileScreen';
 import VideoDetailScreen from '@/components/VideoDetailScreen';
-import { API_BASE_URL, ChatMessage, FollowingItem, getChatHistory, getfriends, getAllPosts, getUserProfileSimple, checkFollowStatus } from '@/services/api.service';
+import { useTabRefresh } from '@/contexts/TabRefreshContext';
+import { API_BASE_URL, ChatMessage, checkFollowStatus, FollowingItem, getAllPosts, getBlockedUsers, getChatHistory, getfriends, getUserProfileSimple } from '@/services/api.service';
+import { blockUser } from '@/services/apivideo';
 import { cacheService } from '@/services/cache.service';
 import { ConversationSummary, groupByPartner } from '@/services/chat.utils';
 import { websocketService } from '@/services/websocket.service';
-import { useTabRefresh } from '@/contexts/TabRefreshContext';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { blockUser } from '@/services/apivideo';
-import { getBlockedUsers } from '@/services/api.service';
-import React, { useCallback, useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -35,7 +34,6 @@ import {
   View,
 } from "react-native";
 import { styles } from '../../styles/HomeStyles';
-import { min } from 'date-fns';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -1063,6 +1061,10 @@ export default function HomeScreen() {
                 setActivePartner(null);
                 // Optionally disconnect WebSocket when closing chat
                 // websocketService.disconnect();
+              }}
+              onMarkedRead={(pid) => {
+                // Optimistically set unreadCount to 0 for this partner
+                setConversations(prev => prev.map(c => c.partnerId === pid ? { ...c, unreadCount: 0 } : c));
               }}
             />
           ) : (
