@@ -605,9 +605,12 @@ export default function PostCard({
                 </Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity style={modernStyles.menuButton} onPress={handleOpenMore}>
-              <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
-            </TouchableOpacity>
+            {/* Chỉ hiển thị menu 3 chấm nếu không phải chính chủ */}
+            {currentUserId !== userId && (
+              <TouchableOpacity style={modernStyles.menuButton} onPress={handleOpenMore}>
+                <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 

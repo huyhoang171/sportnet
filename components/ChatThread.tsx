@@ -554,7 +554,8 @@ export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
 
       {/* Input Area */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'position' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
         style={{
           borderTopWidth: 1,
           borderTopColor: '#e1e1e1',
