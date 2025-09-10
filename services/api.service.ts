@@ -183,6 +183,49 @@ export const uploadQrPayment = async (
   return data;
 };
 
+// VietQR settings (OWNER only)
+export interface VietqrSettings {
+  Id: number;
+  vietqr_bank_code?: string | null;
+  vietqr_account_number?: string | null;
+  vietqr_account_name?: string | null;
+  vietqr_is_enabled?: boolean | null;
+  vietqr_addinfo_prefix?: string | null;
+  vietqr_template?: string | null;
+  QR_Payment?: string | null;
+}
+
+export const getVietqrSettings = async (userId: number): Promise<VietqrSettings | null> => {
+  try {
+    const res = await api.get('/profile/vietqr/settings', { params: { userId } });
+    const data = res.data;
+    if (data?.success && data?.data) return data.data as VietqrSettings;
+    return null;
+  } catch (e) {
+    console.error('Failed to get VietQR settings:', e);
+    return null;
+  }
+};
+
+export const updateVietqrSettings = async (
+  userId: number,
+  payload: {
+    vietqr_bank_code?: string;
+    vietqr_account_number?: string;
+    vietqr_account_name?: string;
+    vietqr_is_enabled?: boolean;
+    vietqr_addinfo_prefix?: string;
+  }
+): Promise<{ success: boolean; message?: string }> => {
+  try {
+    const res = await api.post('/profile/vietqr/update', { userId, ...payload });
+    return res.data;
+  } catch (e: any) {
+    console.error('Failed to update VietQR settings:', e?.response?.data || e?.message || e);
+    return { success: false, message: e?.response?.data?.message || 'Update failed' };
+  }
+};
+
 export interface CreatePostDto {
   userId: number;
   type: string;
