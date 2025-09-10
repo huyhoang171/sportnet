@@ -33,11 +33,11 @@ export default function ProfileScreen() {
   const [followingCount, setFollowingCount] = useState<number>(0);
 
   const formatCount = (n: number) => {
-     if (!n && n !== 0) return '';
-     if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
-     if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '')}K`;
-     return String(n);
-   };
+    if (!n && n !== 0) return '';
+    if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+    if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '')}K`;
+    return String(n);
+  };
 
   // Theme context (global)
   const { appTheme, setAppTheme, primaryColor, setPrimaryColor, resolvedTheme } = useAppTheme();
@@ -158,32 +158,32 @@ export default function ProfileScreen() {
         setUserVideos([]);
         return;
       }
-  // record which user's profile/videos we're loading
-  setProfileOwnerId(uid);
-  const prof = await apivideo.getUserProfile(uid, uid);
+      // record which user's profile/videos we're loading
+      setProfileOwnerId(uid);
+      const prof = await apivideo.getUserProfile(uid, uid);
       const vids = Array.isArray((prof as any)?.videos) ? (prof as any).videos : [];
 
       // On Android, skip client-side thumbnail generation to avoid native crashes on some devices/codecs.
       // if (Platform.OS === 'android') {
       //   setUserVideos(vids);
       // } else {
-        // iOS-only: if a video lacks thumbnail, generate at 1s using expo-video-thumbnails
-        const enriched = await Promise.all(
-          vids.map(async (video: any) => {
-            try {
-              const hasThumb = !!video.thumbnail;
-              const src: string | undefined = (video.videoUrl ?? video.Video) as any;
-              if (!hasThumb && src) {
-                const { uri } = await VideoThumbnails.getThumbnailAsync(src, { time: 1000 });
-                return { ...video, thumbnail: uri };
-              }
-            } catch (e) {
-              // best-effort: keep original video if generation fails
+      // iOS-only: if a video lacks thumbnail, generate at 1s using expo-video-thumbnails
+      const enriched = await Promise.all(
+        vids.map(async (video: any) => {
+          try {
+            const hasThumb = !!video.thumbnail;
+            const src: string | undefined = (video.videoUrl ?? video.Video) as any;
+            if (!hasThumb && src) {
+              const { uri } = await VideoThumbnails.getThumbnailAsync(src, { time: 1000 });
+              return { ...video, thumbnail: uri };
             }
-            return video;
-          })
-        );
-        setUserVideos(enriched);
+          } catch (e) {
+            // best-effort: keep original video if generation fails
+          }
+          return video;
+        })
+      );
+      setUserVideos(enriched);
       // }
     } catch (e) {
       console.warn('[Profile] loadUserVideos failed', e);
@@ -317,7 +317,7 @@ export default function ProfileScreen() {
 
   // Load cached user data and settings on mount
   useEffect(() => {
-  const loadCachedData = async () => {
+    const loadCachedData = async () => {
       try {
         // Load user data
         const userData = await cacheService.getUserData();
@@ -326,10 +326,10 @@ export default function ProfileScreen() {
           setProfileStory(userData.story || '');
           setAvatarUri(userData.avatar || null);
           setProfilePhone(userData.phone || '');
-      // cache my user id for later comparisons (e.g., hide follow on own video)
-      const uidRaw = (userData as any)?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
-      const uidNum = typeof uidRaw === 'string' ? parseInt(uidRaw, 10) : uidRaw;
-      if (uidNum && !isNaN(uidNum)) setMyUserId(Number(uidNum));
+          // cache my user id for later comparisons (e.g., hide follow on own video)
+          const uidRaw = (userData as any)?.id ?? (userData as any)?.userid ?? (userData as any)?.userId ?? (userData as any)?.Id;
+          const uidNum = typeof uidRaw === 'string' ? parseInt(uidRaw, 10) : uidRaw;
+          if (uidNum && !isNaN(uidNum)) setMyUserId(Number(uidNum));
         }
 
         // Load user settings
@@ -339,22 +339,22 @@ export default function ProfileScreen() {
           setHideCounts(userSettings.privacy.hideCounts);
           setAllowMessages(userSettings.privacy.allowMessages);
           setShowActivity(userSettings.privacy.showActivity);
-          
+
           setNotifPush(userSettings.notifications.push);
           setNotifEmail(userSettings.notifications.email);
           setNotifSound(userSettings.notifications.sound);
-          
+
           setLanguage(userSettings.language);
           setFontSize(userSettings.fontSize);
         }
       } catch (error) {
         console.error('Error loading cached data:', error);
       }
-  };
-  loadCachedData();
-  loadFollowingData();
-  // load posts on mount
-  loadProfilePosts();
+    };
+    loadCachedData();
+    loadFollowingData();
+    // load posts on mount
+    loadProfilePosts();
   }, [loadFollowingData, loadProfilePosts]);
 
   // Save settings to cache when they change
@@ -375,7 +375,7 @@ export default function ProfileScreen() {
         language,
         fontSize,
       };
-      
+
       await cacheService.saveUserSettings(userSettings);
       console.log('User settings saved to cache');
     } catch (error) {
@@ -475,7 +475,7 @@ export default function ProfileScreen() {
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.8,
-        base64:false,
+        base64: false,
       });
 
       if (!result.canceled && result.assets[0]) {
@@ -598,24 +598,24 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: topInset + 4, backgroundColor: isDark ? '#101214' : '#f4f7f5' }] }>
+    <View style={[styles.container, { paddingTop: topInset + 4, backgroundColor: isDark ? '#101214' : '#f4f7f5' }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { 
-          try { 
-            setRefreshing(true); 
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => {
+          try {
+            setRefreshing(true);
             await Promise.all([
-      activeTab === 'video' ? loadUserVideos() : (activeTab === 'schedule' ? loadUserBookings() : loadProfilePosts()),
+              activeTab === 'video' ? loadUserVideos() : (activeTab === 'schedule' ? loadUserBookings() : loadProfilePosts()),
               loadFollowingData(),
             ]);
-          } finally { 
-            setRefreshing(false); 
-          } 
+          } finally {
+            setRefreshing(false);
+          }
         }} />}
       >
-  {/* Top bar */}
-  <View style={[styles.topBar, { paddingTop: (topInset || 0) + 12 }]}>
+        {/* Top bar */}
+        <View style={[styles.topBar, { paddingTop: (topInset || 0) + 12 }]}>
           <View style={styles.brandWrap}>
             <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.brandBadgeGradient}>
               <Text style={styles.brandBadgeText}>SN</Text>
@@ -623,24 +623,35 @@ export default function ProfileScreen() {
             <Text style={styles.brandText}>SportNet</Text>
           </View>
           <View style={styles.topBarActions}>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={() => setIsNotificationModalOpen(true)}
-              style={{ position: 'relative', marginRight: 14 }}
+              style={{ position: 'relative', marginRight: 18, padding: 4 }} // ✅ Tăng margin và thêm padding
             >
-              <Ionicons name="notifications-outline" size={20} color="#1f2d2a" />
-              <NotificationBadge 
-                style={{ 
-                  position: 'absolute', 
-                  top: -6, 
-                  right: -6,
-                  minWidth: 16,
+              <Ionicons name="notifications-outline" size={24} color="#1f2d2a" /> {/* ✅ Tăng từ 20 lên 24 */}
+              <NotificationBadge
+                style={{
+                  position: 'absolute',
+                  top: -1,
+                  right: -1,
+                  backgroundColor: 'red',
+                  borderRadius: 8,      // 🔴 Badge tròn màu đỏ
+                  minWidth: 16,        // Kích thước nhỏ
                   height: 16,
-                }} 
-                textStyle={{ fontSize: 10 }}
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  paddingHorizontal: 3,
+                }}
+                textStyle={{
+                  color: 'white',
+                  fontSize: 9,        // Font size nhỏ
+                  fontWeight: '600',
+                  textAlign: 'center',
+                  lineHeight: 14,
+                }} // ✅ Tăng từ 10 lên 11
               />
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setIsMenuOpen(true)}>
-              <Ionicons name="menu-outline" size={22} color="#1f2d2a" />
+            <TouchableOpacity onPress={() => setIsMenuOpen(true)} style={{ padding: 4 }}> {/* ✅ Thêm padding */}
+              <Ionicons name="menu-outline" size={26} color="#1f2d2a" /> {/* ✅ Tăng từ 22 lên 26 */}
             </TouchableOpacity>
           </View>
         </View>
@@ -648,7 +659,7 @@ export default function ProfileScreen() {
         <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.headerCard}>
           <View style={styles.headerRow}>
             <View style={styles.avatarWrap}>
-              {avatarUri ? (             
+              {avatarUri ? (
                 <Image source={{ uri: avatarUri }} style={styles.avatar} resizeMode="cover" />
               ) : (
                 <Image source={require('../../../assets/images/icon.png')} style={styles.avatar} resizeMode="cover" />
@@ -680,7 +691,7 @@ export default function ProfileScreen() {
               <Text style={styles.metaText}>{profilePhone}</Text>
             </View>
           ) : null}
-  
+
         </LinearGradient>
 
         {/* Segmented control */}
@@ -840,7 +851,7 @@ export default function ProfileScreen() {
                   const myIdStr = myUserId != null ? String(myUserId) : '';
                   const ownerIdStr = profileOwnerId != null ? String(profileOwnerId) : '';
                   return (
-                    <View key={vid} style={[styles.videoCell, { position: 'relative' }] }>
+                    <View key={vid} style={[styles.videoCell, { position: 'relative' }]}>
                       <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.9} onPress={() => openVideo(v)}>
                         <View style={styles.videoThumbWrap}>
                           {thumb ? (
@@ -862,7 +873,7 @@ export default function ProfileScreen() {
                           </View>
                         </View>
                       </TouchableOpacity>
-                      { (myIdStr && authorIdStr && myIdStr === authorIdStr) || (myIdStr && !authorIdStr && ownerIdStr && myIdStr === ownerIdStr) ? (
+                      {(myIdStr && authorIdStr && myIdStr === authorIdStr) || (myIdStr && !authorIdStr && ownerIdStr && myIdStr === ownerIdStr) ? (
                         <TouchableOpacity style={styles.videoDeleteBtn} onPress={() => deletePostFromProfile(vid)}>
                           <Ionicons name="trash" size={14} color="#fff" />
                         </TouchableOpacity>
@@ -1219,10 +1230,10 @@ export default function ProfileScreen() {
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <Text style={styles.sectionTitle}>Chủ đề</Text>
             <View style={styles.optionRow}>
-              {(['system','light','dark'] as Array<'system'|'light'|'dark'>).map(t => (
-                <TouchableOpacity key={t} style={[styles.optionChip, appTheme===t && styles.optionChipActive]} onPress={() => setAppTheme(t)}>
-                  <Text style={[styles.optionChipText, appTheme===t && styles.optionChipTextActive]}>
-                    {t==='system' ? 'Theo hệ thống' : t==='light' ? 'Sáng' : 'Tối'}
+              {(['system', 'light', 'dark'] as Array<'system' | 'light' | 'dark'>).map(t => (
+                <TouchableOpacity key={t} style={[styles.optionChip, appTheme === t && styles.optionChipActive]} onPress={() => setAppTheme(t)}>
+                  <Text style={[styles.optionChipText, appTheme === t && styles.optionChipTextActive]}>
+                    {t === 'system' ? 'Theo hệ thống' : t === 'light' ? 'Sáng' : 'Tối'}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -1261,10 +1272,10 @@ export default function ProfileScreen() {
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <Text style={styles.sectionTitle}>Ngôn ngữ</Text>
             <View style={styles.optionRow}>
-              {(['vi','en'] as ('vi'|'en')[]).map(l => (
-                <TouchableOpacity key={l} style={[styles.optionChip, language===l && styles.optionChipActive]} onPress={() => updateLanguage(l)}>
-                  <Text style={[styles.optionChipText, language===l && styles.optionChipTextActive]}>
-                    {l==='vi' ? 'Tiếng Việt' : 'English'}
+              {(['vi', 'en'] as ('vi' | 'en')[]).map(l => (
+                <TouchableOpacity key={l} style={[styles.optionChip, language === l && styles.optionChipActive]} onPress={() => updateLanguage(l)}>
+                  <Text style={[styles.optionChipText, language === l && styles.optionChipTextActive]}>
+                    {l === 'vi' ? 'Tiếng Việt' : 'English'}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -1272,10 +1283,10 @@ export default function ProfileScreen() {
 
             <Text style={[styles.sectionTitle, { marginTop: 12 }]}>Kích cỡ chữ</Text>
             <View style={styles.optionRow}>
-              {(['small','normal','large'] as ('small'|'normal'|'large')[]).map(s => (
-                <TouchableOpacity key={s} style={[styles.optionChip, fontSize===s && styles.optionChipActive]} onPress={() => updateFontSize(s)}>
-                  <Text style={[styles.optionChipText, fontSize===s && styles.optionChipTextActive]}>
-                    {s==='small' ? 'Nhỏ' : s==='normal' ? 'Vừa' : 'Lớn'}
+              {(['small', 'normal', 'large'] as ('small' | 'normal' | 'large')[]).map(s => (
+                <TouchableOpacity key={s} style={[styles.optionChip, fontSize === s && styles.optionChipActive]} onPress={() => updateFontSize(s)}>
+                  <Text style={[styles.optionChipText, fontSize === s && styles.optionChipTextActive]}>
+                    {s === 'small' ? 'Nhỏ' : s === 'normal' ? 'Vừa' : 'Lớn'}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -1285,7 +1296,7 @@ export default function ProfileScreen() {
       )}
 
       {/* Notification Modal */}
-      <NotificationModal 
+      <NotificationModal
         visible={isNotificationModalOpen}
         onClose={() => setIsNotificationModalOpen(false)}
       />
@@ -1374,15 +1385,16 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   topBar: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingHorizontal: 20, // ✅ Tăng từ 16 lên 20
+    paddingTop: 16, // ✅ Tăng từ 12 lên 16
+    paddingBottom: 16, // ✅ Tăng từ 8 lên 16
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
     borderBottomColor: '#eaeaea',
     backgroundColor: '#fff',
+    minHeight: 64, // ✅ Thêm chiều cao tối thiểu
   },
   brandWrap: {
     flexDirection: 'row',
@@ -1398,25 +1410,27 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   brandBadgeGradient: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 32, // ✅ Tăng từ 24 lên 32
+    height: 32, // ✅ Tăng từ 24 lên 32
+    borderRadius: 16, // ✅ Tăng từ 12 lên 16
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 8,
+    marginRight: 12, // ✅ Tăng từ 8 lên 12
   },
   brandBadgeText: {
     color: '#fff',
     fontWeight: '700',
-    fontSize: 12,
+    fontSize: 15, // ✅ Tăng từ 12 lên 15
   },
   brandText: {
     color: '#1f2d2a',
     fontWeight: '700',
+    fontSize: 20, // ✅ Thêm fontSize rõ ràng
   },
   topBarActions: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: 4, // ✅ Thêm padding dọc
   },
   headerCard: {
     margin: 16,
@@ -1617,19 +1631,21 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(220,53,69,0.95)',
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 5,
+    marginRight: 5,
   },
   videoDeleteBtn: {
     position: 'absolute',
     top: 8,
     right: 8,
-  width: 36,
-  height: 36,
-  borderRadius: 18,
-  backgroundColor: 'rgba(220,53,69,0.95)',
-  alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 20,
-  elevation: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(220,53,69,0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 20,
+    elevation: 20,
   },
   postDeleteOverlay: {
     position: 'absolute',

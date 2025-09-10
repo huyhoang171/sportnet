@@ -318,7 +318,7 @@ const FilterModal: React.FC<FilterModalProps> = ({
   const renderAudienceSection = () => {
     const audienceOptions = [
       { key: 'all', label: 'Mọi người', description: 'Tất cả bài viết công khai' },
-      { key: 'friends', label: 'Bạn bè', description: 'Chỉ bài viết từ người mình theo dõi' }
+      { key: 'friends', label: 'Bạn bè', description: 'Các bài viết từ bạn bè' }
     ];
 
     return (
