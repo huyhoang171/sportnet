@@ -138,6 +138,7 @@ export default function OwnerBookingDetailScreen() {
             <View style={{ marginTop: 8 }} />
             <InfoRow label="Tên khách" value={detail.bookedBy || '—'} />
             <InfoRow label="Email" value={detail.bookedEmail || detail.ownerEmail || '—'} />
+            <InfoRow label="SDT" value={detail.bookedPhone || '—'} />
           </View>
 
           {/* Booking info */}

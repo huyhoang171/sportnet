@@ -26,6 +26,10 @@ export default function PaymentScreen() {
     const [isSubmitting, setIsSubmitting] = useState(false); // 2. THÊM STATE LOADING
     const [note, setNote] = useState(''); // State for note
 
+    // Thêm state để lưu thông tin ngân hàng và mã ngân hàng
+    const [bank, setBank] = useState('BIDV'); // Giá trị mặc định là BIDV
+    const [code, setCode] = useState('5602000488'); // Giá trị mặc định là 5602000488
+
     // Xử lý dữ liệu nhận được
     const venueName = params.venueName as string;
     const venueAddress = params.venueAddress as string;
@@ -202,6 +206,25 @@ export default function PaymentScreen() {
         fetchPhone();
     }, [user]);
 
+    // Lấy thông tin ngân hàng và mã ngân hàng
+    useEffect(() => {
+        const fetchAccountInfo = async () => {
+            try {
+                const response = await axios.get('/account'); // Gọi API để lấy thông tin ngân hàng và mã ngân hàng
+                if (response.data.success) {
+                    setBank(response.data.bank || 'BIDV'); // Nếu không có giá trị, dùng giá trị mặc định
+                    setCode(response.data.code || '5602000488');
+                } else {
+                    console.error('Không thể lấy thông tin tài khoản:', response.data.message);
+                }
+            } catch (error) {
+                console.error('Lỗi khi lấy thông tin tài khoản:', error);
+            }
+        };
+
+        fetchAccountInfo();
+    }, []); // Chỉ gọi một lần khi component được mount
+
     return (
         <SafeAreaView style={styles.container}>
             <Stack.Screen options={{ headerShown: false }} />
@@ -218,6 +241,11 @@ export default function PaymentScreen() {
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>{venueName}</Text>
                     <Text style={styles.sectionSubtitle}>{venueAddress}</Text>
+                </View>
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Thông tin người đặt</Text>
+                    <Text>Họ và tên: {user?.fullname || 'Không có thông tin'}</Text>
+                    <Text>Số điện thoại: {user?.phone || 'Không có thông tin'}</Text>
                 </View>
 
                 {/* Chi tiết khung giờ */}
@@ -281,11 +309,7 @@ export default function PaymentScreen() {
                 </View>
 
                 {/* Thông tin người đặt */}
-                <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Thông tin người đặt</Text>
-                    <Text>Họ và tên: {user?.fullname || 'Không có thông tin'}</Text>
-                    <Text>Số điện thoại: {phone || 'Không có thông tin'}</Text>
-                </View>
+                
 
                 {/* Ghi chú */}
                 <View style={styles.section}>

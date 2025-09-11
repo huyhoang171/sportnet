@@ -17,3 +17,4 @@
   ]
 }
 //docker-compose exec backend npx prisma studio --hostname 0.0.0.0 --port 5555
+// npx prisma migrate dev --name update
