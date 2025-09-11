@@ -28,7 +28,7 @@ export default function OwnerQrPaymentScreen() {
   const scrollToEndSoon = useCallback(() => {
     requestAnimationFrame(() => {
       setTimeout(() => {
-        try { scrollRef.current?.scrollToEnd({ animated: true }); } catch {}
+        try { scrollRef.current?.scrollToEnd({ animated: true }); } catch { }
       }, 60);
     });
   }, []);
@@ -152,7 +152,14 @@ export default function OwnerQrPaymentScreen() {
 
   return (
     <View style={styles.container}>
-  <LinearGradient colors={["#6bbe92", "#7ed08f"]} style={{ paddingTop: topInset, paddingBottom: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' }}>
+      <LinearGradient colors={["#6bbe92", "#7ed08f"]}
+        style={{
+          paddingTop: Platform.OS === 'android' ? topInset : 26,
+          paddingBottom: Platform.OS === 'android' ? 12 : 14,
+          paddingHorizontal: 12,
+          flexDirection: 'row',
+          alignItems: 'center'
+        }}>
         <TouchableOpacity onPress={() => router.replace('/(tabs)/owner' as any)} style={{ padding: 8, marginRight: 4 }}>
           <Ionicons name="arrow-back" size={22} color="#fff" />
         </TouchableOpacity>
@@ -165,106 +172,106 @@ export default function OwnerQrPaymentScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? topInset + 28 : 0}
       >
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={{ padding: 0, paddingBottom: bottomPad }}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-      >
-        {loading ? (
-          <View style={{ padding: 24, alignItems: 'center' }}>
-            <ActivityIndicator />
-          </View>
-        ) : (
-          <View style={styles.card}>
-            <Text style={styles.title}>Ảnh QR hiện tại</Text>
-            {currentQr ? (
-              <Image source={{ uri: currentQr }} resizeMode="contain" style={styles.qrImage} />
-            ) : (
-              <View style={styles.placeholder}> 
-                <Ionicons name="qr-code-outline" size={48} color="#bbb" />
-                <Text style={{ color: '#999', marginTop: 8 }}>Chưa có ảnh QR</Text>
-              </View>
-            )}
-
-            <TouchableOpacity disabled={uploading} onPress={pickAndUpload} style={[styles.uploadBtn, uploading && { opacity: 0.7 }]}> 
-              {uploading ? (
-                <ActivityIndicator color="#fff" />
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={{ padding: 0, paddingBottom: bottomPad }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        >
+          {loading ? (
+            <View style={{ padding: 24, alignItems: 'center' }}>
+              <ActivityIndicator />
+            </View>
+          ) : (
+            <View style={styles.card}>
+              <Text style={styles.title}>Ảnh QR hiện tại</Text>
+              {currentQr ? (
+                <Image source={{ uri: currentQr }} resizeMode="contain" style={styles.qrImage} />
               ) : (
+                <View style={styles.placeholder}>
+                  <Ionicons name="qr-code-outline" size={48} color="#bbb" />
+                  <Text style={{ color: '#999', marginTop: 8 }}>Chưa có ảnh QR</Text>
+                </View>
+              )}
+
+              <TouchableOpacity disabled={uploading} onPress={pickAndUpload} style={[styles.uploadBtn, uploading && { opacity: 0.7 }]}>
+                {uploading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <>
+                    <Ionicons name="cloud-upload-outline" size={18} color="#fff" style={{ marginRight: 8 }} />
+                    <Text style={styles.uploadText}>Tải ảnh QR lên</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          )}
+          {/* VietQR settings */}
+          <View style={[styles.card, { marginTop: 16 }]}>
+            <Text style={styles.title}>Tự động thanh toán </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <Text style={{ fontSize: 14, color: '#333', fontWeight: '600' }}>Kích hoạt</Text>
+              <Switch value={autoPay} onValueChange={setAutoPay} thumbColor={autoPay ? '#34a853' : undefined} />
+            </View>
+
+            <View style={styles.fieldRow}>
+              <Text style={styles.label}>Ngân hàng</Text>
+              <TouchableOpacity style={[styles.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]} onPress={() => setBankPickerVisible(true)}>
+                <Text style={{ color: bankCode ? '#111' : '#999' }}>
+                  {bankCode ? `${bankCode} - ${(bankData as any[]).find(b => b.code === bankCode)?.name || ''}` : 'Chọn ngân hàng hỗ trợ'}
+                </Text>
+                <Ionicons name="chevron-down" size={18} color="#666" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.fieldRow}>
+              <Text style={styles.label}>Số tài khoản</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Nhập số tài khoản"
+                keyboardType="number-pad"
+                value={accountNumber}
+                onChangeText={setAccountNumber}
+              />
+            </View>
+
+            <View style={styles.fieldRow}>
+              <Text style={styles.label}>Tên chủ tài khoản</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Nhập tên chủ TK"
+                value={accountName}
+                onChangeText={setAccountName}
+                onFocus={scrollToEndSoon}
+                returnKeyType="done"
+                blurOnSubmit={true}
+              />
+            </View>
+
+            <View style={styles.fieldRow}>
+              <Text style={styles.label}>Tiền tố nội dung</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="VD: SPORTNET-BOOKING"
+                value={addinfoPrefix}
+                onChangeText={setAddinfoPrefix}
+                autoCapitalize="characters"
+                onFocus={scrollToEndSoon}
+                returnKeyType="done"
+                blurOnSubmit={true}
+              />
+            </View>
+
+            <TouchableOpacity disabled={savingVietqr} onPress={handleSaveVietqr} style={[styles.saveBtn, savingVietqr && { opacity: 0.7 }]}>
+              {savingVietqr ? <ActivityIndicator color="#fff" /> : (
                 <>
-                  <Ionicons name="cloud-upload-outline" size={18} color="#fff" style={{ marginRight: 8 }} />
-                  <Text style={styles.uploadText}>Tải ảnh QR lên</Text>
+                  <Ionicons name="save-outline" size={18} color="#fff" style={{ marginRight: 8 }} />
+                  <Text style={styles.uploadText}>Lưu cấu hình VietQR</Text>
                 </>
               )}
             </TouchableOpacity>
           </View>
-        )}
-        {/* VietQR settings */}
-        <View style={[styles.card, { marginTop: 16 }]}>
-          <Text style={styles.title}>Tự động thanh toán </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-            <Text style={{ fontSize: 14, color: '#333', fontWeight: '600' }}>Kích hoạt</Text>
-            <Switch value={autoPay} onValueChange={setAutoPay} thumbColor={autoPay ? '#34a853' : undefined} />
-          </View>
-
-          <View style={styles.fieldRow}>
-            <Text style={styles.label}>Ngân hàng</Text>
-            <TouchableOpacity style={[styles.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]} onPress={() => setBankPickerVisible(true)}>
-              <Text style={{ color: bankCode ? '#111' : '#999' }}>
-                {bankCode ? `${bankCode} - ${(bankData as any[]).find(b => b.code === bankCode)?.name || ''}` : 'Chọn ngân hàng hỗ trợ'}
-              </Text>
-              <Ionicons name="chevron-down" size={18} color="#666" />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.fieldRow}>
-            <Text style={styles.label}>Số tài khoản</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Nhập số tài khoản"
-              keyboardType="number-pad"
-              value={accountNumber}
-              onChangeText={setAccountNumber}
-            />
-          </View>
-
-          <View style={styles.fieldRow}>
-            <Text style={styles.label}>Tên chủ tài khoản</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Nhập tên chủ TK"
-              value={accountName}
-              onChangeText={setAccountName}
-              onFocus={scrollToEndSoon}
-              returnKeyType="done"
-              blurOnSubmit={true}
-            />
-          </View>
-
-          <View style={styles.fieldRow}>
-            <Text style={styles.label}>Tiền tố nội dung</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="VD: SPORTNET-BOOKING"
-              value={addinfoPrefix}
-              onChangeText={setAddinfoPrefix}
-              autoCapitalize="characters"
-              onFocus={scrollToEndSoon}
-              returnKeyType="done"
-              blurOnSubmit={true}
-            />
-          </View>
-
-          <TouchableOpacity disabled={savingVietqr} onPress={handleSaveVietqr} style={[styles.saveBtn, savingVietqr && { opacity: 0.7 }]}>
-            {savingVietqr ? <ActivityIndicator color="#fff" /> : (
-              <>
-                <Ionicons name="save-outline" size={18} color="#fff" style={{ marginRight: 8 }} />
-                <Text style={styles.uploadText}>Lưu cấu hình VietQR</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
+        </ScrollView>
       </KeyboardAvoidingView>
       {/* Bank picker modal */}
       <Modal visible={bankPickerVisible} transparent animationType="fade">
@@ -314,7 +321,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 16, fontWeight: '700', color: '#111', marginBottom: 12 },
   qrImage: { width: '100%', height: 360, borderRadius: 8, backgroundColor: '#fafafa' },
   placeholder: { height: 240, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: '#eee', borderRadius: 8, backgroundColor: '#fafafa' },
-  uploadBtn: { marginTop: 14, backgroundColor: '#34a853', paddingVertical: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
+  uploadBtn: { marginTop: 14, backgroundColor: '#6bbe92', paddingVertical: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
   uploadText: { color: '#fff', fontWeight: '700' },
   fieldRow: { marginTop: 12 },
   label: { fontSize: 12, color: '#666', marginBottom: 6 },

@@ -56,7 +56,11 @@ export default function OwnerDashboardScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#6bbe92", "#7ed08f"]} style={[styles.header, { paddingTop: topInset }]}> 
+      <LinearGradient colors={["#6bbe92", "#7ed08f"]}
+        style={[styles.header, {
+          paddingTop: Platform.OS === 'android' ? topInset + 8: 28,
+          paddingBottom: Platform.OS === 'android' ? 16 : 16,
+        }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={styles.headerTitle}>Quản lý sân</Text>
           <TouchableOpacity onPress={() => router.push('/owner/qr' as any)} style={{ paddingVertical: 6, paddingHorizontal: 10, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 8, flexDirection: 'row', alignItems: 'center' }}>

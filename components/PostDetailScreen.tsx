@@ -319,15 +319,22 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             if (response.success) {
 
                 const nowLiked = !isLiked;
+                const newLikesCount = nowLiked ? Number(likesCount || 0) + 1 : Math.max(0, Number(likesCount || 0) - 1);
+                
                 setIsLiked(nowLiked);
-                // Optimistic local update with numeric coercion
-                setLikesCount(prev => nowLiked ? Number(prev || 0) + 1 : Math.max(0, Number(prev || 0) - 1));
+                setLikesCount(newLikesCount);
 
                 // Optional: sync exact count from server
                 try {
                     const likesRes = await getPostLikes(postId);
                     if (likesRes?.success && Array.isArray(likesRes.data)) {
-                        setLikesCount(likesRes.data.length);
+                        const serverLikesCount = likesRes.data.length;
+                        setLikesCount(serverLikesCount);
+                        
+                        // Update callback with server count if different
+                        if (onLikesUpdated && serverLikesCount !== newLikesCount) {
+                            onLikesUpdated(post.id, serverLikesCount, nowLiked);
+                        }
                     }
                 } catch (e) {
                     // best-effort; keep optimistic value on error
@@ -340,9 +347,9 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                     console.log(`🔄 [PostDetail] Calling onLikesUpdated callback:`, {
                         postId: post.id,
                         newLikesCount,
-                        newIsLiked
+                        newIsLiked: nowLiked
                     });
-                    onLikesUpdated(post.id, newLikesCount, newIsLiked);
+                    onLikesUpdated(post.id, newLikesCount, nowLiked);
                 } else {
                     console.warn(`⚠️ [PostDetail] onLikesUpdated callback not provided!`);
                 }
