@@ -7,6 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Image,
   Animated,
   Dimensions,
   Keyboard,
@@ -220,7 +221,15 @@ const LoginScreen = () => {
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                 >
-                  <Text style={styles.logoText}>SN</Text>
+                  <Image
+                    source={require('../../assets/images/logo.jpg')}
+                    style={{
+                      width: 130,
+                      height: 130,
+                      borderRadius: 20,
+                    }}
+                    resizeMode="cover"
+                  />
                 </LinearGradient>
               </View>
               <Text style={styles.welcomeText}>Chào mừng</Text>
@@ -427,8 +436,8 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
   },
   logoBackground: {
-    width: 80,
-    height: 80,
+    width: 130,
+    height: 130,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
@@ -451,7 +460,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   appTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontFamily: 'Poppins_700Bold',
     color: '#1a1c1e',
   },

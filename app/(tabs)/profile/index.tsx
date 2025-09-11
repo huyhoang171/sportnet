@@ -163,9 +163,9 @@ export default function ProfileScreen() {
                 const postId = post.Id || post.id;
                 const likeResponse = await checkUserLikedPost(Number(postId), userIdNum);
                 const isLiked = likeResponse?.success && likeResponse?.data?.hasLiked ? true : false;
-                
+
                 console.log(`[Profile] Post ${postId} like status:`, { isLiked });
-                
+
                 return {
                   ...post,
                   isLiked: isLiked
@@ -179,7 +179,7 @@ export default function ProfileScreen() {
               }
             })
           );
-          
+
           setProfilePosts(postsWithLikeStatus);
         } else {
           setProfilePosts([]);
@@ -200,13 +200,13 @@ export default function ProfileScreen() {
   const handleLikesUpdated = useCallback(async (postId: string, newLikesCount: number, isLiked: boolean) => {
     try {
       console.log(`[Profile] handleLikesUpdated called:`, { postId, newLikesCount, isLiked });
-      
+
       // Update the post in the posts array
-      setProfilePosts(prevPosts => 
+      setProfilePosts(prevPosts =>
         prevPosts.map(post => {
           if ((post.Id || post.id) === postId) {
-            return { 
-              ...post, 
+            return {
+              ...post,
               Heart_count: newLikesCount,
               heart_count: newLikesCount,
               like_count: newLikesCount,
@@ -236,13 +236,13 @@ export default function ProfileScreen() {
   const handleLikesUpdatedFromDetail = useCallback(async (postId: string, newLikesCount: number, isLiked: boolean) => {
     try {
       console.log(`[Profile] handleLikesUpdatedFromDetail called:`, { postId, newLikesCount, isLiked });
-      
+
       // Update the post in the posts array
-      setProfilePosts(prevPosts => 
+      setProfilePosts(prevPosts =>
         prevPosts.map(post => {
           if ((post.Id || post.id) === postId) {
-            return { 
-              ...post, 
+            return {
+              ...post,
               Heart_count: newLikesCount,
               heart_count: newLikesCount,
               like_count: newLikesCount,
@@ -417,12 +417,12 @@ export default function ProfileScreen() {
     const initialLikes = Number(
       (Array.isArray(post.likes) ? post.likes.length :
         Array.isArray(post.Likes) ? post.Likes.length :
-        post.likes ?? post.Likes ?? post._count?.likes ?? post._count?.Hearts ?? post._count?.hearts ?? post.Like_count ?? post.like_count ?? post.Heart_count ?? post.heart_count ?? 0) as any
+          post.likes ?? post.Likes ?? post._count?.likes ?? post._count?.Hearts ?? post._count?.hearts ?? post.Like_count ?? post.like_count ?? post.Heart_count ?? post.heart_count ?? 0) as any
     );
     const initialComments = Number(
       (Array.isArray(post.comments) ? post.comments.length :
         Array.isArray(post.Comments) ? post.Comments.length :
-        post.comments ?? post.Comments ?? post.CommentCount ?? post.comment_count ?? 0) as any
+          post.comments ?? post.Comments ?? post.CommentCount ?? post.comment_count ?? 0) as any
     );
     setSelectedPost({
       id: post.id,
@@ -815,10 +815,18 @@ export default function ProfileScreen() {
         }} />}
       >
         {/* Top bar */}
-        <View style={[styles.topBar, { paddingTop: Platform.OS === 'android' ? (topInset || 0) + 0  : 12}]}>
+        <View style={[styles.topBar, { paddingTop: Platform.OS === 'android' ? 8 : 12 }]}>
           <View style={styles.brandWrap}>
             <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.brandBadgeGradient}>
-              <Text style={styles.brandBadgeText}>SN</Text>
+              <Image
+                source={require('../../../assets/images/logo2.jpg')}
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 6,
+                }}
+                resizeMode="cover"
+              />
             </LinearGradient>
             <Text style={styles.brandText}>SportNet</Text>
           </View>
@@ -957,14 +965,14 @@ export default function ProfileScreen() {
                       }
                       likes={Number((
                         Array.isArray(p.likes) ? p.likes.length :
-                        Array.isArray(p.Likes) ? p.Likes.length :
-                        p._count?.likes ?? p._count?.Hearts ?? p._count?.hearts ??
-                        p.likes ?? p.Likes ?? p.like_count ?? p.Like_count ?? p.Heart_count ?? p.heart_count ?? 0
+                          Array.isArray(p.Likes) ? p.Likes.length :
+                            p._count?.likes ?? p._count?.Hearts ?? p._count?.hearts ??
+                            p.likes ?? p.Likes ?? p.like_count ?? p.Like_count ?? p.Heart_count ?? p.heart_count ?? 0
                       ) as any)}
                       comments={Number((
                         Array.isArray(p.comments) ? p.comments.length :
-                        Array.isArray(p.Comments) ? p.Comments.length :
-                        p.comments ?? p.Comments ?? p.comment_count ?? p.CommentCount ?? 0
+                          Array.isArray(p.Comments) ? p.Comments.length :
+                            p.comments ?? p.Comments ?? p.comment_count ?? p.CommentCount ?? 0
                       ) as any)}
                       isLiked={p.isLiked || false}
                       onLikesUpdated={handleLikesUpdated}
@@ -982,14 +990,14 @@ export default function ProfileScreen() {
                         location: p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? '',
                         likes: Number((
                           Array.isArray(p.likes) ? p.likes.length :
-                          Array.isArray(p.Likes) ? p.Likes.length :
-                          p._count?.likes ?? p._count?.Hearts ?? p._count?.hearts ??
-                          p.likes ?? p.Likes ?? p.like_count ?? p.Like_count ?? p.Heart_count ?? p.heart_count ?? 0
+                            Array.isArray(p.Likes) ? p.Likes.length :
+                              p._count?.likes ?? p._count?.Hearts ?? p._count?.hearts ??
+                              p.likes ?? p.Likes ?? p.like_count ?? p.Like_count ?? p.Heart_count ?? p.heart_count ?? 0
                         ) as any),
                         comments: Number((
                           Array.isArray(p.comments) ? p.comments.length :
-                          Array.isArray(p.Comments) ? p.Comments.length :
-                          p.comments ?? p.Comments ?? p.comment_count ?? p.CommentCount ?? 0
+                            Array.isArray(p.Comments) ? p.Comments.length :
+                              p.comments ?? p.Comments ?? p.comment_count ?? p.CommentCount ?? 0
                         ) as any),
                       })}
                       onShowDetail={() => handleViewDetail({
@@ -1006,14 +1014,14 @@ export default function ProfileScreen() {
                         location: p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? '',
                         likes: Number((
                           Array.isArray(p.likes) ? p.likes.length :
-                          Array.isArray(p.Likes) ? p.Likes.length :
-                          p._count?.likes ?? p._count?.Hearts ?? p._count?.hearts ??
-                          p.likes ?? p.Likes ?? p.like_count ?? p.Like_count ?? p.Heart_count ?? p.heart_count ?? 0
+                            Array.isArray(p.Likes) ? p.Likes.length :
+                              p._count?.likes ?? p._count?.Hearts ?? p._count?.hearts ??
+                              p.likes ?? p.Likes ?? p.like_count ?? p.Like_count ?? p.Heart_count ?? p.heart_count ?? 0
                         ) as any),
                         comments: Number((
                           Array.isArray(p.comments) ? p.comments.length :
-                          Array.isArray(p.Comments) ? p.Comments.length :
-                          p.comments ?? p.Comments ?? p.comment_count ?? p.CommentCount ?? 0
+                            Array.isArray(p.Comments) ? p.Comments.length :
+                              p.comments ?? p.Comments ?? p.comment_count ?? p.CommentCount ?? 0
                         ) as any),
                       })}
                     />
@@ -1720,9 +1728,9 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   brandBadgeGradient: {
-    width: 32, // ✅ Tăng từ 24 lên 32
-    height: 32, // ✅ Tăng từ 24 lên 32
-    borderRadius: 16, // ✅ Tăng từ 12 lên 16
+    width: 42, // ✅ Tăng từ 24 lên 32
+    height: 42, // ✅ Tăng từ 24 lên 32
+    borderRadius: 8, // ✅ Tăng từ 12 lên 16
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12, // ✅ Tăng từ 8 lên 12

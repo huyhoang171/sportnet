@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from "react";
 import {
   FlatList,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -237,7 +238,7 @@ export default function ScheduleScreen() {
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={{
-          paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 10 : 0,
+          paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
           paddingHorizontal: 16,
           paddingVertical: 16,
           flexDirection: 'row',
@@ -256,13 +257,15 @@ export default function ScheduleScreen() {
             alignItems: 'center',
             marginRight: 12,
           }}>
-            <Text style={{
-              color: '#6bbe92',
-              fontSize: 20,
-              fontWeight: '700',
-            }}>
-              SN
-            </Text>
+            <Image
+              source={require('../../../assets/images/logo2.jpg')}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 8,
+              }}
+              resizeMode="cover"
+            />
           </View>
           <Text style={{
             color: 'white',
@@ -367,7 +370,7 @@ export default function ScheduleScreen() {
                       <Ionicons name="football" size={20} color="#7ed08f" />
                     </View>
 
-                    <Text style={[styles.teamName, { textAlign: 'right' }]} numberOfLines={1} ellipsizeMode="tail">{m.away?.name || ''}</Text>
+                    <Text style={[styles.teamName, { textAlign: 'right', marginBottom: 5 }]} numberOfLines={1} ellipsizeMode="tail">{m.away?.name || ''}</Text>
 
                   </View>
                 </View>
