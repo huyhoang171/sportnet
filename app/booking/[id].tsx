@@ -3,7 +3,7 @@ import { addDays, format, getDay, isSameDay } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View ,Platform} from 'react-native';
 import { getAvailability } from '../../services/api'; // Import API service
 
 // --- DỮ LIỆU CỨNG CÒN LẠI ---
@@ -134,64 +134,139 @@ export default function DirectBookingScreen() {
                 {/* Date Selector */}
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Chọn ngày</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                        {weekDates.map((date, index) => {
-                            const isActive = isSameDay(date, selectedDate);
-                            return (
-                                <TouchableOpacity key={index} style={[styles.dateBox, isActive && styles.activeDateBox]} onPress={() => setSelectedDate(date)}>
-                                    <Text style={[styles.dateBoxDay, isActive && styles.activeDateText]}>{format(date, 'E', { locale: vi })}</Text>
-                                    <Text style={[styles.dateBoxDate, isActive && styles.activeDateText]}>{format(date, 'd')}</Text>
-                                    {isActive && <View style={styles.activeDot} />}
-                                </TouchableOpacity>
-                            );
-                        })}
-                    </ScrollView>
+                    <View style={styles.dateSelector}>
+                        <ScrollView 
+                            horizontal 
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={styles.dateScrollContainer}
+                        >
+                            {weekDates.map((date, index) => {
+                                const isActive = isSameDay(date, selectedDate);
+                                const isToday = isSameDay(date, new Date());
+                                return (
+                                    <TouchableOpacity 
+                                        key={index} 
+                                        style={[
+                                            styles.dateCard, 
+                                            isActive && styles.activeDateCard,
+                                            isToday && !isActive && styles.todayDateCard
+                                        ]} 
+                                        onPress={() => setSelectedDate(date)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text style={[
+                                            styles.dateDayText, 
+                                            isActive && styles.activeDateText,
+                                            isToday && !isActive && styles.todayDateText
+                                        ]}>
+                                            {format(date, 'E', { locale: vi })}
+                                        </Text>
+                                        <Text style={[
+                                            styles.dateNumberText, 
+                                            isActive && styles.activeDateText,
+                                            isToday && !isActive && styles.todayDateText
+                                        ]}>
+                                            {format(date, 'd')}
+                                        </Text>
+                                        {isActive && <View style={styles.selectedIndicator} />}
+                                        {isToday && !isActive && <View style={styles.todayIndicator} />}
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </ScrollView>
+                    </View>
                 </View>
 
                 {/* Legend */}
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Chú thích</Text>
-                    <View style={styles.legendContainer}>
-                        <View style={styles.legendItem}><View style={[styles.legendIndicator, styles.indicatorEmpty]} /><Text style={styles.legendText}>Trống</Text></View>
-                        <View style={styles.legendItem}><View style={[styles.legendIndicator, styles.indicatorBooked]} /><Text style={styles.legendText}>Đã đặt</Text></View>
-                        <View style={styles.legendItem}><View style={[styles.legendIndicator, styles.indicatorSelected]} /><Text style={styles.legendText}>Đang chọn</Text></View>
+                    <View style={styles.legendCard}>
+                        <View style={styles.legendRow}>
+                            <View style={styles.legendItem}>
+                                <View style={[styles.legendIndicator, styles.indicatorEmpty]} />
+                                <Text style={styles.legendText}>Trống</Text>
+                            </View>
+                            <View style={styles.legendItem}>
+                                <View style={[styles.legendIndicator, styles.indicatorBooked]} />
+                                <Text style={styles.legendText}>Đã đặt</Text>
+                            </View>
+                            <View style={styles.legendItem}>
+                                <View style={[styles.legendIndicator, styles.indicatorSelected]} />
+                                <Text style={styles.legendText}>Đang chọn</Text>
+                            </View>
+                        </View>
                     </View>
                 </View>
                 
                 {/* Time Slot Grid */}
-                <View style={styles.gridContainer}>
-                    {loadingSlots ? (
-                        <ActivityIndicator size="large" color="#6BBE92" style={{ marginVertical: 40 }}/>
-                    ) : (
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                            <View>
-                                <View style={styles.gridRow}>
-                                    <Text style={[styles.gridCell, styles.courtHeaderCell]}>Sân</Text>
-                                    {timeSlots.map(time => <Text key={time} style={[styles.gridCell, styles.timeHeaderCell]}>{time}</Text>)}
-                                </View>
-                                {venue.courts.map(court => (
-                                    <View key={court.id} style={styles.gridRow}>
-                                        <View style={[styles.gridCell, styles.courtHeaderCell]}><View style={styles.courtCircle}><Text style={styles.courtText}>{court.name}</Text></View></View>
-                                        {timeSlots.map(time => {
-                                            const isBooked = bookedSlots[court.id]?.includes(time);
-                                            const isSelected = isSlotSelected(court.id, time);
-                                            const currentPriceString = (pricePerSlot / 1000).toFixed(2);
-                                            return (
-                                                <TouchableOpacity 
-                                                    key={time} 
-                                                    style={[styles.gridCell, styles.slotCell, isBooked ? styles.slotBooked : (isSelected ? styles.slotSelected : styles.slotAvailable)]}
-                                                    onPress={() => !isBooked && handleSelectSlot(court.id, time)}
-                                                    disabled={isBooked}
-                                                >
-                                                    {isBooked ? <Text style={styles.slotBookedText}>X</Text> : (isSelected ? <Icon name="checkmark-sharp" size={18} color="#FFF" /> : <Text style={styles.slotAvailableText}>{currentPriceString}</Text>)}
-                                                </TouchableOpacity>
-                                            );
-                                        })}
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Chọn khung giờ</Text>
+                    <View style={styles.gridContainer}>
+                        {loadingSlots ? (
+                            <ActivityIndicator size="large" color="#6BBE92" style={{ marginVertical: 40 }}/>
+                        ) : (
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.gridScrollView}>
+                                <View style={styles.gridWrapper}>
+                                    {/* Header Row */}
+                                    <View style={styles.headerRow}>
+                                        <View style={styles.courtHeaderCell}>
+                                            <Text style={styles.courtHeaderText}>Sân</Text>
+                                        </View>
+                                        {timeSlots.map(time => (
+                                            <View key={time} style={styles.timeHeaderCell}>
+                                                <Text style={styles.timeHeaderText}>{time}</Text>
+                                            </View>
+                                        ))}
                                     </View>
-                                ))}
-                            </View>
-                        </ScrollView>
-                    )}
+                                    
+                                    {/* Court Rows */}
+                                    {venue.courts.map(court => (
+                                        <View key={court.id} style={styles.courtRow}>
+                                            <View style={styles.courtLabelCell}>
+                                                <View style={styles.courtBadge}>
+                                                    <Text style={styles.courtBadgeText}>{court.name}</Text>
+                                                </View>
+                                            </View>
+                                            {timeSlots.map(time => {
+                                                const isBooked = bookedSlots[court.id]?.includes(time);
+                                                const isSelected = isSlotSelected(court.id, time);
+                                                const currentPriceString = (pricePerSlot / 1000).toFixed(0) + 'k';
+                                                
+                                                return (
+                                                    <TouchableOpacity 
+                                                        key={time} 
+                                                        style={[
+                                                            styles.timeSlotCell,
+                                                            isBooked ? styles.slotBooked : 
+                                                            isSelected ? styles.slotSelected : 
+                                                            styles.slotAvailable
+                                                        ]}
+                                                        onPress={() => !isBooked && handleSelectSlot(court.id, time)}
+                                                        disabled={isBooked}
+                                                        activeOpacity={0.7}
+                                                    >
+                                                        {isBooked ? (
+                                                            <View style={styles.bookedSlotContent}>
+                                                                <Icon name="close" size={16} color="#999" />
+                                                            </View>
+                                                        ) : isSelected ? (
+                                                            <View style={styles.selectedSlotContent}>
+                                                                <Icon name="checkmark" size={16} color="#FFF" />
+                                                            </View>
+                                                        ) : (
+                                                            <View style={styles.availableSlotContent}>
+                                                                <Text style={styles.slotPriceText}>{currentPriceString}</Text>
+                                                            </View>
+                                                        )}
+                                                    </TouchableOpacity>
+                                                );
+                                            })}
+                                        </View>
+                                    ))}
+                                </View>
+                            </ScrollView>
+                        )}
+                    </View>
                 </View>
             </ScrollView>
 
@@ -248,47 +323,353 @@ export default function DirectBookingScreen() {
 // --- STYLESHEET ---
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F0F4F3' },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#6BBE92', padding: 15, paddingTop: 50 },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#6BBE92', padding: 15, paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 25, paddingBottom: 25 },
     headerTitle: { color: '#FFF', fontSize: 18, fontWeight: 'bold' },
-    venueCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderRadius: 12, padding: 15, margin: 15, elevation: 2, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 5 },
-    venueLogo: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#6BBE92', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-    venueLogoText: { color: '#FFF', fontSize: 18, fontWeight: 'bold' },
-    venueInfo: { flex: 1 },
-    venueName: { fontSize: 16, fontWeight: 'bold', color: '#333' },
-    venueLocation: { fontSize: 13, color: '#888' },
-    dateDisplay: { alignItems: 'flex-end' },
-    dateLabel: { fontSize: 12, color: '#888' },
-    dateText: { fontSize: 14, fontWeight: 'bold', color: '#333' },
+    venueCard: { 
+        flexDirection: 'row', 
+        alignItems: 'center', 
+        backgroundColor: '#FFF', 
+        borderRadius: 16, 
+        padding: 18, 
+        margin: 15, 
+        elevation: 3, 
+        shadowColor: '#000', 
+        shadowOpacity: 0.1, 
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        borderWidth: 1,
+        borderColor: '#F0F4F3'
+    },
+    venueLogo: { 
+        width: 52, 
+        height: 52, 
+        borderRadius: 26, 
+        backgroundColor: '#6BBE92', 
+        justifyContent: 'center', 
+        alignItems: 'center', 
+        marginRight: 15,
+        elevation: 2,
+        shadowColor: '#6BBE92',
+        shadowOpacity: 0.3,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 2 }
+    },
+    venueLogoText: { 
+        color: '#FFF', 
+        fontSize: 18, 
+        fontWeight: 'bold' 
+    },
+    venueInfo: { 
+        flex: 1,
+        marginRight: 10
+    },
+    venueName: { 
+        fontSize: 17, 
+        fontWeight: 'bold', 
+        color: '#333',
+        marginBottom: 2
+    },
+    venueLocation: { 
+        fontSize: 14, 
+        color: '#666',
+        fontWeight: '500'
+    },
+    dateDisplay: { 
+        alignItems: 'flex-end',
+        backgroundColor: '#F8FAF9',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#E8F5E9'
+    },
+    dateLabel: { 
+        fontSize: 11, 
+        color: '#6BBE92',
+        fontWeight: '600',
+        textTransform: 'uppercase',
+        letterSpacing: 0.5
+    },
+    dateText: { 
+        fontSize: 14, 
+        fontWeight: 'bold', 
+        color: '#333',
+        marginTop: 2
+    },
     section: { paddingHorizontal: 15, marginBottom: 15 },
     sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#333', marginBottom: 10 },
+    
+    // Date selector styles
+    dateSelector: {
+        backgroundColor: '#FFF',
+        borderRadius: 16,
+        padding: 8,
+        elevation: 2,
+        shadowColor: '#000',
+        shadowOpacity: 0.08,
+        shadowRadius: 6,
+        shadowOffset: { width: 0, height: 2 }
+    },
+    dateScrollContainer: {
+        paddingHorizontal: 4,
+        paddingVertical: 4
+    },
+    dateCard: {
+        alignItems: 'center',
+        backgroundColor: '#F8FAF9',
+        borderRadius: 16,
+        paddingVertical: 12,
+        paddingHorizontal: 16,
+        marginHorizontal: 4,
+        borderWidth: 2,
+        borderColor: 'transparent',
+        minWidth: 64,
+        elevation: 1,
+        shadowColor: '#6BBE92',
+        shadowOpacity: 0.1,
+        shadowRadius: 3,
+        shadowOffset: { width: 0, height: 1 }
+    },
+    activeDateCard: {
+        backgroundColor: '#6BBE92',
+        borderColor: '#5AAF82',
+        elevation: 3,
+        shadowOpacity: 0.2,
+        shadowRadius: 6,
+        shadowOffset: { width: 0, height: 3 }
+    },
+    todayDateCard: {
+        backgroundColor: '#E8F5E9',
+        borderColor: '#B8E6C1'
+    },
+    dateDayText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#666',
+        textTransform: 'uppercase',
+        marginBottom: 2
+    },
+    dateNumberText: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        color: '#333'
+    },
+    activeDateText: {
+        color: '#FFF'
+    },
+    todayDateText: {
+        color: '#6BBE92'
+    },
+    selectedIndicator: {
+        width: 20,
+        height: 3,
+        borderRadius: 2,
+        backgroundColor: '#FFF',
+        marginTop: 6,
+        opacity: 0.9
+    },
+    todayIndicator: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: '#6BBE92',
+        marginTop: 4
+    },
+    
+    // Legacy styles (keeping for compatibility)
     dateBox: { alignItems: 'center', backgroundColor: '#FFF', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 15, marginRight: 10, borderWidth: 1, borderColor: '#E0E0E0' },
     activeDateBox: { backgroundColor: '#6BBE92', borderColor: '#6BBE92' },
     dateBoxDay: { fontSize: 13, color: '#888' },
     dateBoxDate: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-    activeDateText: { color: '#FFF' },
     activeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFF', marginTop: 4 },
+    // Legend styles
+    legendCard: {
+        backgroundColor: '#FFF',
+        borderRadius: 12,
+        padding: 16,
+        elevation: 2,
+        shadowColor: '#000',
+        shadowOpacity: 0.06,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 2 }
+    },
+    legendRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+        alignItems: 'center'
+    },
     legendContainer: { flexDirection: 'row', alignItems: 'center' },
-    legendItem: { flexDirection: 'row', alignItems: 'center', marginRight: 20 },
-    legendIndicator: { width: 14, height: 14, borderRadius: 4, marginRight: 6 },
-    indicatorEmpty: { borderWidth: 1, borderColor: '#DDD' },
-    indicatorBooked: { backgroundColor: '#F0F0F0' },
-    indicatorSelected: { backgroundColor: '#6BBE92' },
-    legendText: { fontSize: 13, color: '#555' },
+    legendItem: { 
+        flexDirection: 'row', 
+        alignItems: 'center', 
+        paddingHorizontal: 8,
+        paddingVertical: 4
+    },
+    legendIndicator: { 
+        width: 16, 
+        height: 16, 
+        borderRadius: 8, 
+        marginRight: 8,
+        elevation: 1
+    },
+    indicatorEmpty: { 
+        backgroundColor: '#FAFBFA',
+        borderWidth: 1.5, 
+        borderColor: '#E0E8E0' 
+    },
+    indicatorBooked: { 
+        backgroundColor: '#F5F5F5',
+        borderWidth: 1,
+        borderColor: '#DADADA'
+    },
+    indicatorSelected: { 
+        backgroundColor: '#6BBE92',
+        borderWidth: 1,
+        borderColor: '#5AAF82'
+    },
+    legendText: { 
+        fontSize: 14, 
+        fontWeight: '500',
+        color: '#555' 
+    },
     
     // Grid styles
-    gridContainer: { marginHorizontal: 15, backgroundColor: '#FFF', borderRadius: 12, paddingVertical: 10, elevation: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 3 },
-    gridRow: { flexDirection: 'row' },
-    gridCell: { width: 80, height: 50, justifyContent: 'center', alignItems: 'center' },
-    courtHeaderCell: { width: 60, fontWeight: '500' },
-    timeHeaderCell: { color: '#888', fontSize: 12 },
-    courtCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F0F4F3', justifyContent: 'center', alignItems: 'center' },
-    courtText: { color: '#555', fontWeight: 'bold' },
-    slotCell: { borderRadius: 8, margin: 3, width: 74, height: 44 },
-    slotAvailable: { backgroundColor: '#FFF', borderWidth: 1, borderColor: '#E0E0E0' },
-    slotAvailableText: { fontSize: 11, color: '#555' },
-    slotBooked: { backgroundColor: '#F0F0F0' },
-    slotBookedText: { color: '#A0A0A0', fontSize: 14, fontWeight: 'bold' },
-    slotSelected: { backgroundColor: '#6BBE92' },
+    gridContainer: { 
+        backgroundColor: '#FFF', 
+        borderRadius: 16, 
+        padding: 12,
+        elevation: 3, 
+        shadowColor: '#000', 
+        shadowOpacity: 0.1, 
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 }
+    },
+    gridScrollView: { 
+        flex: 1 
+    },
+    gridWrapper: { 
+        minWidth: '100%' 
+    },
+    
+    // Header styles
+    headerRow: { 
+        flexDirection: 'row', 
+        borderBottomWidth: 2, 
+        borderBottomColor: '#F0F4F3', 
+        paddingBottom: 8, 
+        marginBottom: 8 
+    },
+    courtHeaderCell: { 
+        width: 100, 
+        height: 40, 
+        justifyContent: 'center', 
+        alignItems: 'center',
+        backgroundColor: '#F8FAF9',
+        borderRadius: 8,
+        marginRight: 8
+    },
+    courtHeaderText: { 
+        fontSize: 14, 
+        fontWeight: 'bold', 
+        color: '#6BBE92' 
+    },
+    timeHeaderCell: { 
+        width: 80, 
+        height: 40, 
+        justifyContent: 'center', 
+        alignItems: 'center',
+        backgroundColor: '#F8FAF9',
+        borderRadius: 8,
+        marginRight: 4
+    },
+    timeHeaderText: { 
+        fontSize: 12, 
+        fontWeight: '600', 
+        color: '#666' 
+    },
+    
+    // Court row styles
+    courtRow: { 
+        flexDirection: 'row', 
+        alignItems: 'center', 
+        marginBottom: 8 
+    },
+    courtLabelCell: { 
+        width: 100, 
+        height: 48, 
+        justifyContent: 'center', 
+        alignItems: 'center',
+        marginRight: 8
+    },
+    courtBadge: { 
+        width: 90, 
+        height: 36, 
+        borderRadius: 18, 
+        backgroundColor: '#E8F5E9', 
+        justifyContent: 'center', 
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#6BBE92'
+    },
+    courtBadgeText: { 
+        fontSize: 13, 
+        fontWeight: 'bold', 
+        color: '#6BBE92',
+        textAlign: 'center',
+        paddingHorizontal: 4
+    },
+    
+    // Time slot styles
+    timeSlotCell: { 
+        width: 80, 
+        height: 48, 
+        borderRadius: 12, 
+        marginRight: 4,
+        justifyContent: 'center', 
+        alignItems: 'center',
+        borderWidth: 1.5
+    },
+    slotAvailable: { 
+        backgroundColor: '#FAFBFA', 
+        borderColor: '#E0E8E0',
+        elevation: 1,
+        shadowColor: '#6BBE92',
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
+        shadowOffset: { width: 0, height: 1 }
+    },
+    slotBooked: { 
+        backgroundColor: '#F5F5F5', 
+        borderColor: '#DADADA' 
+    },
+    slotSelected: { 
+        backgroundColor: '#6BBE92', 
+        borderColor: '#5AAF82',
+        elevation: 2,
+        shadowColor: '#6BBE92',
+        shadowOpacity: 0.3,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 2 }
+    },
+    
+    // Slot content styles
+    availableSlotContent: {
+        justifyContent: 'center',
+        alignItems: 'center'
+    },
+    selectedSlotContent: {
+        justifyContent: 'center',
+        alignItems: 'center'
+    },
+    bookedSlotContent: {
+        justifyContent: 'center',
+        alignItems: 'center'
+    },
+    slotPriceText: { 
+        fontSize: 12, 
+        fontWeight: '600', 
+        color: '#6BBE92' 
+    },
 
     // Footer styles
     footer: { backgroundColor: '#FFF', padding: 15, borderTopWidth: 1, borderColor: '#E0E0E0', elevation: 10 },
@@ -303,37 +684,5 @@ const styles = StyleSheet.create({
     checkoutButtonDisabled: { backgroundColor: '#E0E0E0' },
     checkoutButtonText: { color: '#FFF', fontSize: 16, fontWeight: 'bold', marginLeft: 8 },
     checkoutButtonTextDisabled: { color: '#A0A0A0' },
-    // New styles for court name and payment button
-    courtColumn: { marginRight: 15 },
-    courtName: { fontSize: 14, fontWeight: 'bold', color: '#333', marginBottom: 5, textAlign: 'center' },
-    slotBox: { 
-      borderRadius: 8, 
-      margin: 3, 
-      width: 74, 
-      height: 44, 
-      justifyContent: 'center', 
-      alignItems: 'center' 
-    },
-    bookedSlot: { backgroundColor: '#F0F0F0' },
-    selectedSlot: { backgroundColor: '#6BBE92' },
-    slotText: { color: '#333', fontWeight: '500' },
-    paymentContainer: { 
-      padding: 15, 
-      borderTopWidth: 1, 
-      borderColor: '#E0E0E0', 
-      backgroundColor: '#FFF', 
-      elevation: 10 
-    },
-    paymentButton: { 
-      backgroundColor: '#6BBE92', 
-      borderRadius: 12, 
-      height: 50, 
-      justifyContent: 'center', 
-      alignItems: 'center' 
-    },
-    paymentButtonText: { 
-      color: '#FFF', 
-      fontSize: 16, 
-      fontWeight: 'bold' 
-    },
+
 });

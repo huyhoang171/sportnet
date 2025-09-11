@@ -5,12 +5,13 @@ import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   ImageBackground,
+  Platform,
   SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet, Text,
   TouchableOpacity,
-  View
+  View,
 } from 'react-native';
 
 
@@ -30,10 +31,10 @@ const REVIEWS = [
 ];
 
 const PHOTOS = [
-    'https://images.unsplash.com/photo-1560007236-39a8afd14d3a?q=80&w=2070&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1579952363873-27f3bade974d?q=80&w=1998&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1551952237-954a01c67568?q=80&w=2070&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1596328492210-3d_f49b1efc8?q=80&w=1974&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1560007236-39a8afd14d3a?q=80&w=2070&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1579952363873-27f3bade974d?q=80&w=1998&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1551952237-954a01c67568?q=80&w=2070&auto=format&fit=crop',
+  'https://images.unsplash.com/photo-1596328492210-3d_f49b1efc8?q=80&w=1974&auto=format&fit=crop',
 ];
 
 // Map of local images per sport. We require a handful of images from each folder
@@ -75,16 +76,16 @@ const SPORT_IMAGES = {
 
 // Type cho dữ liệu nhận được, giúp TypeScript không báo lỗi 'any'
 type VenueParams = {
-  id: string; name: string; address: string; open: string; phone: string; 
-  image: string; rating: string; distance: string; weekdayPrice: string; 
+  id: string; name: string; address: string; open: string; phone: string;
+  image: string; rating: string; distance: string; weekdayPrice: string;
   weekendPrice: string; courts: string; // courts là một chuỗi JSON
 };
 
 // Type cho một sân con sau khi đã được parse từ JSON
 type CourtItem = {
-    name: string;
-    weekdayPrice: number;
-    weekendPrice: number;
+  name: string;
+  weekdayPrice: number;
+  weekendPrice: number;
 };
 
 const InfoTab = ({ venue }: { venue: VenueParams }) => {
@@ -93,29 +94,33 @@ const InfoTab = ({ venue }: { venue: VenueParams }) => {
   const formatPrice = (price: string) => `${(parseInt(price) / 1000).toFixed(0)}.000đ`;
 
   return (
-    <ScrollView style={styles.tabContentContainer}>
+    <ScrollView
+      style={styles.tabContentContainer}
+      contentContainerStyle={{ flexGrow: 1 }}
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.infoSection}><Icon name="location-outline" size={24} color="#6BBE92" /><View style={styles.infoTextContainer}><Text style={styles.infoLabel}>Địa chỉ</Text><Text style={styles.infoText}>{venue.address}</Text></View></View>
       <View style={styles.infoSection}><Icon name="time-outline" size={24} color="#6BBE92" /><View style={styles.infoTextContainer}><Text style={styles.infoLabel}>Giờ hoạt động</Text><Text style={styles.infoText}>{venue.open} (Hàng ngày)</Text></View></View>
       <View style={styles.infoSection}><Icon name="call-outline" size={24} color="#6BBE92" /><View style={styles.infoTextContainer}><Text style={styles.infoLabel}>Liên hệ</Text><Text style={styles.infoText}>{venue.phone}</Text></View></View>
-      
+
       <TouchableOpacity style={styles.priceButton} onPress={() => setShowPriceTable(!showPriceTable)}>
         <Text style={styles.priceButtonText}>{showPriceTable ? 'Ẩn bảng giá' : 'Xem bảng giá'}</Text>
       </TouchableOpacity>
-      
+
       {showPriceTable && (
         <View style={styles.priceTableContainer}>
           <View style={styles.priceTableHeader}><Text style={styles.priceTableHeaderText}>Bảng giá thuê sân</Text></View>
           <View style={styles.table}>
-              <View style={styles.tableHeader}>
-                  <Text style={[styles.tableCell, styles.tableHeaderText]}>Khung giờ</Text>
-                  <Text style={[styles.tableCell, styles.tableHeaderText]}>Thứ 2-6</Text>
-                  <Text style={[styles.tableCell, styles.tableHeaderText]}>Thứ 7, CN & Lễ</Text>
-              </View>
-              <View style={styles.tableRow}>
-                <Text style={[styles.tableCell, styles.tableCellTime]}>Tất cả các giờ</Text>
-                <Text style={styles.tableCell}>{formatPrice(venue.weekdayPrice)}</Text>
-                <Text style={styles.tableCell}>{formatPrice(venue.weekendPrice)}</Text>
-              </View>
+            <View style={styles.tableHeader}>
+              <Text style={[styles.tableCell, styles.tableHeaderText]}>Khung giờ</Text>
+              <Text style={[styles.tableCell, styles.tableHeaderText]}>Thứ 2-6</Text>
+              <Text style={[styles.tableCell, styles.tableHeaderText]}>Thứ 7, CN & Lễ</Text>
+            </View>
+            <View style={styles.tableRow}>
+              <Text style={[styles.tableCell, styles.tableCellTime]}>Tất cả các giờ</Text>
+              <Text style={styles.tableCell}>{formatPrice(venue.weekdayPrice)}</Text>
+              <Text style={styles.tableCell}>{formatPrice(venue.weekendPrice)}</Text>
+            </View>
           </View>
         </View>
       )}
@@ -133,7 +138,11 @@ const LayoutTab = ({ courts }: { courts: CourtItem[] }) => {
   }
 
   return (
-    <ScrollView style={styles.tabContentContainer}>
+    <ScrollView
+      style={styles.tabContentContainer}
+      contentContainerStyle={{ flexGrow: 1 }}
+      showsVerticalScrollIndicator={false}
+    >
       <Text style={styles.sectionTitle}>Sơ đồ mặt bằng</Text>
       <View style={styles.layoutMapContainer}>
         <View style={styles.courtGrid}>
@@ -162,79 +171,90 @@ const LayoutTab = ({ courts }: { courts: CourtItem[] }) => {
 
 
 const PhotosTab = () => {
-    const venuePhotos = useMemo(() => {
-        const photos = [
-            require('../../assets/images/booking/1.jpg'),
-            require('../../assets/images/booking/2.jpg'),
-            require('../../assets/images/booking/3.jpg'),
-            require('../../assets/images/booking/4.jpg'),
-            require('../../assets/images/booking/5.jpg'),
-            require('../../assets/images/booking/6.jpg'),
-            require('../../assets/images/booking/7.jpg'),
-            require('../../assets/images/booking/8.jpg'),
-            require('../../assets/images/booking/9.jpg'),
-            require('../../assets/images/booking/10.jpg'),
-        ];
+  const venuePhotos = useMemo(() => {
+    const photos = [
+      require('../../assets/images/booking/1.jpg'),
+      require('../../assets/images/booking/2.jpg'),
+      require('../../assets/images/booking/3.jpg'),
+      require('../../assets/images/booking/4.jpg'),
+      require('../../assets/images/booking/5.jpg'),
+      require('../../assets/images/booking/6.jpg'),
+      require('../../assets/images/booking/7.jpg'),
+      require('../../assets/images/booking/8.jpg'),
+      require('../../assets/images/booking/9.jpg'),
+      require('../../assets/images/booking/10.jpg'),
+    ];
 
-        // Select 4 images cyclically for the venue
-        return photos.slice(0, 4);
-    }, []);
+    // Select 4 images cyclically for the venue
+    return photos.slice(0, 4);
+  }, []);
 
-    return (
-        <ScrollView style={styles.tabContentContainer}>
-            <View style={styles.photoGrid}>
-                {venuePhotos.map((uri, index) => (
-                    <View key={index} style={styles.photoWrapper}>
-                        <ImageBackground source={uri} style={styles.photoItem} imageStyle={{ borderRadius: 8 }}>
-                            <View style={styles.photoLabel}><Text style={styles.photoLabelText}>Ảnh {index + 1}</Text></View>
-                        </ImageBackground>
-                    </View>
-                ))}
-            </View>
-        </ScrollView>
-    );
+  return (
+    <ScrollView
+      style={styles.tabContentContainer}
+      contentContainerStyle={{ flexGrow: 1 }}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.photoGrid}>
+        {venuePhotos.map((uri, index) => (
+          <View key={index} style={styles.photoWrapper}>
+            <ImageBackground source={uri} style={styles.photoItem} imageStyle={{ borderRadius: 8 }}>
+              <View style={styles.photoLabel}><Text style={styles.photoLabelText}>Ảnh {index + 1}</Text></View>
+            </ImageBackground>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
 };
 
 const ReviewsTab = ({ venue }: { venue: VenueParams }) => (
-    <ScrollView style={styles.tabContentContainer}>
-        <View style={styles.reviewSummary}>
-            <View>
-                {/* SỬA LỖI: Thêm giá trị mặc định '0' cho rating */}
-                <Text style={styles.ratingValue}>{venue.rating || 'N/A'}</Text>
-                <View style={{ flexDirection: 'row' }}>
-                  {[...Array(5)].map((_, i) => (
-                    <Icon
-                      key={i}
-                      name={i < Math.round(parseFloat(venue.rating || '4')) ? 'star' : 'star-outline'}
-                      size={16}
-                      color="#FFD700"
-                    />
-                  ))}
-                </View>
-                <Text style={styles.reviewCount}>Từ {REVIEWS.length} đánh giá</Text>
-            </View>
-            <TouchableOpacity style={styles.writeReviewButton}><Text style={styles.writeReviewButtonText}>Viết đánh giá</Text></TouchableOpacity>
+  <ScrollView
+    style={styles.tabContentContainer}
+    contentContainerStyle={{ flexGrow: 1 }}
+    showsVerticalScrollIndicator={false}
+  >
+    <View style={styles.reviewSummary}>
+      <View>
+        {/* SỬA LỖI: Thêm giá trị mặc định '0' cho rating */}
+        <Text style={styles.ratingValue}>{venue.rating || 'N/A'}</Text>
+        <View style={{ flexDirection: 'row' }}>
+          {[...Array(5)].map((_, i) => (
+            <Icon
+              key={i}
+              name={i < Math.round(parseFloat(venue.rating || '4')) ? 'star' : 'star-outline'}
+              size={16}
+              color="#FFD700"
+            />
+          ))}
         </View>
-        {REVIEWS.map(item => (
-            <View key={item.id} style={styles.reviewCard}>
-                <View style={styles.reviewHeader}>
-                    <View style={styles.reviewAvatar}><Text style={styles.reviewAvatarText}>{item.initials}</Text></View>
-                    <View style={{flex: 1}}>
-                        <Text style={styles.reviewUser}>{item.user}</Text>
-                        <View style={{flexDirection: 'row'}}>{[...Array(5)].map((_, i) => <Icon key={i} name={i < item.rating ? "star" : "star-outline"} size={14} color="#FFD700" />)}</View>
-                    </View>
-                    <Text style={styles.reviewTime}>{item.time}</Text>
-                </View>
-                <Text style={styles.reviewText}>{item.text}</Text>
+        <Text style={styles.reviewCount}>Từ {REVIEWS.length} đánh giá</Text>
+      </View>
+      <TouchableOpacity style={styles.writeReviewButton}><Text style={styles.writeReviewButtonText}>Viết đánh giá</Text></TouchableOpacity>
+    </View>
+    <View style={{ marginBottom: Platform.OS === 'android' ? 35 : 0 }}>
+      {REVIEWS.map(item => (
+        <View key={item.id} style={styles.reviewCard}>
+          <View style={styles.reviewHeader}>
+            <View style={styles.reviewAvatar}><Text style={styles.reviewAvatarText}>{item.initials}</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.reviewUser}>{item.user}</Text>
+              <View style={{ flexDirection: 'row' }}>{[...Array(5)].map((_, i) => <Icon key={i} name={i < item.rating ? "star" : "star-outline"} size={14} color="#FFD700" />)}</View>
             </View>
-        ))}
-    </ScrollView>
+            <Text style={styles.reviewTime}>{item.time}</Text>
+          </View>
+          <Text style={styles.reviewText}>{item.text}</Text>
+        </View>
+      ))}
+    </View>
+
+  </ScrollView>
 );
 const Tab = createMaterialTopTabNavigator();
 
 export default function VenueDetailScreen() {
-  const venueParams = useLocalSearchParams<VenueParams>(); 
-  const router = useRouter(); 
+  const venueParams = useLocalSearchParams<VenueParams>();
+  const router = useRouter();
 
   // Cập nhật logic parse JSON cho courts
   const courts: CourtItem[] = useMemo(() => {
@@ -270,28 +290,28 @@ export default function VenueDetailScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <Stack.Screen options={{ headerShown: false }} /> 
+      <Stack.Screen options={{ headerShown: false }} />
       <StatusBar barStyle="light-content" />
 
-      <ScrollView stickyHeaderIndices={[1]}>
-  <ImageBackground source={headerImageSource || { uri: venueParams.image }} style={styles.headerImage}>
+      <View style={{ flex: 1 }}>
+        <ImageBackground source={headerImageSource || { uri: venueParams.image }} style={styles.headerImage}>
           <View style={styles.headerOverlay}>
             <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
               <Icon name="chevron-back" size={28} color="#FFF" />
             </TouchableOpacity>
             <View style={styles.headerInfo}>
-                <View style={styles.headerLogo}><Text style={styles.headerLogoText}>{venueParams.name.substring(0,2).toUpperCase()}</Text></View>
-                <View>
-                    <Text style={styles.headerTitle}>{venueParams.name}</Text>
-                    <View style={styles.headerRating}><Icon name="star" size={16} color="#FFD700" /><Text style={styles.headerRatingText}>{venueParams.rating}  •  {venueParams.distance}</Text></View>
-                </View>
+              <View style={styles.headerLogo}><Text style={styles.headerLogoText}>{venueParams.name.substring(0, 2).toUpperCase()}</Text></View>
+              <View>
+                <Text style={styles.headerTitle}>{venueParams.name}</Text>
+                <View style={styles.headerRating}><Icon name="star" size={16} color="#FFD700" /><Text style={styles.headerRatingText}>{venueParams.rating}  •  {venueParams.distance}</Text></View>
+              </View>
             </View>
             {/* Sửa lại Link để truyền đúng dữ liệu cho màn hình booking */}
-            <Link 
-              href={{ 
+            <Link
+              href={{
                 pathname: `/booking/[id]`, // Sử dụng đường dẫn hợp lệ theo định nghĩa của expo-router
                 params: { ...venueParams } // Truyền các tham số cần thiết
-              }} 
+              }}
               asChild
             >
               <TouchableOpacity style={styles.headerBookingButton}>
@@ -301,97 +321,153 @@ export default function VenueDetailScreen() {
             </Link>
           </View>
         </ImageBackground>
-        
-        <View style={{ flex: 1, minHeight: 600 }}> 
+
+        <View style={{ flex: 1 }}>
           <Tab.Navigator
             screenOptions={{
-                tabBarActiveTintColor: '#6BBE92',
-                tabBarInactiveTintColor: '#888',
-                tabBarIndicatorStyle: { backgroundColor: '#6BBE92', height: 3 },
-                tabBarLabelStyle: { fontSize: 14, fontWeight: 'bold', textTransform: 'none' },
-                tabBarStyle: { backgroundColor: '#FFF' },
+              tabBarActiveTintColor: '#6BBE92',
+              tabBarInactiveTintColor: '#888',
+              tabBarIndicatorStyle: { backgroundColor: '#6BBE92', height: 3 },
+              tabBarLabelStyle: { fontSize: 14, fontWeight: 'bold', textTransform: 'none' },
+              tabBarStyle: { backgroundColor: '#FFF' },
             }}
           ><Tab.Screen name="Thông tin" children={() => <InfoTab venue={venueParams} />} />
-          <Tab.Screen name="Sơ đồ" children={() => <LayoutTab courts={courts} />} />
-          <Tab.Screen name="Ảnh" component={PhotosTab} />
-          <Tab.Screen name="Đánh giá" children={() => <ReviewsTab venue={venueParams} />} />
+            <Tab.Screen name="Sơ đồ" children={() => <LayoutTab courts={courts} />} />
+            <Tab.Screen name="Ảnh" component={PhotosTab} />
+            <Tab.Screen name="Đánh giá" children={() => <ReviewsTab venue={venueParams} />} />
           </Tab.Navigator>
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F0F4F3' },
-    loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    headerImage: { height: 250, justifyContent: 'space-between' },
-    headerOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', padding: 15, paddingTop: 40 },
-    backButton: { position: 'absolute', top: 45, left: 15, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20, width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
-    headerInfo: { flexDirection: 'row', alignItems: 'center', position: 'absolute', bottom: 15, left: 15 },
-    headerLogo: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-    headerLogoText: { fontSize: 20, fontWeight: 'bold', color: '#6BBE92' },
-    headerTitle: { color: '#FFF', fontSize: 22, fontWeight: 'bold', textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5 },
-    headerRating: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-    headerRatingText: { color: '#FFF', marginLeft: 5, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5 },
-    headerBookingButton: { position: 'absolute', top: 48, right: 15, flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', borderRadius: 20, paddingVertical: 8, paddingHorizontal: 12 },
-    headerBookingButtonText: { fontWeight: 'bold', marginLeft: 5, color: '#333' },
-    tabContentContainer: { flex: 1, backgroundColor: '#F0F4F3', padding: 20 },
-    sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#333', marginBottom: 15 },
-    infoSection: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', padding: 15, borderRadius: 12, marginBottom: 10 },
-    infoTextContainer: { marginLeft: 15, flex: 1 },
-    infoLabel: { color: '#888', fontSize: 13 },
-    infoText: { color: '#333', fontSize: 15, fontWeight: '500' },
-    priceButton: { backgroundColor: '#6BBE92', padding: 15, borderRadius: 12, alignItems: 'center', marginVertical: 10 },
-    priceButtonText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
-    amenitiesContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        // Bỏ các style cũ như padding, backgroundColor... vì giờ amenityItem đã có
-    },
-    amenityItem: { 
-      width: '48%', // Giữ nguyên width
-      backgroundColor: '#FFF', 
-      padding: 15, 
-      borderRadius: 12, 
-      marginBottom: 10, 
-      alignItems: 'center' 
-    },
-    priceTableContainer: { backgroundColor: '#FFF', borderRadius: 12, marginBottom: 20, overflow: 'hidden' },
-    priceTableHeader: { backgroundColor: '#6BBE92', paddingVertical: 12, paddingHorizontal: 15 },
-    priceTableHeaderText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
-    table: { padding: 15 },
-    tableHeader: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#E0E0E0', paddingBottom: 10, marginBottom: 10 },
-    tableRow: { flexDirection: 'row', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
-    tableCell: { flex: 1, fontSize: 14, color: '#333', textAlign: 'center' },
-    tableHeaderText: { fontWeight: 'bold' },
-    tableCellTime: { textAlign: 'left', color: '#555' },
-    amenityText: { marginTop: 8, color: '#333' },
-    layoutMapContainer: { backgroundColor: '#E8F5E9', borderRadius: 12, padding: 15, alignItems: 'center', marginBottom: 20 },
-    courtGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginBottom: 15 },
-    courtBox: { width: 100, height: 80, backgroundColor: '#6BBE92', borderRadius: 8, justifyContent: 'center', alignItems: 'center', margin: 5 },
-    courtBoxText: { color: '#FFF', fontWeight: 'bold' },
-    receptionArea: { flexDirection: 'row', alignItems: 'center' },
-    receptionText: { marginLeft: 8, color: '#555' },
-    courtListContainer: { flexDirection: 'row', flexWrap: 'wrap' },
-    courtTag: { backgroundColor: '#FFF', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20, marginRight: 10, marginBottom: 10, borderWidth: 1, borderColor: '#ddd' },
-    courtTagText: { color: '#555' },
-    photoGrid: { flexDirection: 'row', flexWrap: 'wrap', margin: -5 },
-    photoWrapper: { width: '50%', padding: 5 },
-    photoItem: { height: 150, justifyContent: 'flex-end' },
-    photoLabel: { backgroundColor: 'rgba(0,0,0,0.5)', alignSelf: 'flex-start', padding: 5, borderRadius: 5, margin: 5 },
-    photoLabelText: { color: '#FFF', fontSize: 12 },
-    reviewSummary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#FFF', padding: 15, borderRadius: 12, marginBottom: 20 },
-    ratingValue: { fontSize: 32, fontWeight: 'bold', color: '#333' },
-    reviewCount: { color: '#888', marginTop: 4 },
-    writeReviewButton: { backgroundColor: '#E8F5E9', padding: 12, borderRadius: 8 },
-    writeReviewButtonText: { color: '#6BBE92', fontWeight: 'bold' },
-    reviewCard: { backgroundColor: '#FFF', padding: 15, borderRadius: 12, marginBottom: 10 },
-    reviewHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-    reviewAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#6BBE92', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
-    reviewAvatarText: { color: '#FFF', fontWeight: 'bold' },
-    reviewUser: { fontWeight: 'bold', color: '#333' },
-    reviewTime: { color: '#888', fontSize: 12 },
-    reviewText: { color: '#555', lineHeight: 20 },
+  container: { flex: 1, backgroundColor: '#F0F4F3' },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  headerImage: { height: 250, justifyContent: 'space-between' },
+  headerOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', padding: 15, paddingTop: 40 },
+  backButton: {
+    position: 'absolute',
+    left: 15,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: 20,
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...Platform.select({
+      ios: {
+        top: 20, // iOS có SafeAreaView nên cần padding thêm  
+      },
+      android: {
+        top: 45, // Android không cần padding thêm
+      },
+    })
+  },
+
+  headerInfo: { flexDirection: 'row', alignItems: 'center', position: 'absolute', bottom: 15, left: 15 },
+  headerLogo: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+  headerLogoText: { fontSize: 20, fontWeight: 'bold', color: '#6BBE92' },
+  headerTitle: { color: '#FFF', fontSize: 22, fontWeight: 'bold', textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5 },
+  headerRating: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+  headerRatingText: { color: '#FFF', marginLeft: 5, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 5 },
+  headerBookingButton: {
+    position: 'absolute',
+    ...Platform.select({
+      ios: {
+        top: 20, // iOS có SafeAreaView nên cần padding thêm  
+      },
+      android: {
+        top: 45, // Android không cần padding thêm
+      },
+    }),
+    right: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    borderRadius: 20,
+    paddingVertical: 8,
+    paddingHorizontal: 12
+  },
+  headerBookingButtonText: { fontWeight: 'bold', marginLeft: 5, color: '#333' },
+  tabContentContainer: {
+    backgroundColor: '#F0F4F3',
+    padding: 20,
+    paddingBottom: 40,
+  },
+  sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#333', marginBottom: 15 },
+  infoSection: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', padding: 15, borderRadius: 12, marginBottom: 10 },
+  infoTextContainer: { marginLeft: 15, flex: 1 },
+  infoLabel: { color: '#888', fontSize: 13 },
+  infoText: { color: '#333', fontSize: 15, fontWeight: '500' },
+  priceButton: { backgroundColor: '#6BBE92', padding: 15, borderRadius: 12, alignItems: 'center', marginVertical: 10 },
+  priceButtonText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
+  amenitiesContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    ...Platform.select({
+      android: {
+        marginBottom: 30,
+      },
+    }),
+    // Bỏ các style cũ như padding, backgroundColor... vì giờ amenityItem đã có
+  },
+  amenityItem: {
+    width: '48%', // Giữ nguyên width
+    backgroundColor: '#FFF',
+    padding: 15,
+    borderRadius: 12,
+    marginBottom: 10,
+    alignItems: 'center'
+  },
+  priceTableContainer: {
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  priceTableHeader: { backgroundColor: '#6BBE92', paddingVertical: 12, paddingHorizontal: 15 },
+  priceTableHeaderText: { color: '#FFF', fontSize: 16, fontWeight: 'bold' },
+  table: { padding: 15 },
+  tableHeader: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#E0E0E0', paddingBottom: 10, marginBottom: 10 },
+  tableRow: { flexDirection: 'row', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F0F0F0' },
+  tableCell: { flex: 1, fontSize: 14, color: '#333', textAlign: 'center' },
+  tableHeaderText: { fontWeight: 'bold' },
+  tableCellTime: { textAlign: 'left', color: '#555' },
+  amenityText: { marginTop: 8, color: '#333' },
+  layoutMapContainer: { backgroundColor: '#E8F5E9', borderRadius: 12, padding: 15, alignItems: 'center', marginBottom: 20 },
+  courtGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginBottom: 15 },
+  courtBox: { width: 100, height: 80, backgroundColor: '#6BBE92', borderRadius: 8, justifyContent: 'center', alignItems: 'center', margin: 5 },
+  courtBoxText: { color: '#FFF', fontWeight: 'bold' },
+  receptionArea: { flexDirection: 'row', alignItems: 'center' },
+  receptionText: { marginLeft: 8, color: '#555' },
+  courtListContainer: { flexDirection: 'row', flexWrap: 'wrap' },
+  courtTag: { backgroundColor: '#FFF', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20, marginRight: 10, marginBottom: 10, borderWidth: 1, borderColor: '#ddd' },
+  courtTagText: { color: '#555' },
+  photoGrid: { flexDirection: 'row', flexWrap: 'wrap', margin: -5 },
+  photoWrapper: { width: '50%', padding: 5 },
+  photoItem: { height: 150, justifyContent: 'flex-end' },
+  photoLabel: { backgroundColor: 'rgba(0,0,0,0.5)', alignSelf: 'flex-start', padding: 5, borderRadius: 5, margin: 5 },
+  photoLabelText: { color: '#FFF', fontSize: 12 },
+  reviewSummary: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    padding: 15,
+    borderRadius: 12,
+    marginBottom: 20
+  },
+  ratingValue: { fontSize: 32, fontWeight: 'bold', color: '#333' },
+  reviewCount: { color: '#888', marginTop: 4 },
+  writeReviewButton: { backgroundColor: '#E8F5E9', padding: 12, borderRadius: 8 },
+  writeReviewButtonText: { color: '#6BBE92', fontWeight: 'bold' },
+  reviewCard: { backgroundColor: '#FFF', padding: 15, borderRadius: 12, marginBottom: 10 },
+  reviewHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  reviewAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#6BBE92', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
+  reviewAvatarText: { color: '#FFF', fontWeight: 'bold' },
+  reviewUser: { fontWeight: 'bold', color: '#333' },
+  reviewTime: { color: '#888', fontSize: 12 },
+  reviewText: { color: '#555', lineHeight: 20 },
 });

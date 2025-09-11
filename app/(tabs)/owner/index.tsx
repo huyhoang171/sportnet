@@ -56,7 +56,11 @@ export default function OwnerDashboardScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient colors={["#6bbe92", "#7ed08f"]} style={[styles.header, { paddingTop: topInset }]}> 
+      <LinearGradient colors={["#6bbe92", "#7ed08f"]}
+        style={[styles.header, {
+          paddingTop: Platform.OS === 'android' ? topInset + 8: 28,
+          paddingBottom: Platform.OS === 'android' ? 16 : 16,
+        }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={styles.headerTitle}>Quản lý sân</Text>
           <TouchableOpacity onPress={() => router.push('/owner/qr' as any)} style={{ paddingVertical: 6, paddingHorizontal: 10, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 8, flexDirection: 'row', alignItems: 'center' }}>
@@ -86,8 +90,15 @@ export default function OwnerDashboardScreen() {
                 </View>
               </View>
               <TouchableOpacity style={styles.bookingButton} onPress={() => router.push('/owner/bookings')}>
-                <Ionicons name="calendar" size={18} color="#fff" />
-                <Text style={styles.bookingButtonText}>Mở đặt lịch</Text>
+                <LinearGradient
+                  colors={["#6bbe92", "#7ed08f"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.bookingButtonGradient}
+                >
+                  <Ionicons name="calendar" size={18} color="#fff" />
+                  <Text style={styles.bookingButtonText}>Mở đặt lịch</Text>
+                </LinearGradient>
               </TouchableOpacity>
             </TouchableOpacity>
           </View>
@@ -168,7 +179,8 @@ const styles = StyleSheet.create({
   bookingCardTitle: { fontSize: 16, fontWeight: '700', color: '#222' },
   bookingCardSubtitle: { marginTop: 4, fontSize: 12, color: '#666' },
   bookingCount: { fontSize: 18, fontWeight: '700', color: '#111' },
-  bookingButton: { marginTop: 12, backgroundColor: '#34a853', paddingVertical: 10, borderRadius: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  bookingButton: { marginTop: 12, borderRadius: 10 },
+  bookingButtonGradient: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 10, borderRadius: 10, width: '100%' },
   bookingButtonText: { color: '#fff', marginLeft: 8, fontWeight: '700' },
   cardIconWrap: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#e8f5ea', alignItems: 'center', justifyContent: 'center' },
   cardTitle: { marginTop: 8, fontSize: 14, color: '#333' },

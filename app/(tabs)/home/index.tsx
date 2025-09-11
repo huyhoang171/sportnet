@@ -9,7 +9,7 @@ import SearchResultsScreen from '@/components/SearchResultsScreen';
 import UserProfileScreen from '@/components/UserProfileScreen';
 import VideoDetailScreen from '@/components/VideoDetailScreen';
 import { useTabRefresh } from '@/contexts/TabRefreshContext';
-import { API_BASE_URL, ChatMessage, checkFollowStatus, FollowingItem, getAllPosts, getBlockedUsers, getChatHistory, getfriends, getUserProfileSimple } from '@/services/api.service';
+import { API_BASE_URL, ChatMessage, checkFollowStatus, checkUserLikedPost, FollowingItem, getAllPosts, getBlockedUsers, getChatHistory, getfriends, getUserProfileSimple } from '@/services/api.service';
 import { blockUser } from '@/services/apivideo';
 import { cacheService } from '@/services/cache.service';
 import { ConversationSummary, groupByPartner } from '@/services/chat.utils';
@@ -62,6 +62,7 @@ export default function HomeScreen() {
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const [blockedUserIds, setBlockedUserIds] = useState<number[]>([]);
   const lastRefreshTime = useRef<number>(0);
+  const scrollViewRef = useRef<ScrollView>(null);
 
   // 🔄 Function để refresh posts (có thể gọi từ tab press hoặc focus effect)
   const refreshPosts = useCallback(() => {
@@ -331,7 +332,7 @@ export default function HomeScreen() {
         console.log(`📋 [loadPosts] After mode filtering: ${filteredByMode.length} posts`);
 
         // Transform API data to match component format
-        const transformedPosts = filteredByMode.map((post: any) => {
+        const transformedPosts = await Promise.all(filteredByMode.map(async (post: any) => {
           console.log('🔄 [loadPosts] Transforming post:', {
             id: post.Id,
             title: post.Title,
@@ -362,29 +363,59 @@ export default function HomeScreen() {
             likes: post.Heart_count || 0,
             comments: post.comments?.length || 0,
             mode: post.Mode || 'public', // Thêm mode
+            isLiked: false, // Default value, will be updated below
           };
+
+          // ✅ Check like status for each post if user is logged in
+          if (currentUserId) {
+            try {
+              const likeResponse = await checkUserLikedPost(Number(post.Id), currentUserId);
+              if (likeResponse.success) {
+                transformedPost.isLiked = likeResponse.data?.hasLiked || false;
+              }
+            } catch (error) {
+              console.warn(`Failed to check like status for post ${post.Id}:`, error);
+              transformedPost.isLiked = false;
+            }
+          }
 
           console.log('✅ [loadPosts] Transformed post:', {
             id: transformedPost.id,
             title: transformedPost.postTitle,
             mode: transformedPost.mode,
             postImages: transformedPost.postImages,
-            imageCount: transformedPost.postImages?.length || 0
+            imageCount: transformedPost.postImages?.length || 0,
+            isLiked: transformedPost.isLiked
           });
 
           return transformedPost;
-        });
+        }));
         setPosts(transformedPosts);
         console.log(`✅ [loadPosts] Successfully loaded ${transformedPosts.length} image posts`);
+        
+        // Scroll to top after loading posts
+        setTimeout(() => {
+          scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+        }, 100);
       } else {
         console.error('[loadPosts] Failed to load posts from API');
         // Fallback to sample data if API fails
         setPosts(getSamplePosts());
+        
+        // Scroll to top for fallback data too
+        setTimeout(() => {
+          scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+        }, 100);
       }
     } catch (error) {
       console.error('[loadPosts] Error loading posts:', error);
       // Fallback to sample data if API fails
       setPosts(getSamplePosts());
+      
+      // Scroll to top for error case too
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+      }, 100);
     } finally {
       setIsLoading(false);
       console.log('📋 [loadPosts] Finished loading posts');
@@ -487,21 +518,32 @@ export default function HomeScreen() {
   };
 
   const handleViewDetail = (post: any) => {
+    // ✅ Always get the latest state from posts array to ensure sync
+    const latestPost = posts.find(p => p.id === post.id) || post;
+    
+    console.log(`🔍 [Home] handleViewDetail - Opening post ${post.id}:`, {
+      originalLikes: post.likes,
+      originalIsLiked: post.isLiked,
+      latestLikes: latestPost.likes,
+      latestIsLiked: latestPost.isLiked
+    });
+    
     setSelectedPost({
-      id: post.id,
-      userId: post.userId, // Add userId for follow functionality
-      author: post.userName,
-      avatar: post.userAvatar || "https://i.pravatar.cc/150?img=5",
-      timeAgo: post.postTime,
-      title: post.postTitle,
-      content: post.postContent || post.postTitle,
-      image: post.postImage || "https://images.unsplash.com/photo-1574629810360-7efbbe195018?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80",
-      images: post.postImages || [], // Add multiple images support
-      likes: post.likes,
-      comments: post.comments,
-      sport: post.sport,
-      topic: post.topic,
-      location: post.location,
+      id: latestPost.id,
+      userId: latestPost.userId, // Add userId for follow functionality
+      author: latestPost.userName,
+      avatar: latestPost.userAvatar || "https://i.pravatar.cc/150?img=5",
+      timeAgo: latestPost.postTime,
+      title: latestPost.postTitle,
+      content: latestPost.postContent || latestPost.postTitle,
+      image: latestPost.postImage || "https://images.unsplash.com/photo-1574629810360-7efbbe195018?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80",
+      images: latestPost.postImages || [], // Add multiple images support
+      likes: latestPost.likes,
+      comments: latestPost.comments,
+      sport: latestPost.sport,
+      topic: latestPost.topic,
+      location: latestPost.location,
+      isLiked: latestPost.isLiked || false, // ✅ Always use latest like status from posts array
     });
     setShowPostDetail(true);
   };
@@ -509,8 +551,8 @@ export default function HomeScreen() {
   const handleClosePostDetail = () => {
     setShowPostDetail(false);
     setSelectedPost(null);
-    // Refresh posts to get updated comment count
-    loadPosts();
+    // ✅ Don't reload all posts - likes and comments should already be synced via callbacks
+    // loadPosts(); // Removed to prevent overriding synchronized state
   };
 
   const handleCommentsUpdated = (newCount: number) => {
@@ -523,7 +565,49 @@ export default function HomeScreen() {
             : post
         )
       );
+      
+      // ✅ Also update selectedPost to keep it in sync
+      setSelectedPost((prev: any) => prev ? { ...prev, comments: newCount } : prev);
     }
+  };
+
+  // ✅ Handle likes update from PostCard
+  const handleLikesUpdated = (postId: string, newLikesCount: number, isLiked: boolean) => {
+    console.log(`🔄 [Home] handleLikesUpdated - Post ${postId}: ${newLikesCount} likes, isLiked: ${isLiked}`);
+    
+    setPosts(prevPosts =>
+      prevPosts.map(post =>
+        post.id === postId
+          ? { ...post, likes: newLikesCount, isLiked: isLiked }
+          : post
+      )
+    );
+
+    // ✅ Also update selectedPost if it's currently being viewed
+    if (selectedPost && selectedPost.id === postId) {
+      setSelectedPost((prev: any) => prev ? { ...prev, likes: newLikesCount, isLiked: isLiked } : prev);
+    }
+  };
+
+  // ✅ Handle likes update from PostDetailScreen
+  const handleLikesUpdatedFromDetail = (postId: string, newLikesCount: number, isLiked: boolean) => {
+    console.log(`🔄 [Home] handleLikesUpdatedFromDetail - Post ${postId}: ${newLikesCount} likes, isLiked: ${isLiked}`);
+    
+    setPosts(prevPosts =>
+      prevPosts.map(post =>
+        post.id === postId
+          ? { ...post, likes: newLikesCount, isLiked: isLiked }
+          : post
+      )
+    );
+    
+    // ✅ Also update selectedPost if it matches (same as comment logic)
+    if (selectedPost && selectedPost.id === postId) {
+      setSelectedPost((prev: any) => prev ? { ...prev, likes: newLikesCount, isLiked: isLiked } : prev);
+    }
+    
+    // ✅ Log updated posts for debugging
+    console.log(`🔄 [Home] Posts updated from detail screen for post ${postId}`);
   };
 
   const handleApplyFilter = async (filters: FilterOptions, filteredPosts?: any[]) => {
@@ -559,25 +643,42 @@ export default function HomeScreen() {
       console.log(`📋 Filter - After mode filtering: ${modeFilteredPosts.length} posts`);
 
       // Cập nhật posts với kết quả filter từ API
-      const transformedPosts = modeFilteredPosts.map((post: any) => ({
-        id: post.Id?.toString() || 'unknown',
-        userId: post.User_id || post.account?.Id,
-        userName: post.account?.Fullname || post.account?.User_name || 'Unknown User',
-        userAvatar: post.account?.Avatar || null,
-        userAvatarText: (post.account?.Fullname || post.account?.User_name || 'U')[0].toUpperCase(),
-        postTime: formatTimeAgo(post.Time || post.CreateAt || new Date().toISOString()),
-        postImage: post.Image || (post.images?.[0]?.Url || null),
-        postImages: post.images || [],
-        postTitle: post.Title || 'No Title',
-        postContent: post.Content || '',
-        sport: post.Sports || 'Khác',
-        topic: post.Topic || 'other',
-        location: post.Address || 'Không xác định',
-        tags: [],
-        likes: post._count?.likes || 0,
-        comments: post._count?.comments || 0,
-        isLiked: false,
-        mode: post.Mode || 'public', // Thêm mode
+      const transformedPosts = await Promise.all(modeFilteredPosts.map(async (post: any) => {
+        const transformedPost = {
+          id: post.Id?.toString() || 'unknown',
+          userId: post.User_id || post.account?.Id,
+          userName: post.account?.Fullname || post.account?.User_name || 'Unknown User',
+          userAvatar: post.account?.Avatar || null,
+          userAvatarText: (post.account?.Fullname || post.account?.User_name || 'U')[0].toUpperCase(),
+          postTime: formatTimeAgo(post.Time || post.CreateAt || new Date().toISOString()),
+          postImage: post.Image || (post.images?.[0]?.Url || null),
+          postImages: post.images || [],
+          postTitle: post.Title || 'No Title',
+          postContent: post.Content || '',
+          sport: post.Sports || 'Khác',
+          topic: post.Topic || 'other',
+          location: post.Address || 'Không xác định',
+          tags: [],
+          likes: post._count?.likes || 0,
+          comments: post._count?.comments || 0,
+          mode: post.Mode || 'public', // Thêm mode
+          isLiked: false, // Default value, will be updated below
+        };
+
+        // ✅ Check like status for each filtered post if user is logged in
+        if (currentUserId) {
+          try {
+            const likeResponse = await checkUserLikedPost(Number(post.Id), currentUserId);
+            if (likeResponse.success) {
+              transformedPost.isLiked = likeResponse.data?.hasLiked || false;
+            }
+          } catch (error) {
+            console.warn(`Failed to check like status for filtered post ${post.Id}:`, error);
+            transformedPost.isLiked = false;
+          }
+        }
+
+        return transformedPost;
       }));
 
       setPosts(transformedPosts);
@@ -694,7 +795,10 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={['#6bbe92', '#7ed08f']}
-        style={{ height: 20, justifyContent: "center" }}
+        style={{ 
+          height: Platform.OS === 'android' ? 0 : 20, 
+          justifyContent: "center" 
+        }}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
       >
@@ -707,7 +811,7 @@ export default function HomeScreen() {
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={{
-          paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+          paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
           paddingHorizontal: 16,
           paddingVertical: 16,
           flexDirection: 'row',
@@ -927,6 +1031,7 @@ export default function HomeScreen() {
       )} */}
 
       <ScrollView
+        ref={scrollViewRef}
         style={styles.content}
         refreshControl={
           <RefreshControl
@@ -977,7 +1082,7 @@ export default function HomeScreen() {
         {/* Post Cards */}
         {posts.map((post) => (
           <PostCard
-            key={post.id}
+            key={`${post.id}-${post.likes}-${post.isLiked}`} // ✅ Include likes and isLiked in key to force re-render
             id={post.id}
             userId={post.userId} // Thêm userId prop
             userName={post.userName}
@@ -995,9 +1100,12 @@ export default function HomeScreen() {
             tags={post.tags}
             likes={post.likes}
             comments={post.comments}
+            isLiked={post.isLiked} // ✅ Pass like status
             currentUserId={meId || undefined} // ✅ Pass current user ID
+            onLike={(postId, userId) => console.log('Like pressed for post', postId)}
+            onUnlike={(postId, userId) => console.log('Unlike pressed for post', postId)}
+            onLikesUpdated={handleLikesUpdated} // ✅ Add likes update callback
             onComment={() => console.log('Comment pressed for post', post.id)}
-            onMessage={() => console.log('Message pressed for post', post.id)}
             onShare={() => console.log('Share pressed for post', post.id)}
             onMenuPress={() => console.log('Menu pressed for post', post.id)}
             onViewDetail={() => handleViewDetail(post)}
@@ -1028,9 +1136,11 @@ export default function HomeScreen() {
       {/* Post Detail Modal */}
       {selectedPost && (
         <PostDetailScreen
+          key={selectedPost.id} // ✅ Add key to ensure proper re-mounting
           visible={showPostDetail}
           onClose={handleClosePostDetail}
           onCommentsUpdated={handleCommentsUpdated}
+          onLikesUpdated={handleLikesUpdatedFromDetail} // ✅ Add likes update callback
           post={selectedPost}
         />
       )}

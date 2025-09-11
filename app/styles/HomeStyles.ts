@@ -9,8 +9,8 @@ export const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#4CAF50',
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingHorizontal: 10,
+    paddingBottom: 10,
   },
   headerTop: {
     flexDirection: 'row',
@@ -271,7 +271,7 @@ export const styles = StyleSheet.create({
     fontWeight: '600',
   },
   filterButton: {
-    backgroundColor: '#7cbb7eff',
+    backgroundColor: '#7ed08f',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 20,

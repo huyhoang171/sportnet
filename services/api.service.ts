@@ -4,8 +4,7 @@ import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý asse
 import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
-export const API_BASE_URL = 'http://192.168.1.20:3000'; // For Android emulator
-
+export const API_BASE_URL = 'http://192.168.1.29:3000'; // For Android emulator
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
@@ -131,6 +130,11 @@ export const updatePassword = async (userId: number, oldPassword: string, newPas
 
 export const updateStory = async (userId: number, story: string): Promise<{ success: boolean; message: string }> => {
   const response = await api.post(`/profile/update-story`, { userId,story });
+  return response.data;
+};
+
+export const updatePhone = async (userId: number, phone: string): Promise<{ success: boolean; message: string }> => {
+  const response = await api.post(`/profile/update-phone`, { userId, phone });
   return response.data;
 };
 
@@ -1892,6 +1896,7 @@ export interface BookingDetail {
   ownerEmail: string | null;
   bookedBy?: string | null;
   bookedEmail?: string | null;
+  bookedPhone ?: string | null;
   note?: string | null;
   paymentProof?: string | null;
   slots: BookingSlotItem[];
@@ -1969,12 +1974,27 @@ export const getOwnerBookings = async (ownerId: number): Promise<OwnerBookingSum
         b.amount ?? b.Amount ?? b.total ?? b.Total ?? 0
       ),
       // Field name may come nested via field or court.field
-      fieldName: (
-        b.fieldName ?? b.FieldName ??
-        b.field?.name ?? b.Field?.Name ??
-        b.court?.field?.name ?? b.Court?.Field?.Name ??
-        null
-      ) as string | null,
+      fieldName: (() => {
+        const direct = (
+          b.fieldName ?? b.FieldName ??
+          b.field?.name ?? b.Field?.Name ??
+          b.court?.field?.name ?? b.Court?.Field?.Name ??
+          null
+        );
+        if (direct) return String(direct);
+        // Fallback: some APIs return fieldName inside the first slot
+        const s0 = (Array.isArray(b.slots) ? b.slots[0] : (Array.isArray(b.Slots) ? b.Slots[0] : undefined)) as any;
+        if (s0) {
+          const nested = (
+            s0.fieldName ?? s0.FieldName ??
+            s0.field?.name ?? s0.Field?.Name ??
+            s0.court?.field?.name ?? s0.Court?.Field?.Name ??
+            null
+          );
+          return nested ? String(nested) : null;
+        }
+        return null;
+      })() as string | null,
     }));
   } catch (e) {
     console.error('❌ [API] getOwnerBookings error:', e);
@@ -2173,6 +2193,14 @@ export const getOwnerBookingDetail = async (
         d.customerEmail ?? d.CustomerEmail ??
         d.Email ?? d.email ??
         d.user?.Email ?? d.account?.Email ?? d.customer?.Email ??
+        null
+      ) as string | null,
+      bookedPhone: (
+        d.bookedPhone ?? d.BookedPhone ??
+        d.bookerPhone ?? d.BookerPhone ??
+        d.customerPhone ?? d.CustomerPhone ??
+        d.Phone ?? d.phone ??
+        d.user?.Phone ?? d.account?.Phone ?? d.customer?.Phone ??
         null
       ) as string | null,
       slots: Array.isArray(d.slots ?? d.Slots ?? d.details ?? d.bookingDetails)

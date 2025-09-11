@@ -144,9 +144,9 @@ export default function MatchDetail() {
                      start={{ x: 0, y: 0 }}
                      end={{ x: 1, y: 0 }}
                      style={{
-                       paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
-                       paddingHorizontal: 25,
-                       height: 104,
+                       paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 16 : 34,
+                       paddingBottom: 20,
+                       paddingHorizontal: 30,
                        flexDirection: 'row',
                        alignItems: 'center',
                        justifyContent: 'space-between',

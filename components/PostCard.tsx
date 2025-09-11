@@ -57,8 +57,8 @@ interface PostCardProps {
   currentUserId?: number;
   onLike?: (postId: string, userId: number) => void;
   onUnlike?: (postId: string, userId: number) => void;
+  onLikesUpdated?: (postId: string, newLikesCount: number, isLiked: boolean) => void; // ✅ Add callback for likes update
   onComment?: () => void;
-  onMessage?: () => void;
   onShare?: () => void;
   onMenuPress?: () => void;
   onViewDetail?: () => void;
@@ -90,8 +90,8 @@ export default function PostCard({
   currentUserId,
   onLike,
   onUnlike,
+  onLikesUpdated, // ✅ Add callback prop
   onComment,
-  onMessage,
   onShare,
   onMenuPress,
   onViewDetail,
@@ -102,13 +102,21 @@ export default function PostCard({
 }: PostCardProps) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [isLikedState, setIsLikedState] = useState(isLiked);
+  const [isLikedState, setIsLikedState] = useState(isLiked || false); // ✅ Use props as initial value
   const [likesCount, setLikesCount] = useState(likes);
   const [commentsCount, setCommentsCount] = useState(0);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [shareModalVisible, setShareModalVisible] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false); // State for follow button
   const [moreVisible, setMoreVisible] = useState(false); // Modal for "more" menu
+
+  // ✅ Debug initial state
+  console.log(`🔍 [PostCard] Initial state for post ${id}:`, {
+    propsLikes: likes,
+    propsIsLiked: isLiked,
+    stateLikes: likesCount,
+    stateIsLiked: isLikedState
+  });
 
   const getTotalCommentsCount = (comments: any[]): number => {
     return comments.reduce((total, comment) => {
@@ -130,17 +138,39 @@ export default function PostCard({
     checkFollowStatusIfNeeded();
   }, []);
 
+
+  useEffect(() => {
+    setLikesCount(Number(likes) || 0);
+
+  }, [likes]);
+
   useEffect(() => {
     if (comments > 0) {
       setCommentsCount(comments);
     }
   }, [comments]);
 
+  // ✅ Sync isLiked state when props change
+  useEffect(() => {
+    console.log(`🔄 [PostCard] Props isLiked changed for post ${id}:`, {
+      propsIsLiked: isLiked,
+      currentStateIsLiked: isLikedState,
+      propsLikes: likes,
+      currentStateLikes: likesCount
+    });
+    
+    if (isLiked !== undefined && isLiked !== null) {
+      setIsLikedState(isLiked);
+    }
+    setLikesCount(likes);
+  }, [isLiked, likes, id]);
+
   useEffect(() => {
     if (currentUser?.id && id) {
+      // ✅ Only check like status once when component mounts
       checkLikeStatus();
     }
-  }, [currentUser, id]);
+  }, [currentUser?.id]); // ✅ Only depend on user ID, not the whole object
 
   useEffect(() => {
     checkFollowStatusIfNeeded();
@@ -174,9 +204,18 @@ export default function PostCard({
 
   const checkLikeStatus = async () => {
     try {
-      const response = await checkUserLikedPost(Number(id), currentUser.id);
-      if (response.success) {
-        setIsLikedState(response.data?.hasLiked || false);
+      // ✅ Only check from API if props don't provide like status
+      if (isLiked === undefined || isLiked === null) {
+        console.log(`🔍 [PostCard] No like status in props for post ${id}, checking from API...`);
+        const response = await checkUserLikedPost(Number(id), currentUser.id);
+        if (response.success) {
+          const serverLikeStatus = response.data?.hasLiked || false;
+          console.log(`🔍 [PostCard] Server like status for post ${id}: ${serverLikeStatus}`);
+          setIsLikedState(serverLikeStatus);
+        }
+      } else {
+        console.log(`🔍 [PostCard] Using like status from props for post ${id}: ${isLiked}`);
+        setIsLikedState(isLiked);
       }
     } catch (error) {
       console.error('Error checking like status:', error);
@@ -215,9 +254,31 @@ export default function PostCard({
       console.log('Post like response:', response);
 
       if (response.success) {
-        setIsLikedState(!isLikedState);
-        setLikesCount(isLikedState ? likesCount - 1 : likesCount + 1);
+        const newIsLiked = !isLikedState;
+        const newLikesCount = isLikedState ? likesCount - 1 : likesCount + 1;
+        
+        setIsLikedState(newIsLiked);
+        setLikesCount(newLikesCount);
+        
         console.log(`Post ${isLikedState ? 'unliked' : 'liked'} successfully`);
+        
+        // ✅ Call callback to update parent component
+        if (onLikesUpdated) {
+          console.log(`🔄 [PostCard] Calling onLikesUpdated callback for post ${id}:`, {
+            newLikesCount,
+            newIsLiked
+          });
+          onLikesUpdated(id, newLikesCount, newIsLiked);
+        } else {
+          console.warn(`⚠️ [PostCard] onLikesUpdated callback not provided for post ${id}`);
+        }
+        
+        // ✅ Call legacy callbacks if provided
+        if (newIsLiked && onLike) {
+          onLike(id, userId);
+        } else if (!newIsLiked && onUnlike) {
+          onUnlike(id, userId);
+        }
       } else {
         console.error('Failed to like/unlike post:', response);
         Alert.alert('Lỗi', response.message || 'Không thể thực hiện thao tác');
@@ -562,11 +623,9 @@ export default function PostCard({
                   resizeMode="cover"
                 />
               ) : (
-                <Image
-                  source={require('../assets/images/icon.png')}
-                  style={styles.avatarImage}
-                  resizeMode="cover"
-                />
+                <View style={[styles.avatarImage, styles.defaultAvatarContainer]}>
+                  <Ionicons name="person" size={20} color="#666" />
+                </View>
               )}
             </View>
             <View style={styles.userNameContainer}>
@@ -642,48 +701,37 @@ export default function PostCard({
         {renderModernImageLayout()}
 
         <View style={modernStyles.postStats}>
-          <View style={modernStyles.leftActions}>
-            <TouchableOpacity style={modernStyles.actionButton} onPress={handleLike}>
-              <View style={[modernStyles.iconContainer, isLikedState && modernStyles.likedContainer]}>
-                <Ionicons
-                  name={isLikedState ? "heart" : "heart-outline"}
-                  size={23}
-                  color={isLikedState ? "#FF3040" : "#65676B"}
-                />
-              </View>
-              {likesCount > 0 && (
-                <Text style={[modernStyles.actionText, isLikedState && modernStyles.likedText]}>
-                  {likesCount > 999 ? `${Math.floor(likesCount / 1000)}K` : likesCount}
-                </Text>
-              )}
-            </TouchableOpacity>
+          <TouchableOpacity style={modernStyles.actionButton} onPress={handleLike}>
+            <View style={[modernStyles.iconContainer, isLikedState && modernStyles.likedContainer]}>
+              <Ionicons
+                name={isLikedState ? "heart" : "heart-outline"}
+                size={23}
+                color={isLikedState ? "#FF3040" : "#65676B"}
+              />
+            </View>
+            {likesCount > 0 && (
+              <Text style={[modernStyles.actionText, isLikedState && modernStyles.likedText]}>
+                {likesCount > 999 ? `${Math.floor(likesCount / 1000)}K` : likesCount}
+              </Text>
+            )}
+          </TouchableOpacity>
 
-            <TouchableOpacity style={modernStyles.actionButton} onPress={onShowDetail}>
-              <View style={modernStyles.iconContainerComment}>
-                <Ionicons name="chatbubble-outline" size={20} color="#65676B" />
-              </View>
-              {commentsCount > 0 && (
-                <Text style={modernStyles.actionText}>
-                  {commentsCount > 999 ? `${Math.floor(commentsCount / 1000)}K` : commentsCount}
-                </Text>
-              )}
-            </TouchableOpacity>
+          <TouchableOpacity style={modernStyles.actionButton} onPress={onShowDetail}>
+            <View style={modernStyles.iconContainerComment}>
+              <Ionicons name="chatbubble-outline" size={20} color="#65676B" />
+            </View>
+            {commentsCount > 0 && (
+              <Text style={modernStyles.actionText}>
+                {commentsCount > 999 ? `${Math.floor(commentsCount / 1000)}K` : commentsCount}
+              </Text>
+            )}
+          </TouchableOpacity>
 
-            <TouchableOpacity style={modernStyles.actionButton} onPress={onMessage}>
-              <View style={modernStyles.iconContainer}>
-                <Ionicons name="paper-plane-outline" size={20} color="#65676B" />
-              </View>
-              <Text style={modernStyles.actionText}>Nhắn tin</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={modernStyles.rightActions}>
-            <TouchableOpacity style={modernStyles.shareButton} onPress={handleShare}>
-              <View style={modernStyles.iconContainer}>
-                <Ionicons name="share-outline" size={20} color="#65676B" />
-              </View>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity style={modernStyles.actionButton} onPress={handleShare}>
+            <View style={modernStyles.iconContainer}>
+              <Ionicons name="share-outline" size={20} color="#65676B" />
+            </View>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -770,15 +818,15 @@ const modernStyles = StyleSheet.create({
   },
   postStats: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'space-around',
     alignItems: 'center',
     paddingTop: 8,
-    paddingBottom: 4,
     paddingHorizontal: 4,
     marginTop: 8,
     borderTopWidth: 0.5,
     borderTopColor: '#E4E6EA',
-    minHeight: 48,
+    minHeight: 52,
+    flexWrap: 'nowrap',
   },
 
   leftActions: {
@@ -799,33 +847,52 @@ const modernStyles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
     paddingHorizontal: 8,
-    marginRight: 4,
     borderRadius: 18,
     minHeight: 32,
     backgroundColor: 'transparent',
     justifyContent: 'center',
+    flex: 1,
+    minWidth: 60,
   },
 
   iconContainer: {
     marginRight: 4,
-    padding: 4,
-    borderRadius: 16,
-    minWidth: 24,
-    minHeight: 24,
+    padding: 6,
+    borderRadius: 18,
+    minWidth: 36,
+    minHeight: 36,
+    backgroundColor: '#F0F0F0',
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
   },
   iconContainerComment: {
-    padding: 4,
-    borderRadius: 16,
+    padding: 6,
+    borderRadius: 18,
     marginRight: 4,
-    minWidth: 24,
-    minHeight: 24,
+    minWidth: 36,
+    minHeight: 36,
+    backgroundColor: '#F0F0F0',
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
   },
   likedContainer: {
-    backgroundColor: 'rgba(255, 48, 64, 0.1)',
+    backgroundColor: 'rgba(255, 194, 199, 0.94)',
     borderRadius: 16,
     // Loại bỏ transform để tránh chồng lấp trên Android
   },
@@ -836,7 +903,10 @@ const modernStyles = StyleSheet.create({
     color: '#65676B',
     letterSpacing: 0.1,
     marginLeft: 2,
-    flexShrink: 1,
+    flexShrink: 0,
+    flexGrow: 0,
+    textAlign: 'center',
+    minWidth: 20,
   },
 
   likedText: {
