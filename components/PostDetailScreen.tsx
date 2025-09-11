@@ -1296,15 +1296,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                             </View>
                         </Pressable>
 
-                        <Pressable style={styles.modalOptionRow} onPress={() => { /* Báo cáo */ handleCloseMore(); }}>
-                            <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)' }]}>
-                                <Ionicons name="flag" size={20} color="#FF3040" />
-                            </View>
-                            <View style={styles.optionTextWrap}>
-                                <Text style={[styles.optionTitle, { color: '#FF3040' }]}>Báo cáo</Text>
-                                <Text style={styles.optionSubtitle}>Vi phạm quy định cộng đồng</Text>
-                            </View>
-                        </Pressable>
+                        {/* Removed 'Báo cáo' option from post detail 3-dot menu */}
 
                         <Pressable style={styles.blockAction} onPress={handleBlockAuthorFromPost}>
                             <View style={styles.blockInner}>
