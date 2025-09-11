@@ -333,16 +333,16 @@ export default function ProfileScreen() {
     setProfilePosts(prev =>
       Array.isArray(prev)
         ? prev.map((p: any) => {
-            const pid = String(p.Id ?? p.id ?? p.postId ?? p.Post_id ?? p.PostId ?? '');
-            if (pid === selId) {
-              // Best-effort update common count fields
-              const clone = { ...p } as any;
-              if (typeof clone.comment_count === 'number') clone.comment_count = newCount;
-              if (typeof clone.CommentCount === 'number') clone.CommentCount = newCount;
-              return clone;
-            }
-            return p;
-          })
+          const pid = String(p.Id ?? p.id ?? p.postId ?? p.Post_id ?? p.PostId ?? '');
+          if (pid === selId) {
+            // Best-effort update common count fields
+            const clone = { ...p } as any;
+            if (typeof clone.comment_count === 'number') clone.comment_count = newCount;
+            if (typeof clone.CommentCount === 'number') clone.CommentCount = newCount;
+            return clone;
+          }
+          return p;
+        })
         : prev
     );
   };
@@ -532,12 +532,12 @@ export default function ProfileScreen() {
     setEditFullname(profileName);
     setEditStory(profileStory);
     setEditAvatarUri(avatarUri);
-  // Sync current values into edit form when opening
-  setEditFullname(profileName);
-  setEditStory(profileStory);
-  setEditAvatarUri(avatarUri);
-  setEditPhone(profilePhone);
-  setIsEditProfileOpen(true);
+    // Sync current values into edit form when opening
+    setEditFullname(profileName);
+    setEditStory(profileStory);
+    setEditAvatarUri(avatarUri);
+    setEditPhone(profilePhone);
+    setIsEditProfileOpen(true);
   };
 
   const pickImage = async () => {
@@ -560,13 +560,13 @@ export default function ProfileScreen() {
   };
 
   const saveEditProfile = async () => {
-  const newName = editFullname.trim() || profileName;
-  const newStory = editStory.trim();
-  const newPhone = (editPhone ?? '').trim();
-  setProfileName(newName);
-  setProfileStory(newStory);
-  setProfilePhone(newPhone);
-  setAvatarUri(editAvatarUri || avatarUri);
+    const newName = editFullname.trim() || profileName;
+    const newStory = editStory.trim();
+    const newPhone = (editPhone ?? '').trim();
+    setProfileName(newName);
+    setProfileStory(newStory);
+    setProfilePhone(newPhone);
+    setAvatarUri(editAvatarUri || avatarUri);
     setIsEditProfileOpen(false);
 
     // Persist to API and cache
@@ -582,13 +582,13 @@ export default function ProfileScreen() {
       const actions: string[] = [];
       const didChangeName = newName !== (userData?.fullname ?? '');
       const didChangeStory = newStory !== (userData?.story ?? '');
-  const didChangePhone = newPhone !== (userData?.phone ?? '');
+      const didChangePhone = newPhone !== (userData?.phone ?? '');
       const newAvatarValue = editAvatarUri || avatarUri || '';
       const didChangeAvatar = newAvatarValue !== (userData?.avatar ?? '');
 
       if (didChangeName) { tasks.push(updateFullname(userId, newName)); actions.push('Cập nhật họ tên'); }
       if (didChangeStory) { tasks.push(updateStory(userId, newStory)); actions.push('Cập nhật giới thiệu'); }
-  if (didChangePhone) { tasks.push(updatePhone(userId, newPhone)); actions.push('Cập nhật số điện thoại'); }
+      if (didChangePhone) { tasks.push(updatePhone(userId, newPhone)); actions.push('Cập nhật số điện thoại'); }
       if (didChangeAvatar && newAvatarValue) {
         // Nếu là file local (bắt đầu bằng file:// hoặc có dạng uri), upload lên server
         if (newAvatarValue.startsWith('file://') || newAvatarValue.startsWith('content://') || newAvatarValue.match(/^\/.*\.(jpg|jpeg|png)$/i)) {
@@ -1028,7 +1028,11 @@ export default function ProfileScreen() {
       )}
       {isSettingsOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsSettingsOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1130,7 +1134,11 @@ export default function ProfileScreen() {
       {/* Edit Profile overlay */}
       {isEditProfileOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsEditProfileOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1196,7 +1204,11 @@ export default function ProfileScreen() {
       {/* Change Password overlay */}
       {isChangePasswordOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsChangePasswordOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1246,7 +1258,11 @@ export default function ProfileScreen() {
       {/* Privacy overlay */}
       {isPrivacyOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsPrivacyOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1299,7 +1315,11 @@ export default function ProfileScreen() {
       {/* Notifications overlay */}
       {isNotificationsOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsNotificationsOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1337,7 +1357,11 @@ export default function ProfileScreen() {
       {/* Appearance overlay */}
       {isAppearanceOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsAppearanceOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1379,7 +1403,11 @@ export default function ProfileScreen() {
       {/* Language & Display overlay */}
       {isLanguageOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsLanguageOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
