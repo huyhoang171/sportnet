@@ -71,7 +71,16 @@ type SelectionModalProps = {
 const SelectionModal = ({ visible, title, options, onSelect, onClose }: SelectionModalProps) => (
   <Modal visible={visible} transparent={true} animationType="fade" onRequestClose={onClose}>
     <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={onClose}>
-      <View style={styles.modalContent}><Text style={styles.modalTitle}>{title}</Text>{options.map((option) => (<TouchableOpacity key={option} style={styles.modalOption} onPress={() => onSelect(option)}><Text style={styles.modalOptionText}>{option}</Text></TouchableOpacity>))}</View>
+      <View style={styles.modalContent}>
+        <Text style={styles.modalTitle}>{title}</Text>
+        <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={true}>
+          {options.map((option) => (
+            <TouchableOpacity key={option} style={styles.modalOption} onPress={() => onSelect(option)}>
+              <Text style={styles.modalOptionText}>{option}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
     </TouchableOpacity>
   </Modal>
 );
@@ -504,7 +513,7 @@ const styles = StyleSheet.create({
   },
   bookingButtonText: { color: '#FFF', fontWeight: 'bold', marginLeft: 8 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  modalContent: { backgroundColor: 'white', borderRadius: 12, padding: 20, width: '80%' },
+  modalContent: { backgroundColor: 'white', borderRadius: 12, padding: 20, width: '80%', maxHeight: 400 },
   modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 15, textAlign: 'center' },
   modalOption: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eee' },
   modalOptionText: { fontSize: 16, textAlign: 'center' },
