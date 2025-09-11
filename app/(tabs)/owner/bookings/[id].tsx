@@ -162,7 +162,12 @@ export default function OwnerBookingDetailScreen() {
                 detail.slots.map((s, idx) => (
                   <View key={`court-${s.date}-${s.startTime}-${s.endTime}-${idx}`} style={styles.rowBetween}>
                     <Text style={styles.colLeft}>{s.courtName || '—'}</Text>
-                    <Text style={styles.colRight}>{formatDisplayDate(s.date)} • {formatDisplayTime(s.startTime)} - {formatDisplayTime(s.endTime)}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Ionicons name="calendar-outline" size={14} color="#2ca06f" />
+                      <Text style={[styles.colRight, { marginLeft: 6 }]}>{formatDisplayDate(s.date)}</Text>
+                      <Ionicons name="time-outline" size={14} color="#2ca06f" style={{ marginLeft: 10 }} />
+                      <Text style={[styles.colRight, { marginLeft: 6 }]}>{formatDisplayTime(s.startTime)} - {formatDisplayTime(s.endTime)}</Text>
+                    </View>
                   </View>
                 ))
               ) : (
