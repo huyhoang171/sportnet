@@ -638,136 +638,7 @@ export default function VideoScreen() {
         >
           <Text style={styles.reloadButtonText}>Tạo video</Text>
         </TouchableOpacity>
-        {/* Ensure upload modal is available even when there is no video */}
-        <Modal visible={uploadVisible} transparent animationType="slide" onRequestClose={closeUpload}>
-          <View style={styles.modalOverlay}>
-            <View style={styles.createSheet}>
-              <View style={styles.createHeader}>
-                <Text style={styles.createTitle}>Tạo Video</Text>
-                <Pressable onPress={closeUpload} style={styles.closeButton}>
-                  <Ionicons name="close" size={24} color="#000" />
-                </Pressable>
-              </View>
-              <ScrollView contentContainerStyle={styles.createContent} showsVerticalScrollIndicator={false}>
-                {/* Mô tả */}
-                <View style={styles.card}>
-                  <Text style={styles.cardTitle}>Mô tả video</Text>
-                  <TextInput
-                    placeholder="Mô tả video của bạn..."
-                    placeholderTextColor="#9aa0a6"
-                    multiline
-                    value={postDescription}
-                    onChangeText={setPostDescription}
-                    style={styles.textArea}
-                    editable={!isUploading}
-                  />
-                </View>
-
-                {/* Chọn video */}
-                <View style={styles.card}>
-                  <Text style={styles.cardTitle}>Chọn video</Text>
-                  <Pressable onPress={handlePickVideo} style={[styles.videoPickItem, selectedVideoId && styles.videoPickItemSelected]} disabled={isUploading}>
-                    <View style={styles.videoPickIconWrap}>
-                      <Ionicons name="videocam" size={20} color="#fff" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.videoPickTitle}>{selectedVideoName ?? 'Chọn video từ thiết bị'}</Text>
-                    </View>
-                  </Pressable>
-                </View>
-
-                {/* Môn thể thao & Tags */}
-                <View style={styles.card}>
-                  <Text style={styles.cardTitle}>Môn thể thao & Tags</Text>
-                  <View style={styles.tagsWrap}>
-                    {tags.map(t => {
-                      const isSelected = selectedTags.includes(t);
-                      return (
-                        <Pressable
-                          key={t}
-                          onPress={() => {
-                            if (!isUploading) {
-                              setSelectedTags(prev => prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]);
-                            }
-                          }}
-                          style={[styles.tagChip, isSelected && styles.tagChipSelected]}
-                          disabled={isUploading}
-                        >
-                          <Text style={[styles.tagText, isSelected && styles.tagTextSelected]}>{t}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  <View style={styles.addTagRow}>
-                    <TextInput
-                      placeholder="Thêm tag tùy chỉnh..."
-                      placeholderTextColor="#9aa0a6"
-                      value={customTag}
-                      onChangeText={setCustomTag}
-                      style={[styles.input, { flex: 1 }]}
-                      editable={!isUploading}
-                    />
-                    <TouchableOpacity style={styles.addTagBtn} onPress={() => { if (customTag.trim() && !isUploading) { const t = customTag.trim(); setTags(prev => prev.includes(t) ? prev : [t, ...prev]); setCustomTag(''); } }} disabled={isUploading}>
-                      <Text style={styles.addTagBtnText}>Thêm</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                {/* Quyền riêng tư */}
-                <View style={styles.card}>
-                  <Text style={styles.cardTitle}>Quyền riêng tư</Text>
-                  {[
-                    { key: 'public', title: 'Công khai', desc: 'Mọi người có thể xem' },
-                    { key: 'friends', title: 'Bạn bè', desc: 'Chỉ bạn bè có thể xem' },
-                    { key: 'private', title: 'Riêng tư', desc: 'Chỉ mình bạn có thể xem' },
-                  ].map(opt => (
-                    <Pressable key={opt.key} onPress={() => !isUploading && setSelectedPrivacy(opt.key as any)} style={[styles.privacyRow, selectedPrivacy === opt.key && styles.privacySelected]} disabled={isUploading}>
-                      <View style={styles.privacyRadio}>
-                        {selectedPrivacy === opt.key ? <View style={styles.radioDot} /> : null}
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.privacyTitle}>{opt.title}</Text>
-                        <Text style={styles.privacyDesc}>{opt.desc}</Text>
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
-              </ScrollView>
-              {isUploading && (
-                <View style={styles.uploadingOverlay}>
-                  <View style={styles.uploadingContent}>
-                    <ActivityIndicator size="large" color="#34a853" />
-                    <Text style={styles.uploadingText}>Đang tải lên video...</Text>
-                    <Text style={styles.uploadingSubtext}>Vui lòng đợi trong giây lát</Text>
-                  </View>
-                </View>
-              )}
-              <View style={styles.createFooter}>
-                <TouchableOpacity
-                  onPress={handleCreatePost}
-                  disabled={!selectedVideoId || selectedTags.length === 0 || isUploading}
-                  style={[styles.createButton, (!selectedVideoId || selectedTags.length === 0 || isUploading) && styles.createButtonDisabled]}
-                >
-                  {isUploading ? (
-                    <ActivityIndicator color="white" />
-                  ) : (
-                    <Text style={styles.createButtonText}>Tạo</Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
-
-        {/* Picking spinner modal (also needed when opening picker) */}
-        <Modal visible={isPicking} transparent animationType="none">
-          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center' }}>
-            <View style={{ padding: 20, backgroundColor: '#fff', borderRadius: 8, alignItems: 'center' }}>
-              <ActivityIndicator size="large" color="#34a853" />
-              <Text style={{ marginTop: 12 }}>Đang xử lý video...</Text>
-            </View>
-          </View>
-        </Modal>
+  {/* Duplicate upload modal removed (main upload modal exists in the normal return). */}
       </View>
     );
   }
@@ -1137,16 +1008,6 @@ export default function VideoScreen() {
               </View>
             </Pressable>
 
-            <Pressable style={styles.modalOptionRow} onPress={() => { /* Lưu video */ setMoreVisible(false); }}>
-              <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(52,168,83,0.12)' }]}>
-                <Ionicons name="bookmark" size={20} color="#34a853" />
-              </View>
-              <View style={styles.optionTextWrap}>
-                <Text style={styles.optionTitle}>Lưu video</Text>
-                <Text style={styles.optionSubtitle}>Lưu vào bộ sưu tập</Text>
-              </View>
-            </Pressable>
-
             <Pressable style={styles.modalOptionRow} onPress={() => { /* Sao chép liên kết */ setMoreVisible(false); }}>
               <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(52,168,83,0.12)' }]}>
                 <Ionicons name="link" size={20} color="#34a853" />
@@ -1154,16 +1015,6 @@ export default function VideoScreen() {
               <View style={styles.optionTextWrap}>
                 <Text style={styles.optionTitle}>Sao chép liên kết</Text>
                 <Text style={styles.optionSubtitle}>Chia sẻ video này</Text>
-              </View>
-            </Pressable>
-
-            <Pressable style={styles.modalOptionRow} onPress={() => { /* Báo cáo */ setMoreVisible(false); }}>
-              <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)' }]}>
-                <Ionicons name="flag" size={20} color="#FF3040" />
-              </View>
-              <View style={styles.optionTextWrap}>
-                <Text style={[styles.optionTitle, { color: '#FF3040' }]}>Báo cáo video</Text>
-                <Text style={styles.optionSubtitle}>Vi phạm quy định cộng đồng</Text>
               </View>
             </Pressable>
 
