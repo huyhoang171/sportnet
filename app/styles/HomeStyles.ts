@@ -9,8 +9,8 @@ export const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#4CAF50',
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingHorizontal: 10,
+    paddingBottom: 10,
   },
   headerTop: {
     flexDirection: 'row',

@@ -74,6 +74,26 @@ export default function ProfileScreen() {
     return msg;
   };
 
+  // Format ISO date/time to a Vietnamese "time ago" string
+  const formatTimeAgo = (dateString?: string) => {
+    try {
+      const input = dateString || new Date().toISOString();
+      const now = new Date();
+      const d = new Date(input);
+      if (isNaN(d.getTime())) return '';
+      const diffMs = now.getTime() - d.getTime();
+      const diffMins = Math.floor(diffMs / (1000 * 60));
+      const diffHours = Math.floor(diffMins / 60);
+      const diffDays = Math.floor(diffHours / 24);
+      if (diffDays > 0) return `${diffDays} ngày trước`;
+      if (diffHours > 0) return `${diffHours} giờ trước`;
+      if (diffMins > 0) return `${diffMins} phút trước`;
+      return 'Vừa xong';
+    } catch {
+      return '';
+    }
+  };
+
   // Profile state (used by header card)
   const [profileName, setProfileName] = useState('');
   const [profileStory, setProfileStory] = useState('');
@@ -301,6 +321,17 @@ export default function ProfileScreen() {
 
   // Open post detail (mirror Home)
   const handleViewDetail = (post: any) => {
+    // Normalize like and comment counts defensively
+    const initialLikes = Number(
+      (Array.isArray(post.likes) ? post.likes.length :
+        Array.isArray(post.Likes) ? post.Likes.length :
+        post.likes ?? post.Likes ?? post._count?.likes ?? post._count?.Hearts ?? post._count?.hearts ?? post.Like_count ?? post.like_count ?? post.Heart_count ?? post.heart_count ?? 0) as any
+    );
+    const initialComments = Number(
+      (Array.isArray(post.comments) ? post.comments.length :
+        Array.isArray(post.Comments) ? post.Comments.length :
+        post.comments ?? post.Comments ?? post.CommentCount ?? post.comment_count ?? 0) as any
+    );
     setSelectedPost({
       id: post.id,
       userId: post.userId,
@@ -311,8 +342,8 @@ export default function ProfileScreen() {
       content: post.postContent || post.postTitle,
       image: post.postImage,
       images: post.postImages || [],
-      likes: post.likes,
-      comments: post.comments,
+      likes: initialLikes,
+      comments: initialComments,
       sport: post.sport,
       topic: post.topic,
       location: post.location,
@@ -692,7 +723,7 @@ export default function ProfileScreen() {
         }} />}
       >
         {/* Top bar */}
-        <View style={[styles.topBar, { paddingTop: (topInset || 0) + 12 }]}>
+        <View style={[styles.topBar, { paddingTop: Platform.OS === 'android' ? (topInset || 0) + 0  : 8}]}>
           <View style={styles.brandWrap}>
             <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.brandBadgeGradient}>
               <Text style={styles.brandBadgeText}>SN</Text>
@@ -818,7 +849,7 @@ export default function ProfileScreen() {
                       userId={account.Id ?? account.Id_account ?? account.Id}
                       userAvatar={account.Avatar}
                       userName={account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng'}
-                      postTime={p.CreateAt ?? p.createdAt ?? ''}
+                      postTime={formatTimeAgo(String(p.Time ?? p.time ?? p.CreateAt ?? p.createAt ?? p.createdAt ?? ''))}
                       postImages={p.images ?? p.Images ?? []}
                       tags={p.tags ?? p.Tags ?? p.hashTags ?? p.hashtags ?? []}
                       postTitle={p.Title ?? p.title ?? ''}
@@ -832,37 +863,64 @@ export default function ProfileScreen() {
                       location={
                         p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? ''
                       }
-                      likes={p.like_count ?? p.Like_count ?? 0}
-                      comments={p.comment_count ?? p.CommentCount ?? 0}
+                      likes={Number((
+                        Array.isArray(p.likes) ? p.likes.length :
+                        Array.isArray(p.Likes) ? p.Likes.length :
+                        p._count?.likes ?? p._count?.Hearts ?? p._count?.hearts ??
+                        p.likes ?? p.Likes ?? p.like_count ?? p.Like_count ?? p.Heart_count ?? p.heart_count ?? 0
+                      ) as any)}
+                      comments={Number((
+                        Array.isArray(p.comments) ? p.comments.length :
+                        Array.isArray(p.Comments) ? p.Comments.length :
+                        p.comments ?? p.Comments ?? p.comment_count ?? p.CommentCount ?? 0
+                      ) as any)}
                       onViewDetail={() => handleViewDetail({
                         id: postId,
                         userId: account.Id ?? account.Id_account ?? account.Id,
                         userAvatar: account.Avatar,
                         userName: account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng',
-                        postTime: p.CreateAt ?? p.createdAt ?? '',
+                        postTime: formatTimeAgo(String(p.Time ?? p.time ?? p.CreateAt ?? p.createAt ?? p.createdAt ?? '')),
                         postImages: p.images ?? p.Images ?? [],
                         postTitle: p.Title ?? p.title ?? '',
                         postContent: p.Content ?? p.content ?? '',
                         sport: p.sports ?? p.Sports ?? p.sport ?? p.Sport ?? p.sport_name ?? p.sportName ?? '',
                         topic: p.topic ?? p.Topic ?? p.topicId ?? p.TopicId ?? p.topic_name ?? p.topicName ?? '',
                         location: p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? '',
-                        likes: p.like_count ?? p.Like_count ?? 0,
-                        comments: p.comment_count ?? p.CommentCount ?? 0,
+                        likes: Number((
+                          Array.isArray(p.likes) ? p.likes.length :
+                          Array.isArray(p.Likes) ? p.Likes.length :
+                          p._count?.likes ?? p._count?.Hearts ?? p._count?.hearts ??
+                          p.likes ?? p.Likes ?? p.like_count ?? p.Like_count ?? p.Heart_count ?? p.heart_count ?? 0
+                        ) as any),
+                        comments: Number((
+                          Array.isArray(p.comments) ? p.comments.length :
+                          Array.isArray(p.Comments) ? p.Comments.length :
+                          p.comments ?? p.Comments ?? p.comment_count ?? p.CommentCount ?? 0
+                        ) as any),
                       })}
                       onShowDetail={() => handleViewDetail({
                         id: postId,
                         userId: account.Id ?? account.Id_account ?? account.Id,
                         userAvatar: account.Avatar,
                         userName: account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng',
-                        postTime: p.CreateAt ?? p.createdAt ?? '',
+                        postTime: formatTimeAgo(String(p.Time ?? p.time ?? p.CreateAt ?? p.createAt ?? p.createdAt ?? '')),
                         postImages: p.images ?? p.Images ?? [],
                         postTitle: p.Title ?? p.title ?? '',
                         postContent: p.Content ?? p.content ?? '',
                         sport: p.sports ?? p.Sports ?? p.sport ?? p.Sport ?? p.sport_name ?? p.sportName ?? '',
                         topic: p.topic ?? p.Topic ?? p.topicId ?? p.TopicId ?? p.topic_name ?? p.topicName ?? '',
                         location: p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? '',
-                        likes: p.like_count ?? p.Like_count ?? 0,
-                        comments: p.comment_count ?? p.CommentCount ?? 0,
+                        likes: Number((
+                          Array.isArray(p.likes) ? p.likes.length :
+                          Array.isArray(p.Likes) ? p.Likes.length :
+                          p._count?.likes ?? p._count?.Hearts ?? p._count?.hearts ??
+                          p.likes ?? p.Likes ?? p.like_count ?? p.Like_count ?? p.Heart_count ?? p.heart_count ?? 0
+                        ) as any),
+                        comments: Number((
+                          Array.isArray(p.comments) ? p.comments.length :
+                          Array.isArray(p.Comments) ? p.Comments.length :
+                          p.comments ?? p.Comments ?? p.comment_count ?? p.CommentCount ?? 0
+                        ) as any),
                       })}
                     />
                     {postRightAccessory ? (
@@ -1523,7 +1581,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#eaeaea',
     backgroundColor: '#fff',
-    minHeight: 64, // ✅ Thêm chiều cao tối thiểu
+    minHeight: 32, // ✅ Thêm chiều cao tối thiểu
   },
   brandWrap: {
     flexDirection: 'row',

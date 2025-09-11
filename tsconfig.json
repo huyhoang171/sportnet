@@ -12,7 +12,8 @@
     "**/*.ts",
     "**/*.tsx",
     ".expo/types/**/*.ts",
-    "expo-env.d.ts"
+  "expo-env.d.ts",
+  "types/**/*.d.ts"
   ]
 }
 //docker-compose exec backend npx prisma studio --hostname 0.0.0.0 --port 5555
