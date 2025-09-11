@@ -17,7 +17,6 @@ import {
 // ...existing code...
 import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, useFonts } from '@expo-google-fonts/poppins';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -31,6 +30,7 @@ const RegisterScreen = () => {
   const navigation = useNavigation();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -38,6 +38,7 @@ const RegisterScreen = () => {
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
   const [usernameFocused, setUsernameFocused] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
+  const [phoneFocused, setPhoneFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [confirmPasswordFocused, setConfirmPasswordFocused] = useState(false);
   const fadeAnim = useState(new Animated.Value(0))[0];
@@ -47,6 +48,7 @@ const RegisterScreen = () => {
   const scrollViewRef = useRef<ScrollView>(null);
   const usernameInputRef = useRef<TextInput>(null);
   const emailInputRef = useRef<TextInput>(null);
+  const phoneInputRef = useRef<TextInput>(null);
   const passwordInputRef = useRef<TextInput>(null);
   const confirmPasswordInputRef = useRef<TextInput>(null);
   const formContainerRef = useRef<View>(null);
@@ -117,8 +119,14 @@ const RegisterScreen = () => {
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
-    if (!username || !email || !password || !confirmPassword) {
+    if (!username || !email || !phone || !password || !confirmPassword) {
       alert('Vui lòng điền đầy đủ thông tin.');
+      return;
+    }
+    // Basic phone validation (digits 9-12 for VN, adjust as needed)
+    const digitsOnly = phone.replace(/\D/g, '');
+    if (digitsOnly.length < 9 || digitsOnly.length > 12) {
+      alert('Số điện thoại không hợp lệ.');
       return;
     }
     if (password !== confirmPassword) {
@@ -127,8 +135,8 @@ const RegisterScreen = () => {
     }
     setLoading(true);
     try {
-        console.log('Registering user:', { username, email, password, role });
-        const res = await registerUser({ username, email, password, role });
+        console.log('Registering user:', { username, email, phone, password, role });
+        const res = await registerUser({ username, email, password, role, phone: digitsOnly });
         if (res.success) {
           alert('Đăng ký thành công! Vui lòng đăng nhập.');
           router.push('/(auth)/login');
@@ -355,6 +363,39 @@ const RegisterScreen = () => {
                   onBlur={() => {
                     setEmailFocused(false);
                     console.log('Email input blurred');
+                  }}
+                />
+              </View>
+
+              {/* Phone input */}
+              <View
+                style={[
+                  styles.inputContainer,
+                  phoneFocused && styles.inputContainerFocused,
+                ]}
+                onStartShouldSetResponder={() => true}
+              >
+                <Ionicons
+                  name="call-outline"
+                  size={20}
+                  color={phoneFocused ? '#20b584' : '#666'}
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  ref={phoneInputRef}
+                  style={styles.input}
+                  placeholder="Số điện thoại"
+                  placeholderTextColor="#999"
+                  value={phone}
+                  onChangeText={setPhone}
+                  keyboardType="phone-pad"
+                  onFocus={() => {
+                    setPhoneFocused(true);
+                    console.log('Phone input focused');
+                  }}
+                  onBlur={() => {
+                    setPhoneFocused(false);
+                    console.log('Phone input blurred');
                   }}
                 />
               </View>

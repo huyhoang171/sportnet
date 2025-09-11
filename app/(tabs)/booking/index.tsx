@@ -1,21 +1,55 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { Ionicons as Icon } from '@expo/vector-icons';
+import axios from 'axios';
+import { Link } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
+  FlatList,
+  ImageBackground,
+  Modal,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
-  View,
-  SafeAreaView,
   TouchableOpacity,
-  ImageBackground,
-  FlatList,
-  Modal,
-  StatusBar,
-  ScrollView,
-  ActivityIndicator,
+  View,
 } from 'react-native';
-import { Ionicons as Icon } from '@expo/vector-icons';
-import { Link } from 'expo-router';
 import { getSportFields } from '../../../services/api';
-import axios from 'axios';
+
+// Map of local images per sport for card backgrounds. Requires are static for Metro.
+const SPORT_IMAGES = {
+  tennis: [
+    require('../../../assets/images/tennis/san1.jpg'),
+    require('../../../assets/images/tennis/san2.jpg'),
+    require('../../../assets/images/tennis/san3.jpg'),
+    require('../../../assets/images/tennis/san4.jpg'),
+  ],
+  badminton: [
+    require('../../../assets/images/badminton/san1.jpg'),
+    require('../../../assets/images/badminton/san2.jpg'),
+    require('../../../assets/images/badminton/san3.jpg'),
+    require('../../../assets/images/badminton/san4.jpg'),
+  ],
+  football: [
+    require('../../../assets/images/football/san1.jpg'),
+    require('../../../assets/images/football/san2.jpg'),
+    require('../../../assets/images/football/san3.jpg'),
+    require('../../../assets/images/football/san4.jpg'),
+  ],
+  pickleball: [
+    require('../../../assets/images/Pickleball/san1.jpg'),
+    require('../../../assets/images/Pickleball/san2.jpg'),
+    require('../../../assets/images/Pickleball/san3.jpg'),
+    require('../../../assets/images/Pickleball/san4.jpg'),
+  ],
+  booking: [
+    require('../../../assets/images/booking/1.jpg'),
+    require('../../../assets/images/booking/2.jpg'),
+    require('../../../assets/images/booking/3.jpg'),
+    require('../../../assets/images/booking/4.jpg'),
+  ],
+};
 
 // --- BƯỚC 1: KHÔI PHỤC LẠI DATA CỨNG CHO CÁC BỘ LỌC CHƯA CÓ API ---
 // Trong thực tế, các danh sách này cũng nên được lấy từ API
@@ -84,10 +118,27 @@ const VenueCard = ({ item }: { item: VenueItem }) => {
     return null;
   }
 
+  // Determine sport key from item.sport or item.name (simple keyword match)
+  const sportKey = useMemo(() => {
+    const name = (item.sport || item.name || '').toString().toLowerCase();
+    if (name.includes('tennis')) return 'tennis';
+    if (name.includes('badminton') || name.includes('cầu lông')) return 'badminton';
+    if (name.includes('football') || name.includes('bóng đá') || name.includes('sân')) return 'football';
+    if (name.includes('pickle') || name.includes('pickleball')) return 'pickleball';
+    return 'booking';
+  }, [item.sport, item.name]);
+
+  // Pick a random local image for the card background
+  const cardImageSource = useMemo(() => {
+    const list = (SPORT_IMAGES as any)[sportKey] || SPORT_IMAGES.booking;
+    const idx = Math.floor(Math.random() * list.length);
+    return list[idx];
+  }, [sportKey]);
+
   return (
     <Link
       href={{
-        pathname: `/venue/${item.id}`,
+        pathname: '/venue/[id]',
         // Chuyển đổi sang string một cách an toàn
         params: { 
           id: String(item.id),
@@ -111,7 +162,7 @@ const VenueCard = ({ item }: { item: VenueItem }) => {
       asChild
     >
       <TouchableOpacity style={styles.cardContainer}>
-        <ImageBackground source={{ uri: item.image }} style={styles.cardImage} imageStyle={{ borderTopLeftRadius: 12, borderTopRightRadius: 12 }}>
+        <ImageBackground source={cardImageSource || { uri: item.image }} style={styles.cardImage} imageStyle={{ borderTopLeftRadius: 12, borderTopRightRadius: 12 }}>
             <View style={styles.cardTagContainer}><View style={styles.cardTag}><Text style={styles.cardTagText}>{item.city}</Text></View></View>
             {/* Chỉ hiển thị rating nếu nó tồn tại và lớn hơn 0 */}
             {item.rating && item.rating > 0 && (
@@ -291,8 +342,8 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: '#6BBE92',
     paddingHorizontal: 20,
-    paddingBottom: 30,
-    paddingTop: 50,
+    paddingBottom: 25,
+    paddingTop: 25,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -305,7 +356,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 20,
     margin: 15,
-    marginTop: -20, 
+    marginTop: 5.0, 
     elevation: 5,
     shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10,
   },
@@ -363,7 +414,8 @@ const styles = StyleSheet.create({
   cardTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: -35,
+  // Reduce overlap so the venue name/logo won't obscure the background image
+  marginTop: -10,
     marginBottom: 15,
   },
   cardLogo: { 

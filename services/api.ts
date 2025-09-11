@@ -1,5 +1,6 @@
 import axios from 'axios';
-import {API_BASE_URL} from './api.service'
+import type { VietqrSettings } from './api.service';
+import { API_BASE_URL } from './api.service';
 // --- CẤU HÌNH QUAN TRỌNG ---
 
 // THAY ĐỔI ĐỊA CHỈ NÀY CHO PHÙ HỢP VỚI MÁY CỦA BẠN
@@ -34,6 +35,180 @@ export const getSportFields = () => {
  */
 export const getAvailability = (sportFieldId: number, date: string) => {
   return apiClient.get(`/booking/availability?sportFieldId=${sportFieldId}&date=${date}`);
+};
+
+// --- BOOKING QR PAYMENT LOOKUP APIS ---
+// Helper to convert possibly-relative URL to absolute using API_BASE_URL
+const toAbsoluteUrl = (u?: string | null): string | null => {
+  if (!u || typeof u !== 'string') return null;
+  const trimmedBase = API_BASE_URL.replace(/\/$/, '');
+  if (u.startsWith('http://') || u.startsWith('https://')) return u;
+  const path = u.startsWith('/') ? u : `/${u}`;
+  return `${trimmedBase}${path}`;
+};
+
+// Try to extract a QR URL from various server shapes
+const extractQrUrl = (data: any): string | null => {
+  if (!data) return null;
+  // common shapes: { success, qrUrl }, { data: { qrUrl } }, { qr_payment }, string
+  const candidate =
+    data.qrUrl ??
+    data.qrurl ??
+    data.qr_payment ??
+    data.qr ??
+    data?.data?.qrUrl ??
+    data?.data?.qr_payment ??
+    (typeof data === 'string' ? data : null);
+  return toAbsoluteUrl(candidate ?? null);
+};
+
+export const getOwnerQrPayment = async (ownerId: number): Promise<string | null> => {
+  try {
+    const res = await apiClient.get('/booking/qr-payment', { params: { ownerId } });
+    return extractQrUrl(res.data);
+  } catch (e) {
+    return null;
+  }
+};
+
+export const getQrByField = async (fieldId: number): Promise<string | null> => {
+  try {
+    const res = await apiClient.get(`/booking/qr-by-field/${fieldId}`);
+    return extractQrUrl(res.data);
+  } catch (e) {
+    return null;
+  }
+};
+
+export const getQrByCourt = async (courtId: number): Promise<string | null> => {
+  try {
+    const res = await apiClient.get(`/booking/qr-by-court/${courtId}`);
+    return extractQrUrl(res.data);
+  } catch (e) {
+    return null;
+  }
+};
+
+// --- OWNER LOOKUP HELPERS (best-effort, backend may vary) ---
+// Try to resolve ownerId by fieldId using common endpoints. Gracefully fallback to null.
+export const getOwnerIdByField = async (fieldId: number): Promise<number | null> => {
+  try {
+    // Prefer a dedicated endpoint if backend provides one
+    const res = await apiClient.get(`/booking/owner-by-field/${fieldId}`);
+    const d = res.data;
+    const ownerId = d?.ownerId ?? d?.OwnerId ?? d?.data?.ownerId ?? d?.data?.OwnerId;
+    return typeof ownerId === 'number' ? ownerId : (ownerId ? Number(ownerId) : null);
+  } catch {
+    try {
+      // Alternative: some backends expose sport-field detail including owner
+      // Try multiple common patterns
+      const endpoints = [
+        `/sport-fields/${fieldId}`,
+        `/sport-field/${fieldId}`,
+        `/booking/field/${fieldId}`
+      ];
+      for (const ep of endpoints) {
+        try {
+          const res2 = await apiClient.get(ep);
+          const d2 = res2.data?.data ?? res2.data;
+          const oid = d2?.ownerId ?? d2?.OwnerId ?? d2?.owner_id ?? d2?.Owner_id ?? d2?.Id_owner ?? d2?.Id_account;
+          if (oid != null && oid !== undefined && String(oid).trim() !== '') {
+            return typeof oid === 'number' ? oid : Number(oid);
+          }
+        } catch {
+          // try next
+        }
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+};
+
+export const getOwnerIdByCourt = async (courtId: number): Promise<number | null> => {
+  try {
+    const res = await apiClient.get(`/booking/owner-by-court/${courtId}`);
+    const d = res.data;
+    const ownerId = d?.ownerId ?? d?.OwnerId ?? d?.data?.ownerId ?? d?.data?.OwnerId;
+    return typeof ownerId === 'number' ? ownerId : (ownerId ? Number(ownerId) : null);
+  } catch {
+    try {
+      const endpoints = [
+        `/courts/${courtId}`,
+        `/court/${courtId}`
+      ];
+      for (const ep of endpoints) {
+        try {
+          const res2 = await apiClient.get(ep);
+          const d2 = res2.data?.data ?? res2.data;
+          // try nested field ownership too
+          const oid = d2?.ownerId ?? d2?.OwnerId ?? d2?.owner_id ?? d2?.Owner_id ?? d2?.field?.ownerId ?? d2?.Field?.OwnerId;
+          if (oid != null && oid !== undefined && String(oid).trim() !== '') {
+            return typeof oid === 'number' ? oid : Number(oid);
+          }
+        } catch {
+          // try next
+        }
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+};
+
+// --- VIETQR BUILDERS ---
+// Build a VietQR image URL (hosted by img.vietqr.io). Template defaults to compact2.
+export const buildVietQrImageUrl = (opts: {
+  bankCode: string;
+  accountNumber: string;
+  accountName?: string;
+  amount?: number; // VND
+  addInfo?: string;
+  template?: 'compact' | 'compact2' | 'medium' | 'qronly';
+}): string => {
+  const { bankCode, accountNumber } = opts;
+  const template = opts.template || 'compact2';
+  const base = `https://img.vietqr.io/image/${encodeURIComponent(bankCode)}-${encodeURIComponent(accountNumber)}-${template}.jpg`;
+  const q: string[] = [];
+  if (typeof opts.amount === 'number' && isFinite(opts.amount) && opts.amount > 0) q.push(`amount=${Math.round(opts.amount)}`);
+  if (opts.addInfo) q.push(`addInfo=${encodeURIComponent(opts.addInfo)}`);
+  if (opts.accountName) q.push(`accountName=${encodeURIComponent(opts.accountName)}`);
+  return q.length ? `${base}?${q.join('&')}` : base;
+};
+
+// Build a human-friendly quick link to open a VietQR page (not required but nice to have)
+export const buildVietQrQuickLink = (opts: {
+  bankCode: string;
+  accountNumber: string;
+  amount?: number;
+  addInfo?: string;
+  accountName?: string;
+}): string => {
+  // Many providers exist; use a generic public viewer link pattern
+  const base = `https://vietqr.co/${encodeURIComponent(opts.bankCode)}/${encodeURIComponent(opts.accountNumber)}`;
+  const q: string[] = [];
+  if (typeof opts.amount === 'number' && isFinite(opts.amount) && opts.amount > 0) q.push(`amount=${Math.round(opts.amount)}`);
+  if (opts.addInfo) q.push(`addInfo=${encodeURIComponent(opts.addInfo)}`);
+  if (opts.accountName) q.push(`accountName=${encodeURIComponent(opts.accountName)}`);
+  return q.length ? `${base}?${q.join('&')}` : base;
+};
+
+// Convenience: from settings + payment context, compute VietQR URLs
+export const buildVietQrFromSettings = (
+  settings: VietqrSettings,
+  amount: number,
+  addInfo?: string
+): { imageUrl: string; quickLink: string } | null => {
+  const anyS = settings as any;
+  const bank = anyS.vietqr_bank_code || anyS.bank_code || anyS.bankCode || '';
+  const acct = anyS.vietqr_account_number || anyS.account_number || anyS.accountNumber || '';
+  const name = anyS.vietqr_account_name || anyS.account_name || anyS.accountName || undefined;
+  if (!bank || !acct) return null;
+  const imageUrl = buildVietQrImageUrl({ bankCode: bank, accountNumber: acct, accountName: name, amount, addInfo, template: ((anyS.vietqr_template || anyS.template) as any) || 'compact2' });
+  const quickLink = buildVietQrQuickLink({ bankCode: bank, accountNumber: acct, amount, addInfo, accountName: name });
+  return { imageUrl, quickLink };
 };
 
 /**

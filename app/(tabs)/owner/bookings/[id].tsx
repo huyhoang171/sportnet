@@ -5,14 +5,14 @@ import { format } from 'date-fns';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-type StatusKey = 'PENDING' | 'CONFIRMED' | 'REJECTED';
+type StatusKey = 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'CONFIRMER';
 
 const statusLabel = (s: string) => {
-  const x = s?.toUpperCase?.() ?? s;
+  const x = (s || '').replace(/\s+/g, '_').toUpperCase();
   if (x === 'PENDING') return 'Đang chờ xác nhận';
-  if (x === 'CONFIRMED') return 'Đã thanh toán';
+  if (x === 'CONFIRMED' || x === 'CONFIRMER') return 'Đã xác nhận';
   if (x === 'REJECTED') return 'Đã từ chối';
   return s || '';
 };
@@ -62,12 +62,15 @@ export default function OwnerBookingDetailScreen() {
     const raw = detail?.status || '';
     const upper = raw.replace(/\s+/g, '_').toUpperCase();
     if (upper === 'PENDING' || raw.toLowerCase().includes('pending') || raw.toLowerCase().includes('chờ')) {
-      return { label: 'Đang chờ xác nhận', color: '#e6a23c', bg: 'rgba(230,162,60,0.12)', dot: '#e6a23c' } as const;
+      return { label: 'Đang chờ xác nhận', color: '#e6a23c', bg: '#fff4e5', dot: '#e6a23c' } as const; // yellow
     }
-    if (upper === 'REJECTED' || raw.toLowerCase().includes('hủy')) {
-      return { label: 'Đã hủy', color: '#c62828', bg: 'rgba(198,40,40,0.12)', dot: '#c62828' } as const;
+    if (upper === 'REJECTED' || raw.toLowerCase().includes('từ chối') || raw.toLowerCase().includes('hủy')) {
+      return { label: 'Đã từ chối', color: '#d64545', bg: '#fde8e8', dot: '#d64545' } as const; // red
     }
-    return { label: raw && raw.trim() ? 'Đã xác nhận' : 'Trạng thái', color: '#2ca06f', bg: 'rgba(44,160,111,0.12)', dot: '#2ca06f' } as const;
+    if (upper === 'CONFIRMER' || upper === 'CONFIRMED') {
+      return { label: 'Đã xác nhận', color: '#2ca06f', bg: '#e6f5ee', dot: '#2ca06f' } as const; // green
+    }
+    return { label: raw && raw.trim() ? raw : 'Trạng thái', color: '#6a6a6a', bg: '#eef1f4', dot: '#9aa0a6' } as const;
   }, [detail?.status]);
 
   const bookingCode = useMemo(() => String(detail?.bookingId || bookingId || ''), [detail?.bookingId, bookingId]);
@@ -75,14 +78,14 @@ export default function OwnerBookingDetailScreen() {
   const paidMeta = useMemo(() => {
     const s = (detail?.status || '').toLowerCase();
     const upper = (detail?.status || '').replace(/\s+/g, '_').toUpperCase();
-    if (s.includes('paid') || s.includes('success') || s.includes('đã thanh toán')) {
+    if (s.includes('đã thanh toán') || s.includes('paid') || s.includes('success')) {
       return { label: 'Đã thanh toán', color: '#2ca06f' } as const;
     }
     if (upper === 'PENDING' || s.includes('chờ')) {
       return { label: 'Chưa thanh toán', color: '#e6a23c' } as const;
     }
-    if (upper === 'CANCELLED') {
-      return { label: 'Đã hủy', color: '#c62828' } as const;
+    if (upper === 'REJECTED' || upper === 'CANCELLED') {
+      return { label: 'Đã từ chối', color: '#d64545' } as const;
     }
     return { label: 'Trạng thái không xác định', color: '#6a6a6a' } as const;
   }, [detail?.status]);
@@ -148,6 +151,10 @@ export default function OwnerBookingDetailScreen() {
             <InfoRow label="Tên sân" value={detail.fieldName || '—'} />
             <InfoRow label="Địa chỉ" value={detail.fieldAddress || '—'} multiline />
             <InfoRow label="Liên hệ" value={detail.ownerEmail || '—'} />
+            {/* Note */}
+            {detail.note ? (
+              <InfoRow label="Ghi chú" value={detail.note} multiline />
+            ) : null}
             <View style={{ marginTop: 6 }}>
               <Text style={styles.infoLabel}>Sơ đồ</Text>
               {Array.isArray(detail.slots) && detail.slots.length > 0 ? (
@@ -176,6 +183,20 @@ export default function OwnerBookingDetailScreen() {
             <InfoRow label="Tổng giờ" value={`${detail.totalHours || 0} giờ`} />
             <InfoRow label="Tổng tiền" value={formatVnd(detail.totalPrice)} strong />
             <InfoRow label="Trạng thái thanh toán" value={paidMeta.label} valueColor={paidMeta.color} />
+            {detail?.paymentProof ? (
+              <View style={{ marginTop: 10 }}>
+                <Text style={styles.infoLabel}>Bằng chứng thanh toán</Text>
+                <Image
+                  source={{ uri: detail.paymentProof }}
+                  style={{ width: '100%', height: 240, borderRadius: 8, marginTop: 6 }}
+                  resizeMode="contain"
+                  onError={(e) => {
+                    console.warn('[PaymentProof][Owner] failed to load:', detail.paymentProof, e?.nativeEvent?.error);
+                  }}
+                />
+                
+              </View>
+            ) : null}
           </View>
 
           {/* Owner actions */}
@@ -185,14 +206,14 @@ export default function OwnerBookingDetailScreen() {
               <Text style={styles.cardHeaderText}>Cập nhật trạng thái</Text>
             </View>
             <View style={{ flexDirection: 'row', marginTop: 10 }}>
-              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#e8f5ea' }]} onPress={() => changeStatus('PENDING')}>
-                <Text style={[styles.actionBtnText, { color: '#2e7d32' }]}>Chờ xác nhận</Text>
+              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#fff4e5' }]} onPress={() => changeStatus('PENDING')}>
+                <Text style={[styles.actionBtnText, { color: '#e6a23c' }]}>Chờ xác nhận</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#e3f2fd' }]} onPress={() => changeStatus('CONFIRMED')}>
-                <Text style={[styles.actionBtnText, { color: '#1565c0' }]}>Đã thanh toán</Text>
+              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#e6f5ee' }]} onPress={() => changeStatus('CONFIRMED')}>
+                <Text style={[styles.actionBtnText, { color: '#2ca06f' }]}>Đã xác nhận</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#ffebee' }]} onPress={() => changeStatus('REJECTED')}>
-                <Text style={[styles.actionBtnText, { color: '#c62828' }]}>Hủy</Text>
+              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#fde8e8' }]} onPress={() => changeStatus('REJECTED')}>
+                <Text style={[styles.actionBtnText, { color: '#d64545' }]}>Từ chối</Text>
               </TouchableOpacity>
             </View>
           </View>

@@ -207,6 +207,10 @@ function TabLayoutContent() {
         name="owner/courts/[id]"
         options={{ headerShown: false, tabBarIcon: () => null, href: null }}
       />
+      <Tabs.Screen
+        name="owner/qr"
+        options={{ headerShown: false, tabBarIcon: () => null, href: null }}
+      />
     </Tabs>
   );
 }

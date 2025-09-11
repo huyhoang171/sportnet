@@ -3,17 +3,17 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from "react";
 import {
-  FlatList,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    FlatList,
+    Modal,
+    Platform,
+    Pressable,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import scheduleData from '../../../data/scheduleData.json';
@@ -73,6 +73,14 @@ export default function ScheduleScreen() {
     d.setDate(d.getDate() + 1);
     return yyyyMmDd(d);
   })();
+  // Dataset-aware helpers: find nearest dates from the provided DATES array so
+  // presets work even when the device date isn't present in the sample data.
+  const datasetDates = DATES.map((d) => d.value).sort();
+  const findClosestOnOrAfter = (iso: string) => {
+    return datasetDates.find((d) => d >= iso) || datasetDates[0];
+  };
+  const datasetToday = findClosestOnOrAfter(todayISO);
+  const datasetTomorrow = findClosestOnOrAfter(tomorrowISO);
   const inThisWeek = (iso: string) => {
     const now = new Date();
     const day = now.getDay(); // 0 Sun - 6 Sat
@@ -90,11 +98,21 @@ export default function ScheduleScreen() {
   const matchesInRange = useMemo(() => {
     switch (timePreset) {
       case "today":
-        return MATCHES.filter((g) => g.date === todayISO);
+        // Prefer dataset's closest date for "today" so the preset finds matches
+        // in the provided schedule even if the device date isn't present.
+        return MATCHES.filter((g) => g.date === datasetToday);
       case "tomorrow":
-        return MATCHES.filter((g) => g.date === tomorrowISO);
+        return MATCHES.filter((g) => g.date === datasetTomorrow);
       case "week":
-        return MATCHES.filter((g) => inThisWeek(g.date));
+        // Use dataset dates to determine week window: include matches whose date
+        // falls between datasetToday and 6 days after datasetToday.
+        const start = toDate(datasetToday);
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        return MATCHES.filter((g) => {
+          const dt = toDate(g.date);
+          return dt >= start && dt <= end;
+        });
       case "custom":
       case "none":
       default:
@@ -216,7 +234,7 @@ export default function ScheduleScreen() {
                 key={m.league + m.time + idx}
                 style={styles.matchCard}
                 activeOpacity={0.85}
-                onPress={() => router.push({ pathname: '/match/[id]', params: { id: idx.toString(), data: JSON.stringify(m) } })}
+                onPress={() => router.push({ pathname: '/match/[id]', params: { id: m.id || idx.toString(), data: JSON.stringify(m) } })}
               >
                 <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 6 }}>
                   <Text style={styles.leagueName}>{m.league}</Text>
@@ -235,18 +253,20 @@ export default function ScheduleScreen() {
                   </Text>
                 </View>
                 <View style={styles.teamsRow}>
-                  <View style={styles.teamInfo}>
+                  <View style={[styles.teamInfo, { flex: 1 }]}
+                        >
                     <View style={styles.teamLogo}>
                       <Ionicons name="football" size={20} color="#6bbe92" />
                     </View>
-                    <Text style={styles.teamName}>{m.home.name}</Text>
+                    <Text style={styles.teamName} numberOfLines={1} ellipsizeMode="tail">{m.home.name}</Text>
                   </View>
                   <Text style={styles.score}>{m.score}</Text>
-                  <View style={styles.teamInfo}>
+                  <View style={[styles.teamInfo, { flex: 1, alignItems: 'flex-end' }]}
+                  >
                     <View style={styles.teamLogo}>
                       <Ionicons name="football" size={20} color="#7ed08f" />
                     </View>
-                    <Text style={styles.teamName}>{m.away.name}</Text>
+                    <Text style={[styles.teamName, { textAlign: 'right' }]} numberOfLines={1} ellipsizeMode="tail">{m.away.name}</Text>
                   </View>
                 </View>
                 <View style={styles.matchMeta}>
@@ -527,7 +547,7 @@ const styles = StyleSheet.create({
   teamInfo: {
     flexDirection: "row",
     alignItems: "center",
-    flex: 1,
+  flex: 1,
   },
   teamLogo: {
     width: 28,
@@ -543,13 +563,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#222",
     fontFamily: SANS_SERIF,
+  flexShrink: 1,
+  // prevent wrapping so long names are truncated instead of pushing layout
+  includeFontPadding: false,
   },
   score: {
     fontWeight: "700",
     fontSize: 18,
     color: "#6bbe92",
     marginHorizontal: 12,
-    minWidth: 40,
+  width: 64,
     textAlign: "center",
     fontFamily: SANS_SERIF,
   },

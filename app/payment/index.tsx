@@ -1,15 +1,16 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, TouchableOpacity, ScrollView, StatusBar, Image, Alert, TextInput } from 'react-native';
 import { Ionicons as Icon } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
+import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Image, Linking, Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import { useUser } from '../../context/UserContext';
-import { createBookingWithProof } from '../../services/api'; // 1. IMPORT API MỚI
-import axios from 'axios';
+import { buildVietQrFromSettings, createBookingWithProof, getOwnerIdByCourt, getOwnerIdByField, getQrByCourt, getQrByField } from '../../services/api'; // Import booking APIs
+import { getVietqrSettings, type VietqrSettings } from '../../services/api.service';
 
-// Giả sử bạn có ảnh QR code trong assets
+// Placeholder QR image if remote not available
 const QR_CODE_IMAGE = require('../../assets/images/QR.jpg'); 
 
 export default function PaymentScreen() {
@@ -20,6 +21,8 @@ export default function PaymentScreen() {
     const [phone, setPhone] = useState<string | null>(null);
     const [paymentProof, setPaymentProof] = useState<string | null>(null);
     const [status, requestPermission] = MediaLibrary.usePermissions();
+    const [qrUrl, setQrUrl] = useState<string | null>(null);
+    const [vietqr, setVietqr] = useState<{ imageUrl: string; quickLink: string } | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false); // 2. THÊM STATE LOADING
     const [note, setNote] = useState(''); // State for note
 
@@ -32,8 +35,60 @@ export default function PaymentScreen() {
     const venueAddress = params.venueAddress as string;
     const totalPrice = parseFloat(params.totalPrice as string);
     const selectedDateString = params.selectedDateString as string; // Nhận ngày đã chọn
+    const fieldIdParam = params.fieldId as string | undefined;
     type Slot = { courtId: number; time: string }; // courtId nên là number
     const selectedSlots: Slot[] = JSON.parse(params.selectedSlots as string);
+
+    // Fetch VietQR auto-pay (if enabled) and fallback QR image
+    useEffect(() => {
+        const fetchQr = async () => {
+            try {
+                // Try resolve ownerId from fieldId to get VietQR settings
+                let ownerId: number | null = null;
+                if (fieldIdParam) {
+                    ownerId = await getOwnerIdByField(Number(fieldIdParam));
+                } else if (selectedSlots?.[0]?.courtId) {
+                    ownerId = await getOwnerIdByCourt(Number(selectedSlots[0].courtId));
+                }
+                if (ownerId) {
+                    const settings: VietqrSettings | null = await getVietqrSettings(ownerId);
+                    const anyS: any = settings || {};
+                    const isEnabled = !!(anyS.vietqr_is_enabled ?? anyS.is_enabled ?? anyS.enabled ?? anyS.vietqrEnabled);
+                    const bankCode = anyS.vietqr_bank_code ?? anyS.bank_code ?? anyS.bankCode;
+                    const accountNumber = anyS.vietqr_account_number ?? anyS.account_number ?? anyS.accountNumber;
+                    const bankOk = !!bankCode && !!accountNumber;
+                    if (isEnabled && bankOk) {
+                        // Compose addInfo: prefix + booking meta (date, first court)
+                        const prefix = anyS.vietqr_addinfo_prefix || anyS.addinfo_prefix || 'SPORTNET';
+                        const firstCourtId = selectedSlots?.[0]?.courtId;
+                        const addInfo = `${prefix}-${selectedDateString}-${firstCourtId ?? ''}`;
+                        const built = buildVietQrFromSettings(settings!, Math.round(totalPrice), addInfo);
+                        if (built) {
+                            setVietqr(built);
+                            setQrUrl(built.imageUrl);
+                            return;
+                        }
+                    }
+                }
+                // Try by the first selected court (they belong to same field)
+                const firstCourtId = selectedSlots?.[0]?.courtId;
+                if (firstCourtId) {
+                    const byCourt = await getQrByCourt(Number(firstCourtId));
+                    if (byCourt) { setQrUrl(byCourt); return; }
+                }
+                // Fallback: by fieldId if provided
+                if (fieldIdParam) {
+                    const byField = await getQrByField(Number(fieldIdParam));
+                    if (byField) { setQrUrl(byField); return; }
+                }
+                setQrUrl(null);
+            } catch (e) {
+                setQrUrl(null);
+            }
+        };
+        fetchQr();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     // Hàm chọn ảnh bằng chứng thanh toán
     const pickImage = async () => {
@@ -175,7 +230,7 @@ export default function PaymentScreen() {
             <Stack.Screen options={{ headerShown: false }} />
             <StatusBar barStyle="dark-content" />
 
-            <View style={styles.header}>
+            <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0 }]}>
                 <TouchableOpacity onPress={() => router.back()}><Icon name="arrow-back" size={24} color="#333" /></TouchableOpacity>
                 <Text style={styles.headerTitle}>Xác nhận & Thanh toán</Text>
                 <View style={{ width: 24 }} />
@@ -208,18 +263,26 @@ export default function PaymentScreen() {
                     <Text style={styles.sectionTitle}>Quét mã để thanh toán</Text>
                     <View style={styles.qrContainer}>
                         <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 1 }}>
-    <Image
-        style={styles.qrImage}
-        source={{
-            uri: `https://img.vietqr.io/image/${bank}-${code}-compact.png?amount=${totalPrice}&addInfo=Thanh%20toan%20dat%20san`
-        }}
-    />
-</ViewShot>
-
+                                                        {qrUrl ? (
+                                                                <Image source={{ uri: qrUrl }} style={styles.qrImage} />
+                                                        ) : (
+                                                                <Image source={QR_CODE_IMAGE} style={styles.qrImage} />
+                                                        )}
+                        </ViewShot>
                         <TouchableOpacity style={styles.downloadButton} onPress={saveQrCode}>
                             <Icon name="download-outline" size={18} color="#6BBE92" />
                             <Text style={styles.downloadButtonText}>Tải mã QR</Text>
                         </TouchableOpacity>
+                                    {vietqr?.imageUrl ? (
+                                                    <TouchableOpacity
+                                                        style={[styles.downloadButton, { marginTop: 8 }]}
+                                        onPress={() => Linking.openURL(vietqr.imageUrl)}
+                                                    >
+                                                        <Icon name="open-outline" size={18} color="#6BBE92" />
+                                        <Text style={styles.downloadButtonText}>Mở ảnh VietQR</Text>
+                                                    </TouchableOpacity>
+                                                ) : null}
+                                                
                     </View>
                 </View>
 
@@ -288,7 +351,7 @@ const styles = StyleSheet.create({
     totalLabel: { color: '#333', fontWeight: 'bold' },
     totalPrice: { color: '#6BBE92', fontSize: 18, fontWeight: 'bold' },
     qrContainer: { alignItems: 'center' },
-    qrImage: { width: 200, height: 200, marginBottom: 10 },
+    qrImage: { width: 300, height: 378, marginBottom: 10 },
     downloadButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#E8F5E9', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20 },
     downloadButtonText: { color: '#6BBE92', fontWeight: '500', marginLeft: 8 },
     uploadBox: { height: 150, borderWidth: 2, borderColor: '#E0E0E0', borderStyle: 'dashed', borderRadius: 12, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9F9F9' },

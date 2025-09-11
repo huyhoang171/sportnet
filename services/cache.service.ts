@@ -21,10 +21,10 @@ export interface UserData {
   isLoggedIn: boolean;
   lastLogin?: string;
   story?: string;
-  phone?: string; // Added phone field
+  phone?: string;
+  qrPayment?: string; // URL to QR payment image for OWNER
 }
 
-// User settings interface
 export interface UserSettings {
   privacy: {
     isPrivate: boolean;
@@ -41,20 +41,17 @@ export interface UserSettings {
   fontSize: 'small' | 'normal' | 'large';
 }
 
-// Theme settings interface
 export interface ThemeSettings {
   appTheme: 'system' | 'light' | 'dark';
   primaryColor: 'green' | 'blue' | 'violet';
 }
 
-// Cache service class
 class CacheService {
-  // Simple listeners to notify on user changes (login/logout/switch)
+
   private userChangeListeners = new Set<(user: UserData | null) => void>();
 
   addUserChangeListener(listener: (user: UserData | null) => void): () => void {
     this.userChangeListeners.add(listener);
-    // Return unsubscribe function
     return () => {
       this.userChangeListeners.delete(listener);
     };

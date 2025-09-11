@@ -2,7 +2,7 @@ import { getOwnerBookings, getOwnerFields, OwnerField } from '@/services/api.ser
 import { cacheService } from '@/services/cache.service';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Platform, RefreshControl, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -57,7 +57,13 @@ export default function OwnerDashboardScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient colors={["#6bbe92", "#7ed08f"]} style={[styles.header, { paddingTop: topInset }]}> 
-        <Text style={styles.headerTitle}>Quản lý sân</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={styles.headerTitle}>Quản lý sân</Text>
+          <TouchableOpacity onPress={() => router.push('/owner/qr' as any)} style={{ paddingVertical: 6, paddingHorizontal: 10, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 8, flexDirection: 'row', alignItems: 'center' }}>
+            <Ionicons name="qr-code-outline" size={18} color="#fff" style={{ marginRight: 6 }} />
+            <Text style={{ color: '#fff', fontWeight: '600' }}>Quản lý ảnh thanh toán</Text>
+          </TouchableOpacity>
+        </View>
       </LinearGradient>
 
       <FlatList
@@ -66,38 +72,60 @@ export default function OwnerDashboardScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListHeaderComponent={
           <View style={styles.cardsRow}>
-            <TouchableOpacity style={styles.card} onPress={() => router.push('/owner/fields')}>
-              <View style={styles.cardIconWrap}>
-                <Ionicons name="business-outline" size={26} color="#34a853" />
+            <TouchableOpacity style={styles.bookingCard} onPress={() => router.push('/owner/bookings')}>
+              <View style={styles.bookingTopRow}>
+                <View style={styles.cardIconWrap}>
+                  <Ionicons name="calendar-outline" size={26} color="#34a853" />
+                </View>
+                <View style={{ marginLeft: 12, flex: 1 }}>
+                  <Text style={styles.bookingCardTitle}>Quản lý đặt lịch</Text>
+                  <Text style={styles.bookingCardSubtitle}>Xem và quản lý các lịch đặt của khách</Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.bookingCount}>{bookingsCount}</Text>
+                </View>
               </View>
-              <Text style={styles.cardTitle}>Sân của tôi</Text>
-              <Text style={styles.cardStat}>{fields.length}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.card} onPress={() => router.push('/owner/bookings')}>
-              <View style={styles.cardIconWrap}>
-                <Ionicons name="calendar-outline" size={26} color="#34a853" />
-              </View>
-              <Text style={styles.cardTitle}>Đặt lịch</Text>
-              <Text style={styles.cardStat}>{bookingsCount}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.card} onPress={() => router.push('/owner/courts')}>
-              <View style={styles.cardIconWrap}>
-                <Ionicons name="grid-outline" size={26} color="#34a853" />
-              </View>
-              <Text style={styles.cardTitle}>Sân con</Text>
-              <Text style={styles.cardStat}>→</Text>
+              <TouchableOpacity style={styles.bookingButton} onPress={() => router.push('/owner/bookings')}>
+                <Ionicons name="calendar" size={18} color="#fff" />
+                <Text style={styles.bookingButtonText}>Mở đặt lịch</Text>
+              </TouchableOpacity>
             </TouchableOpacity>
           </View>
         }
-        renderItem={({ item }) => (
-          <View style={styles.fieldItem}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.fieldName}>{item.name}</Text>
-              {!!item.address && <Text style={styles.fieldAddress} numberOfLines={1}>{item.address}</Text>}
-            </View>
-            <Ionicons name="chevron-forward" size={22} color="#999" />
-          </View>
-        )}
+        renderItem={({ item }) => {
+          const courts = (item as any).courts || [];
+          const weekdayPrice = courts.length > 0 ? courts[0].weekdayPrice : 0;
+          const weekendPrice = courts.length > 0 ? courts[0].weekendPrice : 0;
+          return (
+            <Link
+              href={{
+                pathname: '/venue/[id]',
+                params: {
+                  id: String(item.id),
+                  name: item.name || 'Không có tên',
+                  address: item.address || 'Không có địa chỉ',
+                  image: (item as any).image || '',
+                  rating: String((item as any).rating || 0),
+                  distance: (item as any).distance || '0km',
+                  weekdayPrice: String(weekdayPrice),
+                  weekendPrice: String(weekendPrice),
+                  courts: JSON.stringify(courts),
+                  open: (item as any).open || '05:00 - 23:00',
+                  phone: (item as any).phone || 'Không có thông tin',
+                }
+              }}
+              asChild
+            >
+              <TouchableOpacity style={styles.fieldItem}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fieldName}>{item.name}</Text>
+                  {!!item.address && <Text style={styles.fieldAddress} numberOfLines={1}>{item.address}</Text>}
+                </View>
+                <Ionicons name="chevron-forward" size={22} color="#999" />
+              </TouchableOpacity>
+            </Link>
+          );
+        }}
         ListEmptyComponent={!loading ? (
           <View style={styles.emptyWrap}>
             <Text style={styles.emptyText}>Chưa có sân nào</Text>
@@ -125,6 +153,23 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
+  bookingCard: {
+    flex: 1,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  bookingTopRow: { flexDirection: 'row', alignItems: 'center' },
+  bookingCardTitle: { fontSize: 16, fontWeight: '700', color: '#222' },
+  bookingCardSubtitle: { marginTop: 4, fontSize: 12, color: '#666' },
+  bookingCount: { fontSize: 18, fontWeight: '700', color: '#111' },
+  bookingButton: { marginTop: 12, backgroundColor: '#34a853', paddingVertical: 10, borderRadius: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  bookingButtonText: { color: '#fff', marginLeft: 8, fontWeight: '700' },
   cardIconWrap: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#e8f5ea', alignItems: 'center', justifyContent: 'center' },
   cardTitle: { marginTop: 8, fontSize: 14, color: '#333' },
   cardStat: { marginTop: 2, fontSize: 18, fontWeight: '700', color: '#111' },

@@ -133,6 +133,8 @@ const LoginScreen = () => {
             fullname: response.fullname || '',
             role: response.role || '',
             avatar: response.avatar || '',
+            phone: response.phone || '',
+            qrPayment: (response as any)?.qr_payment || '',
             isLoggedIn: true,
           });
 
