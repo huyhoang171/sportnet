@@ -20,10 +20,13 @@ import {
 import {
   API_BASE_URL,
   checkFollowStatus,
+  checkUserLikedPost,
   followUser,
   getAllPosts,
   getPostById,
+  likePost,
   unfollowUser,
+  unlikePost,
 } from '../services/api.service';
 import * as apivideo from '../services/apivideo';
 import { cacheService } from '../services/cache.service';
@@ -157,6 +160,57 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
     }
   }, [currentUser, user, visible, activeTab]);
 
+  // ✅ Handle likes update from PostCard
+  const handleLikesUpdated = (postId: string, newLikesCount: number, isLiked: boolean) => {
+    console.log(`🔄 [UserProfile] handleLikesUpdated - Post ${postId}: ${newLikesCount} likes, isLiked: ${isLiked}`);
+    
+    setPosts(prevPosts =>
+      prevPosts.map(post =>
+        post.id === postId
+          ? { ...post, likes: newLikesCount, isLiked: isLiked }
+          : post
+      )
+    );
+
+    // ✅ Also update selectedPost if it's currently being viewed
+    if (selectedPost && selectedPost.id === postId) {
+      setSelectedPost((prev: any) => prev ? { ...prev, likes: newLikesCount, isLiked: isLiked } : prev);
+    }
+  };
+
+  // ✅ Handle likes update from PostDetailScreen
+  const handleLikesUpdatedFromDetail = (postId: string, newLikesCount: number, isLiked: boolean) => {
+    console.log(`🔄 [UserProfile] handleLikesUpdatedFromDetail - Post ${postId}: ${newLikesCount} likes, isLiked: ${isLiked}`);
+    
+    setPosts(prevPosts =>
+      prevPosts.map(post =>
+        post.id === postId
+          ? { ...post, likes: newLikesCount, isLiked: isLiked }
+          : post
+      )
+    );
+    
+    // ✅ Also update selectedPost if it matches
+    if (selectedPost && selectedPost.id === postId) {
+      setSelectedPost((prev: any) => prev ? { ...prev, likes: newLikesCount, isLiked: isLiked } : prev);
+    }
+  };
+
+  // ✅ Handle comments update from PostDetailScreen
+  const handleCommentsUpdated = (newCount: number) => {
+    if (selectedPost) {
+      setPosts(prevPosts =>
+        prevPosts.map(post =>
+          post.id === selectedPost.id
+            ? { ...post, comments: newCount }
+            : post
+        )
+      );
+      
+      setSelectedPost((prev: any) => prev ? { ...prev, comments: newCount } : prev);
+    }
+  };
+
   const checkUserFollowStatus = async () => {
     try {
       if (currentUser?.id === user?.Id) return; // Don't check for self
@@ -225,7 +279,7 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
         });
 
         // Transform posts to match component format
-        const transformedPosts = userPosts.map((post: any) => {
+        const transformedPosts = await Promise.all(userPosts.map(async (post: any) => {
           console.log('🔄 [UserProfile] Transforming post:', {
             id: post.Id,
             title: post.Title,
@@ -285,22 +339,37 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
             sport: post.Sports || '',
             topic: post.Topic || '',
             location: post.Address || '',
-            likes: post._count?.likes || 0,
+            likes: post.Heart_count || post._count?.likes || 0, // ✅ Use Heart_count if available
             comments: post._count?.comments || 0,
-            isLiked: false, // Will be checked in PostCard
+            isLiked: false, // Default value, will be updated below
             currentUserId: currentUser?.id,
           };
+
+          // ✅ Check like status for each post if user is logged in
+          if (currentUser?.id) {
+            try {
+              const likeResponse = await checkUserLikedPost(Number(post.Id), currentUser.id);
+              if (likeResponse.success) {
+                transformedPost.isLiked = likeResponse.data?.hasLiked || false;
+              }
+            } catch (error) {
+              console.warn(`Failed to check like status for post ${post.Id}:`, error);
+              transformedPost.isLiked = false;
+            }
+          }
 
           console.log('✅ [UserProfile] Transformed post:', {
             id: transformedPost.id,
             userAvatar: transformedPost.userAvatar,
             postImage: transformedPost.postImage,
             postImagesCount: transformedPost.postImages.length,
-            postImagesUrls: transformedPost.postImages.map((img: any) => img.Url)
+            postImagesUrls: transformedPost.postImages.map((img: any) => img.Url),
+            isLiked: transformedPost.isLiked, // ✅ Log like status
+            likes: transformedPost.likes
           });
 
           return transformedPost;
-        });
+        }));
 
         setPosts(transformedPosts);
 
@@ -726,8 +795,10 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
         renderItem={({ item }) => (
           <PostCard
             {...item}
-            onLike={(postId, userId) => {}}
-            onUnlike={(postId, userId) => {}}
+            currentUserId={currentUser?.id} // ✅ Pass current user ID
+            onLikesUpdated={handleLikesUpdated} // ✅ Add likes update callback
+            onLike={(postId, userId) => {}} // ✅ Keep for legacy compatibility
+            onUnlike={(postId, userId) => {}} // ✅ Keep for legacy compatibility
             onComment={() => {}}
             onShare={() => {}}
             onUserPress={() => {}}
@@ -747,7 +818,7 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
                 sport: item.sport,
                 topic: item.topic,
                 location: item.location,
-                isLiked: item.isLiked,
+                isLiked: item.isLiked, // ✅ Pass current like status
               };
               setSelectedPost(postForDetail);
               setShowPostDetail(true);
@@ -794,12 +865,15 @@ const UserProfileScreen: React.FC<UserProfileScreenProps> = ({
       {/* Post Detail Screen */}
       {selectedPost && (
         <PostDetailScreen
+          key={selectedPost.id} // ✅ Add key for proper re-mounting
           visible={showPostDetail}
           post={selectedPost}
           onClose={() => {
             setShowPostDetail(false);
             setSelectedPost(null);
           }}
+          onCommentsUpdated={handleCommentsUpdated} // ✅ Add comments update callback
+          onLikesUpdated={handleLikesUpdatedFromDetail} // ✅ Add likes update callback
         />
       )}
     </Modal>

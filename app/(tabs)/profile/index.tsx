@@ -2,6 +2,7 @@
 import { NotificationBadge } from '@/components/NotificationBadge';
 import NotificationModal from '@/components/NotificationModal';
 import PostCard from '@/components/PostCard';
+import PostDetailScreen from '@/components/PostDetailScreen';
 import VideoDetailScreen from '@/components/VideoDetailScreen';
 import { useAppTheme } from '@/contexts/AppThemeContext';
 import { getBookingsByUser, getnumberfollow, getPostsByUserId, updateFullname, updatePassword, updateStory, uploadAvatar } from '@/services/api.service';
@@ -16,8 +17,8 @@ import { ActivityIndicator, Alert, Image, Platform, RefreshControl, ScrollView, 
 import * as apivideo from '../../../services/apivideo';
 
 export default function ProfileScreen() {
-  // Add safe-area spacing to avoid top content being hidden under system status bar
-  const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
+  // Add safe-area spacing to avoid top content being hidden under system status bar - aligned with other screens
+  const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 14;
   const [activeTab, setActiveTab] = useState<'activity' | 'schedule' | 'video'>('activity');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -28,6 +29,8 @@ export default function ProfileScreen() {
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
   const [isAppearanceOpen, setIsAppearanceOpen] = useState(false);
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
+  const [showPostDetail, setShowPostDetail] = useState(false);
+  const [selectedPost, setSelectedPost] = useState<any>(null);
   const router = useRouter();
   const [followersCount, setFollowersCount] = useState<number>(0);
   const [followingCount, setFollowingCount] = useState<number>(0);
@@ -597,8 +600,20 @@ export default function ProfileScreen() {
     }
   };
 
+  // Post detail handlers
+  const handleShowPostDetail = (post: any) => {
+    console.log('[Profile] Showing post detail:', post);
+    setSelectedPost(post);
+    setShowPostDetail(true);
+  };
+
+  const handleClosePostDetail = () => {
+    setShowPostDetail(false);
+    setSelectedPost(null);
+  };
+
   return (
-    <View style={[styles.container, { paddingTop: topInset + 4, backgroundColor: isDark ? '#101214' : '#f4f7f5' }]}>
+    <View style={[styles.container, { paddingTop: 0, backgroundColor: isDark ? '#101214' : '#f4f7f5' }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -615,7 +630,7 @@ export default function ProfileScreen() {
         }} />}
       >
         {/* Top bar */}
-        <View style={[styles.topBar, { paddingTop: (topInset || 0) + 12 }]}>
+        <View style={[styles.topBar, { paddingTop: topInset }]}>
           <View style={styles.brandWrap}>
             <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.brandBadgeGradient}>
               <Text style={styles.brandBadgeText}>SN</Text>
@@ -729,6 +744,22 @@ export default function ProfileScreen() {
               filteredPosts.map((p) => {
                 const postId = String(p.Id ?? p.id ?? p.postId ?? p.Post_id ?? p.PostId ?? '') || Math.random().toString(36).slice(2, 9);
                 const account = p.account || p.Account || {};
+
+                // Debug log để xem cấu trúc dữ liệu thực tế
+                console.log('[Profile] Post data for likes:', {
+                  postId,
+                  Heart_count: p.Heart_count,
+                  heart_count: p.heart_count,
+                  like_count: p.like_count,
+                  Like_count: p.Like_count,
+                  likes: p.likes,
+                  Likes: p.Likes,
+                  likeCount: p.likeCount,
+                  LikeCount: p.LikeCount,
+                  totalLikes: p.totalLikes,
+                  TotalLikes: p.TotalLikes,
+                  allKeys: Object.keys(p).filter(key => key.toLowerCase().includes('like') || key.toLowerCase().includes('heart'))
+                });
                 const authorId = account.Id ?? account.Id_account ?? undefined;
                 const postRightAccessory = (myUserId && authorId && Number(myUserId) === Number(authorId)) ? (
                   <TouchableOpacity onPress={() => deletePostFromProfile(postId)} style={styles.deleteBtn}>
@@ -757,8 +788,42 @@ export default function ProfileScreen() {
                       location={
                         p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? ''
                       }
-                      likes={p.like_count ?? p.Like_count ?? 0}
+                      likes={p.Heart_count ?? p.heart_count ?? p.like_count ?? p.Like_count ?? p.likes ?? p.Likes ?? p.likeCount ?? p.LikeCount ?? p.totalLikes ?? p.TotalLikes ?? 0}
                       comments={p.comment_count ?? p.CommentCount ?? 0}
+                      onViewDetail={() => handleShowPostDetail({
+                        id: postId,
+                        userId: account.Id ?? account.Id_account ?? account.Id,
+                        author: account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng',
+                        avatar: account.Avatar || '',
+                        timeAgo: p.CreateAt ?? p.createdAt ?? '',
+                        title: p.Title ?? p.title ?? '',
+                        content: p.Content ?? p.content ?? '',
+                        image: p.images?.[0]?.Url || p.Images?.[0]?.Url,
+                        images: p.images ?? p.Images ?? [],
+                        likes: p.Heart_count ?? p.heart_count ?? p.like_count ?? p.Like_count ?? p.likes ?? p.Likes ?? p.likeCount ?? p.LikeCount ?? p.totalLikes ?? p.TotalLikes ?? 0,
+                        comments: p.comment_count ?? p.CommentCount ?? 0,
+                        sport: p.sports ?? p.Sports ?? p.sport ?? p.Sport ?? p.sport_name ?? p.sportName ?? '',
+                        topic: p.topic ?? p.Topic ?? p.topicId ?? p.TopicId ?? p.topic_name ?? p.topicName ?? '',
+                        location: p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? '',
+                        isLiked: false
+                      })}
+                      onShowDetail={() => handleShowPostDetail({
+                        id: postId,
+                        userId: account.Id ?? account.Id_account ?? account.Id,
+                        author: account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng',
+                        avatar: account.Avatar || '',
+                        timeAgo: p.CreateAt ?? p.createdAt ?? '',
+                        title: p.Title ?? p.title ?? '',
+                        content: p.Content ?? p.content ?? '',
+                        image: p.images?.[0]?.Url || p.Images?.[0]?.Url,
+                        images: p.images ?? p.Images ?? [],
+                        likes: p.Heart_count ?? p.heart_count ?? p.like_count ?? p.Like_count ?? p.likes ?? p.Likes ?? p.likeCount ?? p.LikeCount ?? p.totalLikes ?? p.TotalLikes ?? 0,
+                        comments: p.comment_count ?? p.CommentCount ?? 0,
+                        sport: p.sports ?? p.Sports ?? p.sport ?? p.Sport ?? p.sport_name ?? p.sportName ?? '',
+                        topic: p.topic ?? p.Topic ?? p.topicId ?? p.TopicId ?? p.topic_name ?? p.topicName ?? '',
+                        location: p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? '',
+                        isLiked: false
+                      })}
                     />
                     {postRightAccessory ? (
                       <View style={styles.postDeleteOverlay} pointerEvents="box-none">
@@ -893,7 +958,7 @@ export default function ProfileScreen() {
           <TouchableWithoutFeedback onPress={() => setIsMenuOpen(false)}>
             <View style={styles.overlayTouchable} />
           </TouchableWithoutFeedback>
-          <View style={[styles.sideMenu, { paddingTop: topInset + 20 }]}>
+          <View style={[styles.sideMenu, { paddingTop: topInset + 12 }]}>
             <View style={styles.sideMenuHeader}>
               <Text style={styles.sideMenuTitle}>Menu</Text>
               <TouchableOpacity onPress={() => setIsMenuOpen(false)}>
@@ -923,12 +988,21 @@ export default function ProfileScreen() {
       )}
       {isSettingsOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient
+            colors={themePalette.gradient as any}
+            start={{ x: 0, y: 0 }} 
+            end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, { 
+              paddingTop: topInset + 10,
+              paddingBottom: 10, 
+              }]}>
             <TouchableOpacity onPress={() => setIsSettingsOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
             <Text style={styles.settingsTitle}>Cài đặt</Text>
-            <View style={{ width: 32 }} />
+            <View style={{ 
+              width: 32,
+              }} />
           </LinearGradient>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <View style={styles.settingsSection}>
@@ -1374,6 +1448,15 @@ export default function ProfileScreen() {
           showUserInfo={true}
         />
       )}
+
+      {/* Post Detail Modal */}
+      {showPostDetail && selectedPost && (
+        <PostDetailScreen
+          visible={showPostDetail}
+          onClose={handleClosePostDetail}
+          post={selectedPost}
+        />
+      )}
     </View>
   );
 }
@@ -1388,7 +1471,7 @@ const styles = StyleSheet.create({
   },
   topBar: {
     paddingHorizontal: 20, // ✅ Tăng từ 16 lên 20
-    paddingTop: 16, // ✅ Tăng từ 12 lên 16
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 8 : 8,
     paddingBottom: 16, // ✅ Tăng từ 8 lên 16
     flexDirection: 'row',
     alignItems: 'center',

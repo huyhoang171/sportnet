@@ -57,6 +57,7 @@ interface PostCardProps {
   currentUserId?: number;
   onLike?: (postId: string, userId: number) => void;
   onUnlike?: (postId: string, userId: number) => void;
+  onLikesUpdated?: (postId: string, newLikesCount: number, isLiked: boolean) => void; // ✅ Add callback for likes update
   onComment?: () => void;
   onShare?: () => void;
   onMenuPress?: () => void;
@@ -89,6 +90,7 @@ export default function PostCard({
   currentUserId,
   onLike,
   onUnlike,
+  onLikesUpdated, // ✅ Add callback prop
   onComment,
   onShare,
   onMenuPress,
@@ -100,13 +102,21 @@ export default function PostCard({
 }: PostCardProps) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [isLikedState, setIsLikedState] = useState(isLiked);
+  const [isLikedState, setIsLikedState] = useState(isLiked || false); // ✅ Use props as initial value
   const [likesCount, setLikesCount] = useState(likes);
   const [commentsCount, setCommentsCount] = useState(0);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [shareModalVisible, setShareModalVisible] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false); // State for follow button
   const [moreVisible, setMoreVisible] = useState(false); // Modal for "more" menu
+
+  // ✅ Debug initial state
+  console.log(`🔍 [PostCard] Initial state for post ${id}:`, {
+    propsLikes: likes,
+    propsIsLiked: isLiked,
+    stateLikes: likesCount,
+    stateIsLiked: isLikedState
+  });
 
   const getTotalCommentsCount = (comments: any[]): number => {
     return comments.reduce((total, comment) => {
@@ -128,17 +138,38 @@ export default function PostCard({
     checkFollowStatusIfNeeded();
   }, []);
 
+  // ✅ Sync likes count from props
+  useEffect(() => {
+    setLikesCount(likes);
+  }, [likes]);
+
   useEffect(() => {
     if (comments > 0) {
       setCommentsCount(comments);
     }
   }, [comments]);
 
+  // ✅ Sync isLiked state when props change
+  useEffect(() => {
+    console.log(`🔄 [PostCard] Props isLiked changed for post ${id}:`, {
+      propsIsLiked: isLiked,
+      currentStateIsLiked: isLikedState,
+      propsLikes: likes,
+      currentStateLikes: likesCount
+    });
+    
+    if (isLiked !== undefined && isLiked !== null) {
+      setIsLikedState(isLiked);
+    }
+    setLikesCount(likes);
+  }, [isLiked, likes, id]);
+
   useEffect(() => {
     if (currentUser?.id && id) {
+      // ✅ Only check like status once when component mounts
       checkLikeStatus();
     }
-  }, [currentUser, id]);
+  }, [currentUser?.id]); // ✅ Only depend on user ID, not the whole object
 
   useEffect(() => {
     checkFollowStatusIfNeeded();
@@ -172,9 +203,18 @@ export default function PostCard({
 
   const checkLikeStatus = async () => {
     try {
-      const response = await checkUserLikedPost(Number(id), currentUser.id);
-      if (response.success) {
-        setIsLikedState(response.data?.hasLiked || false);
+      // ✅ Only check from API if props don't provide like status
+      if (isLiked === undefined || isLiked === null) {
+        console.log(`🔍 [PostCard] No like status in props for post ${id}, checking from API...`);
+        const response = await checkUserLikedPost(Number(id), currentUser.id);
+        if (response.success) {
+          const serverLikeStatus = response.data?.hasLiked || false;
+          console.log(`🔍 [PostCard] Server like status for post ${id}: ${serverLikeStatus}`);
+          setIsLikedState(serverLikeStatus);
+        }
+      } else {
+        console.log(`🔍 [PostCard] Using like status from props for post ${id}: ${isLiked}`);
+        setIsLikedState(isLiked);
       }
     } catch (error) {
       console.error('Error checking like status:', error);
@@ -213,9 +253,31 @@ export default function PostCard({
       console.log('Post like response:', response);
 
       if (response.success) {
-        setIsLikedState(!isLikedState);
-        setLikesCount(isLikedState ? likesCount - 1 : likesCount + 1);
+        const newIsLiked = !isLikedState;
+        const newLikesCount = isLikedState ? likesCount - 1 : likesCount + 1;
+        
+        setIsLikedState(newIsLiked);
+        setLikesCount(newLikesCount);
+        
         console.log(`Post ${isLikedState ? 'unliked' : 'liked'} successfully`);
+        
+        // ✅ Call callback to update parent component
+        if (onLikesUpdated) {
+          console.log(`🔄 [PostCard] Calling onLikesUpdated callback for post ${id}:`, {
+            newLikesCount,
+            newIsLiked
+          });
+          onLikesUpdated(id, newLikesCount, newIsLiked);
+        } else {
+          console.warn(`⚠️ [PostCard] onLikesUpdated callback not provided for post ${id}`);
+        }
+        
+        // ✅ Call legacy callbacks if provided
+        if (newIsLiked && onLike) {
+          onLike(id, userId);
+        } else if (!newIsLiked && onUnlike) {
+          onUnlike(id, userId);
+        }
       } else {
         console.error('Failed to like/unlike post:', response);
         Alert.alert('Lỗi', response.message || 'Không thể thực hiện thao tác');
@@ -765,8 +827,7 @@ const modernStyles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingTop: 8,
     paddingHorizontal: 4,
     marginTop: 8,
     borderTopWidth: 0.5,
@@ -838,7 +899,7 @@ const modernStyles = StyleSheet.create({
     elevation: 1,
   },
   likedContainer: {
-    backgroundColor: 'rgba(255, 48, 64, 0.1)',
+    backgroundColor: 'rgba(255, 194, 199, 0.94)',
     borderRadius: 16,
     // Loại bỏ transform để tránh chồng lấp trên Android
   },

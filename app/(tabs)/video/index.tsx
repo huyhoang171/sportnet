@@ -1990,7 +1990,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(97, 97, 97, 0.77)',
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',

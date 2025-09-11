@@ -8,6 +8,7 @@ import {
   FlatList,
   ImageBackground,
   Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -268,7 +269,17 @@ export default function BookingScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        style={{ 
+          height: Platform.OS === 'android' ? 0 : 20, 
+          justifyContent: "center" 
+        }}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+      >
+        <StatusBar backgroundColor="#6bbe92" barStyle="light-content" />
+      </LinearGradient>
       
       <SelectionModal visible={modalVisible === 'city'} title="Chọn Tỉnh/Thành phố" options={availableCities} onSelect={(value) => handleFilterChange('city', value)} onClose={() => setModalVisible(null)} />
       <SelectionModal visible={modalVisible === 'district'} title="Chọn Quận/Huyện" options={availableDistricts} onSelect={(value) => handleFilterChange('district', value)} onClose={() => setModalVisible(null)} />
@@ -370,6 +381,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0F4F3',
   },
   header: {
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
     paddingHorizontal: 16,
     paddingVertical: 16,
     flexDirection: 'row',
