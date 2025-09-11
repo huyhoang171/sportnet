@@ -5,7 +5,7 @@ import PostCard from '@/components/PostCard';
 import PostDetailScreen from '@/components/PostDetailScreen';
 import VideoDetailScreen from '@/components/VideoDetailScreen';
 import { useAppTheme } from '@/contexts/AppThemeContext';
-import { getBookingsByUser, getnumberfollow, getPostsByUserId, updateFullname, updatePassword, updatePhone, updateStory, uploadAvatar } from '@/services/api.service';
+import { checkUserLikedPost, getBookingsByUser, getnumberfollow, getPostsByUserId, likePost, unlikePost, updateFullname, updatePassword, updatePhone, updateStory, uploadAvatar } from '@/services/api.service';
 import { cacheService, UserSettings } from '@/services/cache.service';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -156,7 +156,31 @@ export default function ProfileScreen() {
       if (userIdNum && !isNaN(userIdNum)) {
         const res = await getPostsByUserId(Number(userIdNum));
         if (res && res.success && Array.isArray(res.data)) {
-          setProfilePosts(res.data);
+          // ✅ Check like status for each post
+          const postsWithLikeStatus = await Promise.all(
+            res.data.map(async (post) => {
+              try {
+                const postId = post.Id || post.id;
+                const likeResponse = await checkUserLikedPost(Number(postId), userIdNum);
+                const isLiked = likeResponse?.success && likeResponse?.data?.hasLiked ? true : false;
+                
+                console.log(`[Profile] Post ${postId} like status:`, { isLiked });
+                
+                return {
+                  ...post,
+                  isLiked: isLiked
+                };
+              } catch (error) {
+                console.error(`[Profile] Error checking like status for post ${post.Id || post.id}:`, error);
+                return {
+                  ...post,
+                  isLiked: false
+                };
+              }
+            })
+          );
+          
+          setProfilePosts(postsWithLikeStatus);
         } else {
           setProfilePosts([]);
         }
@@ -169,6 +193,74 @@ export default function ProfileScreen() {
     } finally {
       setLoadingPosts(false);
       setRefreshing(false);
+    }
+  }, []);
+
+  // Like handling callbacks
+  const handleLikesUpdated = useCallback(async (postId: string, newLikesCount: number, isLiked: boolean) => {
+    try {
+      console.log(`[Profile] handleLikesUpdated called:`, { postId, newLikesCount, isLiked });
+      
+      // Update the post in the posts array
+      setProfilePosts(prevPosts => 
+        prevPosts.map(post => {
+          if ((post.Id || post.id) === postId) {
+            return { 
+              ...post, 
+              Heart_count: newLikesCount,
+              heart_count: newLikesCount,
+              like_count: newLikesCount,
+              Like_count: newLikesCount,
+              likes: newLikesCount,
+              Likes: newLikesCount,
+              likeCount: newLikesCount,
+              LikeCount: newLikesCount,
+              totalLikes: newLikesCount,
+              TotalLikes: newLikesCount,
+              isLiked: isLiked
+            };
+          }
+          return post;
+        })
+      );
+
+      // Also update the selected post if it's the same one
+      if (selectedPost && (selectedPost.id === postId)) {
+        setSelectedPost((prev: any) => prev ? { ...prev, likes: newLikesCount, isLiked } : null);
+      }
+    } catch (error) {
+      console.error('Error updating likes in profile posts:', error);
+    }
+  }, [selectedPost]);
+
+  const handleLikesUpdatedFromDetail = useCallback(async (postId: string, newLikesCount: number, isLiked: boolean) => {
+    try {
+      console.log(`[Profile] handleLikesUpdatedFromDetail called:`, { postId, newLikesCount, isLiked });
+      
+      // Update the post in the posts array
+      setProfilePosts(prevPosts => 
+        prevPosts.map(post => {
+          if ((post.Id || post.id) === postId) {
+            return { 
+              ...post, 
+              Heart_count: newLikesCount,
+              heart_count: newLikesCount,
+              like_count: newLikesCount,
+              Like_count: newLikesCount,
+              likes: newLikesCount,
+              Likes: newLikesCount,
+              likeCount: newLikesCount,
+              LikeCount: newLikesCount,
+              totalLikes: newLikesCount,
+              TotalLikes: newLikesCount,
+              isLiked: isLiked
+            };
+          }
+          return post;
+        })
+      );
+    } catch (error) {
+      console.error('Error updating likes from detail in profile posts:', error);
     }
   }, []);
 
@@ -364,16 +456,16 @@ export default function ProfileScreen() {
     setProfilePosts(prev =>
       Array.isArray(prev)
         ? prev.map((p: any) => {
-            const pid = String(p.Id ?? p.id ?? p.postId ?? p.Post_id ?? p.PostId ?? '');
-            if (pid === selId) {
-              // Best-effort update common count fields
-              const clone = { ...p } as any;
-              if (typeof clone.comment_count === 'number') clone.comment_count = newCount;
-              if (typeof clone.CommentCount === 'number') clone.CommentCount = newCount;
-              return clone;
-            }
-            return p;
-          })
+          const pid = String(p.Id ?? p.id ?? p.postId ?? p.Post_id ?? p.PostId ?? '');
+          if (pid === selId) {
+            // Best-effort update common count fields
+            const clone = { ...p } as any;
+            if (typeof clone.comment_count === 'number') clone.comment_count = newCount;
+            if (typeof clone.CommentCount === 'number') clone.CommentCount = newCount;
+            return clone;
+          }
+          return p;
+        })
         : prev
     );
   };
@@ -563,12 +655,12 @@ export default function ProfileScreen() {
     setEditFullname(profileName);
     setEditStory(profileStory);
     setEditAvatarUri(avatarUri);
-  // Sync current values into edit form when opening
-  setEditFullname(profileName);
-  setEditStory(profileStory);
-  setEditAvatarUri(avatarUri);
-  setEditPhone(profilePhone);
-  setIsEditProfileOpen(true);
+    // Sync current values into edit form when opening
+    setEditFullname(profileName);
+    setEditStory(profileStory);
+    setEditAvatarUri(avatarUri);
+    setEditPhone(profilePhone);
+    setIsEditProfileOpen(true);
   };
 
   const pickImage = async () => {
@@ -591,13 +683,13 @@ export default function ProfileScreen() {
   };
 
   const saveEditProfile = async () => {
-  const newName = editFullname.trim() || profileName;
-  const newStory = editStory.trim();
-  const newPhone = (editPhone ?? '').trim();
-  setProfileName(newName);
-  setProfileStory(newStory);
-  setProfilePhone(newPhone);
-  setAvatarUri(editAvatarUri || avatarUri);
+    const newName = editFullname.trim() || profileName;
+    const newStory = editStory.trim();
+    const newPhone = (editPhone ?? '').trim();
+    setProfileName(newName);
+    setProfileStory(newStory);
+    setProfilePhone(newPhone);
+    setAvatarUri(editAvatarUri || avatarUri);
     setIsEditProfileOpen(false);
 
     // Persist to API and cache
@@ -613,13 +705,13 @@ export default function ProfileScreen() {
       const actions: string[] = [];
       const didChangeName = newName !== (userData?.fullname ?? '');
       const didChangeStory = newStory !== (userData?.story ?? '');
-  const didChangePhone = newPhone !== (userData?.phone ?? '');
+      const didChangePhone = newPhone !== (userData?.phone ?? '');
       const newAvatarValue = editAvatarUri || avatarUri || '';
       const didChangeAvatar = newAvatarValue !== (userData?.avatar ?? '');
 
       if (didChangeName) { tasks.push(updateFullname(userId, newName)); actions.push('Cập nhật họ tên'); }
       if (didChangeStory) { tasks.push(updateStory(userId, newStory)); actions.push('Cập nhật giới thiệu'); }
-  if (didChangePhone) { tasks.push(updatePhone(userId, newPhone)); actions.push('Cập nhật số điện thoại'); }
+      if (didChangePhone) { tasks.push(updatePhone(userId, newPhone)); actions.push('Cập nhật số điện thoại'); }
       if (didChangeAvatar && newAvatarValue) {
         // Nếu là file local (bắt đầu bằng file:// hoặc có dạng uri), upload lên server
         if (newAvatarValue.startsWith('file://') || newAvatarValue.startsWith('content://') || newAvatarValue.match(/^\/.*\.(jpg|jpeg|png)$/i)) {
@@ -723,7 +815,7 @@ export default function ProfileScreen() {
         }} />}
       >
         {/* Top bar */}
-        <View style={[styles.topBar, { paddingTop: Platform.OS === 'android' ? (topInset || 0) + 0  : 8}]}>
+        <View style={[styles.topBar, { paddingTop: Platform.OS === 'android' ? (topInset || 0) + 0  : 12}]}>
           <View style={styles.brandWrap}>
             <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.brandBadgeGradient}>
               <Text style={styles.brandBadgeText}>SN</Text>
@@ -874,6 +966,8 @@ export default function ProfileScreen() {
                         Array.isArray(p.Comments) ? p.Comments.length :
                         p.comments ?? p.Comments ?? p.comment_count ?? p.CommentCount ?? 0
                       ) as any)}
+                      isLiked={p.isLiked || false}
+                      onLikesUpdated={handleLikesUpdated}
                       onViewDetail={() => handleViewDetail({
                         id: postId,
                         userId: account.Id ?? account.Id_account ?? account.Id,
@@ -1086,7 +1180,11 @@ export default function ProfileScreen() {
       )}
       {isSettingsOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsSettingsOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1188,7 +1286,11 @@ export default function ProfileScreen() {
       {/* Edit Profile overlay */}
       {isEditProfileOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsEditProfileOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1254,7 +1356,11 @@ export default function ProfileScreen() {
       {/* Change Password overlay */}
       {isChangePasswordOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsChangePasswordOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1304,7 +1410,11 @@ export default function ProfileScreen() {
       {/* Privacy overlay */}
       {isPrivacyOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsPrivacyOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1357,7 +1467,11 @@ export default function ProfileScreen() {
       {/* Notifications overlay */}
       {isNotificationsOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsNotificationsOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1395,7 +1509,11 @@ export default function ProfileScreen() {
       {/* Appearance overlay */}
       {isAppearanceOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsAppearanceOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1437,7 +1555,11 @@ export default function ProfileScreen() {
       {/* Language & Display overlay */}
       {isLanguageOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={[styles.settingsHeader, {
+              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
+              paddingBottom: Platform.OS === 'android' ? 10 : 14,
+            }]}>
             <TouchableOpacity onPress={() => setIsLanguageOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
@@ -1484,6 +1606,7 @@ export default function ProfileScreen() {
           visible={showPostDetail}
           onClose={handleClosePostDetail}
           onCommentsUpdated={handleCommentsUpdated}
+          onLikesUpdated={handleLikesUpdatedFromDetail}
           post={selectedPost}
         />
       )}

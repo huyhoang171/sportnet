@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
         marginBottom: 8 
     },
     courtHeaderCell: { 
-        width: 70, 
+        width: 100, 
         height: 40, 
         justifyContent: 'center', 
         alignItems: 'center',
@@ -595,14 +595,14 @@ const styles = StyleSheet.create({
         marginBottom: 8 
     },
     courtLabelCell: { 
-        width: 70, 
+        width: 100, 
         height: 48, 
         justifyContent: 'center', 
         alignItems: 'center',
         marginRight: 8
     },
     courtBadge: { 
-        width: 60, 
+        width: 90, 
         height: 36, 
         borderRadius: 18, 
         backgroundColor: '#E8F5E9', 
@@ -614,7 +614,9 @@ const styles = StyleSheet.create({
     courtBadgeText: { 
         fontSize: 13, 
         fontWeight: 'bold', 
-        color: '#6BBE92' 
+        color: '#6BBE92',
+        textAlign: 'center',
+        paddingHorizontal: 4
     },
     
     // Time slot styles

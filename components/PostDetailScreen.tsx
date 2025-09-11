@@ -318,19 +318,29 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             if (response.success) {
 
                 const nowLiked = !isLiked;
+                const newLikesCount = nowLiked ? Number(likesCount || 0) + 1 : Math.max(0, Number(likesCount || 0) - 1);
+                
                 setIsLiked(nowLiked);
-                // Optimistic local update with numeric coercion using current state snapshot
+             // Optimistic local update with numeric coercion using current state snapshot
                 const prevLikes = Number(likesCount || 0);
                 const optimisticCount = nowLiked ? prevLikes + 1 : Math.max(0, prevLikes - 1);
                 setLikesCount(optimisticCount);
+
 
                 // Optional: sync exact count from server; fall back to optimistic if it fails
                 let finalCount = optimisticCount;
                 try {
                     const likesRes = await getPostLikes(postId);
                     if (likesRes?.success && Array.isArray(likesRes.data)) {
-                        finalCount = likesRes.data.length;
-                        setLikesCount(finalCount);
+
+                        const serverLikesCount = likesRes.data.length;
+                        setLikesCount(serverLikesCount);
+                        
+                        // Update callback with server count if different
+                        if (onLikesUpdated && serverLikesCount !== newLikesCount) {
+                            onLikesUpdated(post.id, serverLikesCount, nowLiked);
+                        }
+
                     }
                 } catch (e) {
                     // best-effort; keep optimistic value on error
@@ -342,10 +352,10 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                 if (onLikesUpdated) {
                     console.log(`🔄 [PostDetail] Calling onLikesUpdated callback:`, {
                         postId: post.id,
-                        newLikesCount: finalCount,
+                        newLikesCount,
                         newIsLiked: nowLiked
                     });
-                    onLikesUpdated(post.id, finalCount, nowLiked);
+                    onLikesUpdated(post.id, newLikesCount, nowLiked);
                 } else {
                     console.warn(`⚠️ [PostDetail] onLikesUpdated callback not provided!`);
                 }
