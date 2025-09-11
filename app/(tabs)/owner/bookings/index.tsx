@@ -5,7 +5,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Platform, RefreshControl, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 const resolveStatus = (s: string) => {
   const upper = (s || '').replace(/\s+/g, '_').toUpperCase();
@@ -197,20 +197,23 @@ export default function OwnerBookingsScreen() {
       {/* Field picker modal */}
       {fieldModalVisible && (
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { maxHeight: 420 }] }>
             <Text style={styles.modalTitle}>Chọn sân</Text>
             <TouchableOpacity style={styles.modalRow} onPress={() => { setFilterFieldName(null); setFieldModalVisible(false); }}>
               <Ionicons name="checkmark-circle" size={16} color="#2ca06f" />
               <Text style={styles.modalRowText}>Tất cả sân</Text>
             </TouchableOpacity>
-            {fields.map(f => {
-              const fname = (f as any).name ?? (f as any).Name ?? '';
-              return (
-              <TouchableOpacity key={f.id} style={styles.modalRow} onPress={() => { setFilterFieldName(fname || null); setFieldModalVisible(false); }}>
-                <Ionicons name="golf-outline" size={16} color="#2ca06f" />
-                <Text style={styles.modalRowText}>{fname}</Text>
-              </TouchableOpacity>
-            ); })}
+            <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator>
+              {fields.map(f => {
+                const fname = (f as any).name ?? (f as any).Name ?? '';
+                return (
+                  <TouchableOpacity key={f.id} style={styles.modalRow} onPress={() => { setFilterFieldName(fname || null); setFieldModalVisible(false); }}>
+                    <Ionicons name="golf-outline" size={16} color="#2ca06f" />
+                    <Text style={styles.modalRowText}>{fname}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
             <TouchableOpacity style={styles.modalClose} onPress={() => setFieldModalVisible(false)}>
               <Text style={styles.modalCloseText}>Đóng</Text>
             </TouchableOpacity>
