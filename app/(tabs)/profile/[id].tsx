@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export default function BookingDetailScreen() {
   const router = useRouter();
@@ -177,12 +177,7 @@ export default function BookingDetailScreen() {
             ) : null}
           </View>
 
-          <TouchableOpacity
-            style={styles.cancelBtn}
-            onPress={() => Alert.alert('Hủy đặt lịch', 'Chức năng đang phát triển.')}
-          >
-            <Text style={styles.cancelBtnText}>HỦY ĐẶT LỊCH</Text>
-          </TouchableOpacity>
+          {/* Removed cancel booking button as requested */}
         </ScrollView>
       )}
     </View>

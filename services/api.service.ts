@@ -134,6 +134,11 @@ export const updateStory = async (userId: number, story: string): Promise<{ succ
   return response.data;
 };
 
+export const updatePhone = async (userId: number, phone: string): Promise<{ success: boolean; message: string }> => {
+  const response = await api.post(`/profile/update-phone`, { userId, phone });
+  return response.data;
+};
+
 export const uploadAvatar = async (userId: number, avatarUri: string): Promise<{ success: boolean; message: string; avatarUrl?: string }> => {
   const formData = new FormData();
   formData.append('userId', String(userId));
