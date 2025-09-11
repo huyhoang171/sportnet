@@ -3,7 +3,6 @@ import axios from 'axios';
 import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý assets
 import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
-
 export const API_BASE_URL = 'http://192.168.1.3:3000'; // For Android emulator
 
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
