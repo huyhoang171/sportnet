@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useState, useEffect } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -39,6 +40,7 @@ interface PostDetailScreenProps {
     visible: boolean;
     onClose: () => void;
     onCommentsUpdated?: (newCount: number) => void; // Add callback for comment updates
+    onLikesUpdated?: (postId: string, newLikesCount: number, isLiked: boolean) => void; // ✅ Add callback for likes update
     post: {
         id: string;
         userId?: number; // ID của người đăng bài
@@ -62,6 +64,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
     visible,
     onClose,
     onCommentsUpdated,
+    onLikesUpdated, // ✅ Add callback prop
     post
 }) => {
     const [commentText, setCommentText] = useState('');
@@ -79,6 +82,14 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
     const [isFollowing, setIsFollowing] = useState(false); // State for follow button
     const [moreVisible, setMoreVisible] = useState(false); // Modal for "more" menu
 
+    // ✅ Debug initial state
+    console.log(`🔍 [PostDetail] Initial state for post ${post.id}:`, {
+        postLikes: post.likes,
+        postIsLiked: post.isLiked,
+        stateLikes: likesCount,
+        stateIsLiked: isLiked
+    });
+
     // Constants for reply limits
     const INITIAL_REPLIES_LIMIT = 3;
     const MAX_NESTING_LEVEL = 3;
@@ -91,16 +102,19 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
         }
     }, [visible]);
 
-    // Handle Android hardware back to close modal instead of navigating tabs
+    // ✅ Sync state when post props change (especially likes and isLiked)
     useEffect(() => {
-        if (!visible) return;
-        const onBack = () => {
-            try { onClose && onClose(); } catch {}
-            return true; // prevent default back action
-        };
-        const sub = BackHandler.addEventListener('hardwareBackPress', onBack);
-        return () => sub.remove();
-    }, [visible, onClose]);
+        console.log(`🔄 [PostDetail] Props changed - Syncing state:`, {
+            postId: post.id,
+            newLikes: post.likes,
+            newIsLiked: post.isLiked,
+            currentStateLikes: likesCount,
+            currentStateIsLiked: isLiked
+        });
+        
+        setLikesCount(post.likes);
+        setIsLiked(post.isLiked || false);
+    }, [post.likes, post.isLiked, post.id]);
 
     // Check follow status when user data changes
     useEffect(() => {
@@ -137,22 +151,32 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
         }
     };
 
-    // Check user like status for post
+    // Check user like status for post (only if not already provided in props)
     useEffect(() => {
         const checkLikeStatus = async () => {
             if (currentUser?.id && post.id) {
-                try {
-                    const response = await checkUserLikedPost(Number(post.id), currentUser.id);
-                    if (response.success) {
-                        setIsLiked(response.data?.hasLiked || false);
+                // ✅ Only check from API if props don't provide like status
+                if (post.isLiked === undefined || post.isLiked === null) {
+                    console.log(`🔍 [PostDetail] No like status in props, checking from API...`);
+                    try {
+                        const response = await checkUserLikedPost(Number(post.id), currentUser.id);
+                        if (response.success) {
+                            const serverLikeStatus = response.data?.hasLiked || false;
+                            console.log(`🔍 [PostDetail] Server like status: ${serverLikeStatus}`);
+                            setIsLiked(serverLikeStatus);
+                        }
+                    } catch (error) {
+                        console.error('Error checking like status:', error);
                     }
-                } catch (error) {
-                    console.error('Error checking like status:', error);
+                } else {
+                    console.log(`🔍 [PostDetail] Using like status from props: ${post.isLiked}`);
+                    setIsLiked(post.isLiked);
                 }
             }
         };
 
         checkLikeStatus();
+
     }, [currentUser, post.id]);
 
     // When post changes (open another post), reset local counters/state
@@ -162,6 +186,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             setIsLiked(post.isLiked);
         }
     }, [post.id]);
+
     const getTopicLabel = (topicId: string): string => {
         const topicMap: { [key: string]: string } = {
             'find-friends': 'Tìm bạn',
@@ -292,6 +317,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             console.log('Post like response:', response);
 
             if (response.success) {
+
                 const nowLiked = !isLiked;
                 setIsLiked(nowLiked);
                 // Optimistic local update with numeric coercion
@@ -306,7 +332,35 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                 } catch (e) {
                     // best-effort; keep optimistic value on error
                 }
+
                 console.log(`Post ${isLiked ? 'unliked' : 'liked'} successfully`);
+                
+                // ✅ Call callback to update parent component
+                if (onLikesUpdated) {
+                    console.log(`🔄 [PostDetail] Calling onLikesUpdated callback:`, {
+                        postId: post.id,
+                        newLikesCount,
+                        newIsLiked
+                    });
+                    onLikesUpdated(post.id, newLikesCount, newIsLiked);
+                } else {
+                    console.warn(`⚠️ [PostDetail] onLikesUpdated callback not provided!`);
+                }
+                
+                // ✅ Optional: Verify like status from server (similar to comment reload)
+                // This ensures consistency but adds API call
+                // try {
+                //     const verifyResponse = await checkUserLikedPost(postId, userId);
+                //     if (verifyResponse.success && verifyResponse.data?.hasLiked !== newIsLiked) {
+                //         console.warn('Like status mismatch detected, correcting...');
+                //         setIsLiked(verifyResponse.data.hasLiked);
+                //         if (onLikesUpdated) {
+                //             onLikesUpdated(post.id, newLikesCount, verifyResponse.data.hasLiked);
+                //         }
+                //     }
+                // } catch (verifyError) {
+                //     console.warn('Failed to verify like status:', verifyError);
+                // }
             } else {
                 console.error('Failed to like/unlike post:', response);
                 Alert.alert('Lỗi', response.message || 'Không thể thực hiện thao tác');
@@ -924,16 +978,21 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             onRequestClose={onClose}
         >
             <View style={styles.container}>
-                <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+                <StatusBar barStyle="light-content" backgroundColor="#6bbe92" />
 
                 {/* Header */}
-                <View style={styles.header}>
+                <LinearGradient
+                    colors={['#6bbe92', '#7ed08f']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.header}
+                >
                     <TouchableOpacity onPress={onClose} style={styles.backButton}>
                         <Ionicons name="chevron-back" size={24} color="#ffffffff" />
                     </TouchableOpacity>
                     <Text style={styles.headerTitle}>Chi tiết bài viết</Text>
                     <View style={styles.placeholder} />
-                </View>
+                </LinearGradient>
 
                 <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
                     {/* User Info */}
@@ -968,9 +1027,11 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                     </Text>
                                 </TouchableOpacity>
                             )}
-                            <TouchableOpacity style={styles.menuButton} onPress={handleOpenMore}>
-                                <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
-                            </TouchableOpacity>
+                            {currentUser?.id && post.userId && currentUser.id !== post.userId && (
+                                <TouchableOpacity style={styles.menuButton} onPress={handleOpenMore}>
+                                    <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
+                                </TouchableOpacity>
+                            )}
                         </View>
                     </View>
 
@@ -1076,16 +1137,6 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                                 <Ionicons name="chatbubble-outline" size={18} color="#666" />
                             </View>
                             <Text style={styles.actionText}>{getTotalCommentsCount(commentsData)}</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={styles.actionButton}
-                            activeOpacity={0.7}
-                        >
-                            <View style={styles.actionIconContainer}>
-                                <Ionicons name="paper-plane-outline" size={18} color="#666" />
-                            </View>
-                            <Text style={styles.actionText}>Nhắn tin</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
@@ -1271,9 +1322,16 @@ const styles = StyleSheet.create({
         paddingVertical: 12,
         borderBottomWidth: 1,
         borderBottomColor: '#E0E0E0',
-        backgroundColor: '#4CAF50',
-        paddingTop: 20,
-
+        ...Platform.select({
+            ios: {
+                paddingTop: 30, 
+                paddingBottom: 15,
+            },
+            android: {
+                paddingTop: 20,
+                paddingBottom: 15,
+            },
+        }),
     },
     backButton: {
         padding: 4,
@@ -1433,10 +1491,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         paddingVertical: 8,
-        paddingHorizontal: 12,
+        paddingHorizontal: 16,
         borderRadius: 20,
         backgroundColor: 'transparent',
-        minWidth: 70,
         transform: [{ scale: 1 }],
     },
 

@@ -271,7 +271,7 @@ export const styles = StyleSheet.create({
     fontWeight: '600',
   },
   filterButton: {
-    backgroundColor: '#7cbb7eff',
+    backgroundColor: '#7ed08f',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 20,
