@@ -1,0 +1,2532 @@
+﻿{
+  "DATES": [
+    {
+      "label": "THß╗¿ T╞», 10/09",
+      "value": "2025-09-10"
+    },
+    {
+      "label": "THß╗¿ N─éM, 11/09",
+      "value": "2025-09-11"
+    },
+    {
+      "label": "THß╗¿ S├üU, 12/09",
+      "value": "2025-09-12"
+    },
+    {
+      "label": "THß╗¿ Bß║óY, 13/09",
+      "value": "2025-09-13"
+    },
+    {
+      "label": "CN, 14/09",
+      "value": "2025-09-14"
+    },
+    {
+      "label": "THß╗¿ HAI, 15/09",
+      "value": "2025-09-15"
+    },
+    {
+      "label": "THß╗¿ BA, 16/09",
+      "value": "2025-09-16"
+    },
+    {
+      "label": "THß╗¿ T╞», 17/09",
+      "value": "2025-09-17"
+    },
+    {
+      "label": "THß╗¿ N─éM, 18/09",
+      "value": "2025-09-18"
+    },
+    {
+      "label": "THß╗¿ S├üU, 19/09",
+      "value": "2025-09-19"
+    },
+    {
+      "label": "THß╗¿ Bß║óY, 20/09",
+      "value": "2025-09-20"
+    },
+    {
+      "label": "CN, 21/09",
+      "value": "2025-09-21"
+    },
+    {
+      "label": "THß╗¿ HAI, 22/09",
+      "value": "2025-09-22"
+    },
+    {
+      "label": "THß╗¿ BA, 23/09",
+      "value": "2025-09-23"
+    },
+    {
+      "label": "THß╗¿ T╞», 24/09",
+      "value": "2025-09-24"
+    },
+    {
+      "label": "THß╗¿ N─éM, 25/09",
+      "value": "2025-09-25"
+    },
+    {
+      "label": "THß╗¿ S├üU, 26/09",
+      "value": "2025-09-26"
+    },
+    {
+      "label": "THß╗¿ Bß║óY, 27/09",
+      "value": "2025-09-27"
+    },
+    {
+      "label": "CN, 28/09",
+      "value": "2025-09-28"
+    },
+    {
+      "label": "THß╗¿ HAI, 29/09",
+      "value": "2025-09-29"
+    },
+    {
+      "label": "THß╗¿ BA, 30/09",
+      "value": "2025-09-30"
+    }
+  ],
+  "MATCHES": [
+    {
+      "date": "2025-09-10",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": {
+            "name": "Viettel",
+            "logo": ""
+          },
+          "away": {
+            "name": "H├á Nß╗Öi FC",
+            "logo": ""
+          },
+          "score": "1 - 0",
+          "status": "─É├ú kß║┐t th├║c",
+          "stadium": "S├ón PVF",
+          "channel": "VFF Channel",
+          "id": "match-1009-vl1-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-10",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Premier League",
+          "time": "21:00",
+          "home": {
+            "name": "Liverpool",
+            "logo": ""
+          },
+          "away": {
+            "name": "Man City",
+            "logo": ""
+          },
+          "score": "2 - 1",
+          "status": "─É├ú kß║┐t th├║c",
+          "stadium": "Anfield",
+          "channel": "K+",
+          "id": "match-1009-pl-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-11",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "C├║p Quß╗æc gia",
+          "time": "17:00",
+          "home": {
+            "name": "SHB ─É├á Nß║╡ng",
+            "logo": ""
+          },
+          "away": {
+            "name": "Quß║úng Nam",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón H├▓a Xu├ón",
+          "channel": "",
+          "id": "match-1109-cqg-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-11",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "La Liga",
+          "time": "02:00",
+          "home": {
+            "name": "Real Madrid",
+            "logo": ""
+          },
+          "away": {
+            "name": "Barcelona",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Santiago Bernab├⌐u",
+          "channel": "SCTV",
+          "id": "match-1109-ll-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-12",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "18:00",
+          "home": {
+            "name": "Ho├áng Anh Gia Lai",
+            "logo": ""
+          },
+          "away": {
+            "name": "Becamex B├¼nh D╞░╞íng",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Pleiku",
+          "channel": "VFF Channel",
+          "id": "match-1209-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-12",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Serie A",
+          "time": "01:45",
+          "home": {
+            "name": "Juventus",
+            "logo": ""
+          },
+          "away": {
+            "name": "Inter Milan",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Allianz Stadium",
+          "channel": "K+",
+          "id": "match-1209-sa-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-13",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "C├║p Quß╗æc gia",
+          "time": "19:00",
+          "home": {
+            "name": "Viettel",
+            "logo": ""
+          },
+          "away": {
+            "name": "H├á Nß╗Öi FC",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón H├áng ─Éß║½y",
+          "channel": "VFF Channel",
+          "id": "match-1309-cqg-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-13",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Bundesliga",
+          "time": "20:30",
+          "home": {
+            "name": "Bayern Munich",
+            "logo": ""
+          },
+          "away": {
+            "name": "Borussia Dortmund",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Allianz Arena",
+          "channel": "On Sports",
+          "id": "match-1309-bl-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-14",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "17:00",
+          "home": {
+            "name": "TP Hß╗ô Ch├¡ Minh",
+            "logo": ""
+          },
+          "away": {
+            "name": "S├┤ng Lam Nghß╗ç An",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Thß╗æng Nhß║Ñt",
+          "channel": "VFF Channel",
+          "id": "match-1409-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-14",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Ligue 1",
+          "time": "00:00",
+          "home": {
+            "name": "Paris Saint-Germain",
+            "logo": ""
+          },
+          "away": {
+            "name": "Marseille",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Parc des Princes",
+          "channel": "K+",
+          "id": "match-1409-l1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-15",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": {
+            "name": "H├á Nß╗Öi FC",
+            "logo": ""
+          },
+          "away": {
+            "name": "Viettel",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón H├áng ─Éß║½y",
+          "channel": "VFF Channel",
+          "id": "match-1509-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-15",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Champions League",
+          "time": "02:00",
+          "home": {
+            "name": "Man United",
+            "logo": ""
+          },
+          "away": {
+            "name": "Real Madrid",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Old Trafford",
+          "channel": "K+",
+          "id": "match-1509-cl-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-16",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "C├║p Quß╗æc gia",
+          "time": "18:00",
+          "home": {
+            "name": "B├¼nh ─Éß╗ïnh",
+            "logo": ""
+          },
+          "away": {
+            "name": "HAGL",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Quy Nh╞ín",
+          "channel": "",
+          "id": "match-1609-cqg-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-16",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Europa League",
+          "time": "00:00",
+          "home": {
+            "name": "Arsenal",
+            "logo": ""
+          },
+          "away": {
+            "name": "AC Milan",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Emirates Stadium",
+          "channel": "K+",
+          "id": "match-1609-el-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-17",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 2",
+          "time": "17:00",
+          "home": {
+            "name": "Phß╗æ Hiß║┐n",
+            "logo": ""
+          },
+          "away": {
+            "name": "Kh├ính H├▓a",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón PVF",
+          "channel": "",
+          "id": "match-1709-vl2-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-17",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Conference League",
+          "time": "23:00",
+          "home": {
+            "name": "West Ham",
+            "logo": ""
+          },
+          "away": {
+            "name": "Fiorentina",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "London Stadium",
+          "channel": "K+",
+          "id": "match-1709-cfl-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-18",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": {
+            "name": "Nam ─Éß╗ïnh",
+            "logo": ""
+          },
+          "away": {
+            "name": "Hß║úi Ph├▓ng",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Thi├¬n Tr╞░ß╗¥ng",
+          "channel": "VFF Channel",
+          "id": "match-1809-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-18",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Premier League",
+          "time": "02:00",
+          "home": {
+            "name": "Chelsea",
+            "logo": ""
+          },
+          "away": {
+            "name": "Man United",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Stamford Bridge",
+          "channel": "K+",
+          "id": "match-1809-pl-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-19",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "C├║p Quß╗æc gia",
+          "time": "17:00",
+          "home": {
+            "name": "B├¼nh D╞░╞íng",
+            "logo": ""
+          },
+          "away": {
+            "name": "─É├┤ng ├ü Thanh H├│a",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón G├▓ ─Éß║¡u",
+          "channel": "",
+          "id": "match-1909-cqg-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-19",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "La Liga",
+          "time": "21:00",
+          "home": {
+            "name": "Atl├⌐tico Madrid",
+            "logo": ""
+          },
+          "away": {
+            "name": "Valencia",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Wanda Metropolitano",
+          "channel": "SCTV",
+          "id": "match-1909-ll-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-20",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": {
+            "name": "Viettel",
+            "logo": ""
+          },
+          "away": {
+            "name": "C├┤ng An H├á Nß╗Öi",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón H├áng ─Éß║½y",
+          "channel": "VFF Channel",
+          "id": "match-2009-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-20",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Serie A",
+          "time": "01:45",
+          "home": {
+            "name": "AC Milan",
+            "logo": ""
+          },
+          "away": {
+            "name": "Napoli",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "San Siro",
+          "channel": "K+",
+          "id": "match-2009-sa-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-21",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "17:00",
+          "home": {
+            "name": "S├┤ng Lam Nghß╗ç An",
+            "logo": ""
+          },
+          "away": {
+            "name": "Hß╗ông L─⌐nh H├á T─⌐nh",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Vinh",
+          "channel": "VFF Channel",
+          "id": "match-2109-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-21",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Bundesliga",
+          "time": "20:30",
+          "home": {
+            "name": "RB Leipzig",
+            "logo": ""
+          },
+          "away": {
+            "name": "Bayer Leverkusen",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Red Bull Arena",
+          "channel": "On Sports",
+          "id": "match-2109-bl-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-22",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": {
+            "name": "─É├┤ng ├ü Thanh H├│a",
+            "logo": ""
+          },
+          "away": {
+            "name": "Becamex B├¼nh D╞░╞íng",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Thanh H├│a",
+          "channel": "VFF Channel",
+          "id": "match-2209-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-22",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Premier League",
+          "time": "00:00",
+          "home": {
+            "name": "Tottenham",
+            "logo": ""
+          },
+          "away": {
+            "name": "Arsenal",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Tottenham Hotspur Stadium",
+          "channel": "K+",
+          "id": "match-2209-pl-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-23",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "C├║p Quß╗æc gia",
+          "time": "18:00",
+          "home": {
+            "name": "Viettel",
+            "logo": ""
+          },
+          "away": {
+            "name": "H├á Nß╗Öi FC",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón H├áng ─Éß║½y",
+          "channel": "VFF Channel",
+          "id": "match-2309-cqg-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-23",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "La Liga",
+          "time": "02:00",
+          "home": {
+            "name": "Real Betis",
+            "logo": ""
+          },
+          "away": {
+            "name": "Sevilla",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Estadio Benito Villamar├¡n",
+          "channel": "SCTV",
+          "id": "match-2309-ll-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-24",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "17:00",
+          "home": {
+            "name": "Nam ─Éß╗ïnh",
+            "logo": ""
+          },
+          "away": {
+            "name": "Ho├áng Anh Gia Lai",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Thi├¬n Tr╞░ß╗¥ng",
+          "channel": "VFF Channel",
+          "id": "match-2409-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-24",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Serie A",
+          "time": "20:00",
+          "home": {
+            "name": "Lazio",
+            "logo": ""
+          },
+          "away": {
+            "name": "AS Roma",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Stadio Olimpico",
+          "channel": "K+",
+          "id": "match-2409-sa-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-25",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "C├║p Quß╗æc gia",
+          "time": "19:00",
+          "home": {
+            "name": "TP Hß╗ô Ch├¡ Minh",
+            "logo": ""
+          },
+          "away": {
+            "name": "S├ái G├▓n FC",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Thß╗æng Nhß║Ñt",
+          "channel": "",
+          "id": "match-2509-cqg-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-25",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Bundesliga",
+          "time": "02:00",
+          "home": {
+            "name": "Borussia Dortmund",
+            "logo": ""
+          },
+          "away": {
+            "name": "Bayern Munich",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Signal Iduna Park",
+          "channel": "On Sports",
+          "id": "match-2509-bl-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-26",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "18:00",
+          "home": {
+            "name": "Viettel",
+            "logo": ""
+          },
+          "away": {
+            "name": "H├á Nß╗Öi FC",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón H├áng ─Éß║½y",
+          "channel": "VFF Channel",
+          "id": "match-2609-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-26",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Premier League",
+          "time": "21:00",
+          "home": {
+            "name": "Man City",
+            "logo": ""
+          },
+          "away": {
+            "name": "Liverpool",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Etihad Stadium",
+          "channel": "K+",
+          "id": "match-2609-pl-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-27",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "C├║p Quß╗æc gia",
+          "time": "17:00",
+          "home": {
+            "name": "HAGL",
+            "logo": ""
+          },
+          "away": {
+            "name": "B├¼nh ─Éß╗ïnh",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Pleiku",
+          "channel": "",
+          "id": "match-2709-cqg-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-27",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "La Liga",
+          "time": "00:00",
+          "home": {
+            "name": "Barcelona",
+            "logo": ""
+          },
+          "away": {
+            "name": "Real Madrid",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Camp Nou",
+          "channel": "SCTV",
+          "id": "match-2709-ll-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-28",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": {
+            "name": "C├┤ng An H├á Nß╗Öi",
+            "logo": ""
+          },
+          "away": {
+            "name": "Nam ─Éß╗ïnh",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón H├áng ─Éß║½y",
+          "channel": "VFF Channel",
+          "id": "match-2809-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-28",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Serie A",
+          "time": "01:45",
+          "home": {
+            "name": "Inter Milan",
+            "logo": ""
+          },
+          "away": {
+            "name": "Juventus",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "San Siro",
+          "channel": "K+",
+          "id": "match-2809-sa-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-29",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "17:00",
+          "home": {
+            "name": "Hß║úi Ph├▓ng",
+            "logo": ""
+          },
+          "away": {
+            "name": "S├┤ng Lam Nghß╗ç An",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Lß║ích Tray",
+          "channel": "VFF Channel",
+          "id": "match-2909-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-29",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Bundesliga",
+          "time": "20:30",
+          "home": {
+            "name": "Bayern Munich",
+            "logo": ""
+          },
+          "away": {
+            "name": "VfB Stuttgart",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Allianz Arena",
+          "channel": "On Sports",
+          "id": "match-2909-bl-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-30",
+      "type": "Trong n╞░ß╗¢c",
+      "matches": [
+        {
+          "league": "V.League 1",
+          "time": "19:00",
+          "home": {
+            "name": "Viettel",
+            "logo": ""
+          },
+          "away": {
+            "name": "H├á Nß╗Öi FC",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón H├áng ─Éß║½y",
+          "channel": "VFF Channel",
+          "id": "match-3009-vl1-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-30",
+      "type": "Quß╗æc tß║┐",
+      "matches": [
+        {
+          "league": "Premier League",
+          "time": "02:00",
+          "home": {
+            "name": "Arsenal",
+            "logo": ""
+          },
+          "away": {
+            "name": "Chelsea",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Emirates Stadium",
+          "channel": "K+",
+          "id": "match-3009-pl-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-10",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "NBA Preseason",
+          "time": "07:30",
+          "home": {
+            "name": "Heat",
+            "logo": ""
+          },
+          "away": {
+            "name": "Celtics",
+            "logo": ""
+          },
+          "score": "2 - 0",
+          "status": "─É├ú kß║┐t th├║c",
+          "stadium": "Kaseya Center",
+          "channel": "NBA TV",
+          "id": "match-1009-br-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-10",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "ATP 500",
+          "time": "15:00",
+          "home": {
+            "name": "Novak Djokovic",
+            "logo": ""
+          },
+          "away": {
+            "name": "Carlos Alcaraz",
+            "logo": ""
+          },
+          "score": "2 - 1",
+          "status": "─É├ú kß║┐t th├║c",
+          "stadium": "S├ón Trung T├óm",
+          "channel": "K+",
+          "id": "match-1009-ten-1"
+        }
+      ]
+    },
+    {
+      "date": "2025-09-11",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "VBA",
+          "time": "19:30",
+          "home": {
+            "name": "Saigon Heat",
+            "logo": ""
+          },
+          "away": {
+            "name": "Hanoi Buffaloes",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Nh├á thi ─æß║Ñu CIS",
+          "channel": "VTV6",
+          "id": "match-1109-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-11",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "WTA 1000",
+          "time": "10:00",
+          "home": {
+            "name": "Iga Swiatek",
+            "logo": ""
+          },
+          "away": {
+            "name": "Aryna Sabalenka",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Court Philippe-Chatrier",
+          "channel": "K+",
+          "id": "match-1109-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-12",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "EuroLeague",
+          "time": "02:00",
+          "home": {
+            "name": "Barcelona",
+            "logo": ""
+          },
+          "away": {
+            "name": "Real Madrid",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Palau Blaugrana",
+          "channel": "On Sports",
+          "id": "match-1209-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-12",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "ATP 250",
+          "time": "16:30",
+          "home": {
+            "name": "Daniil Medvedev",
+            "logo": ""
+          },
+          "away": {
+            "name": "Jannik Sinner",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Trung T├óm",
+          "channel": "K+",
+          "id": "match-1209-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-13",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "VBA",
+          "time": "18:00",
+          "home": {
+            "name": "Nha Trang Dolphins",
+            "logo": ""
+          },
+          "away": {
+            "name": "Can Tho Catfish",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "NT─É ─Éa n─âng Nha Trang",
+          "channel": "VTV6",
+          "id": "match-1309-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-13",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "Davis Cup",
+          "time": "13:00",
+          "home": {
+            "name": "Italy",
+            "logo": ""
+          },
+          "away": {
+            "name": "Spain",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Pala Alpitour",
+          "channel": "K+",
+          "id": "match-1309-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-14",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "NBA Preseason",
+          "time": "09:00",
+          "home": {
+            "name": "Lakers",
+            "logo": ""
+          },
+          "away": {
+            "name": "Warriors",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Crypto.com Arena",
+          "channel": "NBA TV",
+          "id": "match-1409-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-14",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "WTA 500",
+          "time": "11:30",
+          "home": {
+            "name": "Naomi Osaka",
+            "logo": ""
+          },
+          "away": {
+            "name": "Cori Gauff",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Ariake Coliseum",
+          "channel": "K+",
+          "id": "match-1409-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-15",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "CBA",
+          "time": "19:00",
+          "home": {
+            "name": "Guangdong",
+            "logo": ""
+          },
+          "away": {
+            "name": "Liaoning",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Dongguan Arena",
+          "channel": "CCTV-5",
+          "id": "match-1509-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-15",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "ATP 1000",
+          "time": "20:00",
+          "home": {
+            "name": "Alexander Zverev",
+            "logo": ""
+          },
+          "away": {
+            "name": "Stefanos Tsitsipas",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "O2 Arena",
+          "channel": "K+",
+          "id": "match-1509-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-16",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "EuroCup",
+          "time": "01:00",
+          "home": {
+            "name": "Virtus Bologna",
+            "logo": ""
+          },
+          "away": {
+            "name": "Valencia Basket",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Virtus Segafredo Arena",
+          "channel": "On Sports",
+          "id": "match-1609-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-16",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "ATP 250",
+          "time": "14:00",
+          "home": {
+            "name": "Gael Monfils",
+            "logo": ""
+          },
+          "away": {
+            "name": "Andy Murray",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Trung T├óm",
+          "channel": "K+",
+          "id": "match-1609-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-17",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "VBA",
+          "time": "18:30",
+          "home": {
+            "name": "Danang Dragons",
+            "logo": ""
+          },
+          "away": {
+            "name": "Ho Chi Minh City Wings",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Nh├á thi ─æß║Ñu Qu├ón Khu 5",
+          "channel": "VTV6",
+          "id": "match-1709-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-17",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "WTA 250",
+          "time": "09:30",
+          "home": {
+            "name": "Emma Raducanu",
+            "logo": ""
+          },
+          "away": {
+            "name": "Elena Rybakina",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Court 1",
+          "channel": "K+",
+          "id": "match-1709-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-18",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "NBA Preseason",
+          "time": "08:00",
+          "home": {
+            "name": "Suns",
+            "logo": ""
+          },
+          "away": {
+            "name": "Mavericks",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Footprint Center",
+          "channel": "NBA TV",
+          "id": "match-1809-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-18",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "ATP 500",
+          "time": "13:15",
+          "home": {
+            "name": "Holger Rune",
+            "logo": ""
+          },
+          "away": {
+            "name": "Casper Ruud",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Centre Court",
+          "channel": "K+",
+          "id": "match-1809-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-19",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "EuroLeague",
+          "time": "23:00",
+          "home": {
+            "name": "Fenerbah├ºe",
+            "logo": ""
+          },
+          "away": {
+            "name": "Anadolu Efes",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "├£lker Sports Arena",
+          "channel": "On Sports",
+          "id": "match-1909-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-19",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "Davis Cup",
+          "time": "12:00",
+          "home": {
+            "name": "France",
+            "logo": ""
+          },
+          "away": {
+            "name": "Germany",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Accor Arena",
+          "channel": "K+",
+          "id": "match-1909-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-20",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "VBA",
+          "time": "17:30",
+          "home": {
+            "name": "Thang Long Warriors",
+            "logo": ""
+          },
+          "away": {
+            "name": "Nha Trang Dolphins",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "NT─É T├óy Hß╗ô",
+          "channel": "VTV6",
+          "id": "match-2009-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-20",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "Laver Cup",
+          "time": "20:00",
+          "home": {
+            "name": "Team Europe",
+            "logo": ""
+          },
+          "away": {
+            "name": "Team World",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Mercedes-Benz Arena",
+          "channel": "K+",
+          "id": "match-2009-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-21",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "NBA Preseason",
+          "time": "06:00",
+          "home": {
+            "name": "Nets",
+            "logo": ""
+          },
+          "away": {
+            "name": "Knicks",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Barclays Center",
+          "channel": "NBA TV",
+          "id": "match-2109-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-21",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "WTA 250",
+          "time": "09:00",
+          "home": {
+            "name": "Simona Halep",
+            "logo": ""
+          },
+          "away": {
+            "name": "Ons Jabeur",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Court Central",
+          "channel": "K+",
+          "id": "match-2109-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-22",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "CBA",
+          "time": "18:45",
+          "home": {
+            "name": "Xinjiang",
+            "logo": ""
+          },
+          "away": {
+            "name": "Beijing Ducks",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Urumqi Arena",
+          "channel": "CCTV-5",
+          "id": "match-2209-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-22",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "ATP 250",
+          "time": "13:30",
+          "home": {
+            "name": "Hubert Hurkacz",
+            "logo": ""
+          },
+          "away": {
+            "name": "Grigor Dimitrov",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Court 1",
+          "channel": "K+",
+          "id": "match-2209-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-23",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "EuroCup",
+          "time": "00:30",
+          "home": {
+            "name": "Gran Canaria",
+            "logo": ""
+          },
+          "away": {
+            "name": "Prometey",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Gran Canaria Arena",
+          "channel": "On Sports",
+          "id": "match-2309-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-23",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "ATP 500",
+          "time": "17:00",
+          "home": {
+            "name": "Frances Tiafoe",
+            "logo": ""
+          },
+          "away": {
+            "name": "Felix Auger-Aliassime",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Centre Court",
+          "channel": "K+",
+          "id": "match-2309-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-24",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "VBA",
+          "time": "19:00",
+          "home": {
+            "name": "Ho Chi Minh City Wings",
+            "logo": ""
+          },
+          "away": {
+            "name": "Hanoi Buffaloes",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "NT─É Hß╗ô Xu├ón H╞░╞íng",
+          "channel": "VTV6",
+          "id": "match-2409-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-24",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "WTA 500",
+          "time": "10:15",
+          "home": {
+            "name": "Jessica Pegula",
+            "logo": ""
+          },
+          "away": {
+            "name": "Maria Sakkari",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Court Centrale",
+          "channel": "K+",
+          "id": "match-2409-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-25",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "NBA Preseason",
+          "time": "07:00",
+          "home": {
+            "name": "Bulls",
+            "logo": ""
+          },
+          "away": {
+            "name": "Cavaliers",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "United Center",
+          "channel": "NBA TV",
+          "id": "match-2509-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-25",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "ATP 1000",
+          "time": "18:45",
+          "home": {
+            "name": "Andrey Rublev",
+            "logo": ""
+          },
+          "away": {
+            "name": "Taylor Fritz",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Centre Court",
+          "channel": "K+",
+          "id": "match-2509-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-26",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "EuroLeague",
+          "time": "22:00",
+          "home": {
+            "name": "Olympiacos",
+            "logo": ""
+          },
+          "away": {
+            "name": "Panathinaikos",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Peace and Friendship Stadium",
+          "channel": "On Sports",
+          "id": "match-2609-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-26",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "ATP 250",
+          "time": "12:20",
+          "home": {
+            "name": "Denis Shapovalov",
+            "logo": ""
+          },
+          "away": {
+            "name": "Karen Khachanov",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Court 2",
+          "channel": "K+",
+          "id": "match-2609-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-27",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "VBA",
+          "time": "17:45",
+          "home": {
+            "name": "Hanoi Buffaloes",
+            "logo": ""
+          },
+          "away": {
+            "name": "Danang Dragons",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "NT─É Trß╗ïnh Ho├ái ─Éß╗⌐c",
+          "channel": "VTV6",
+          "id": "match-2709-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-27",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "WTA 1000",
+          "time": "09:10",
+          "home": {
+            "name": "Elina Svitolina",
+            "logo": ""
+          },
+          "away": {
+            "name": "Petra Kvitova",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Court 1",
+          "channel": "K+",
+          "id": "match-2709-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-28",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "NBA Preseason",
+          "time": "08:30",
+          "home": {
+            "name": "Clippers",
+            "logo": ""
+          },
+          "away": {
+            "name": "Kings",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Intuit Dome",
+          "channel": "NBA TV",
+          "id": "match-2809-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-28",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "ATP 500",
+          "time": "16:50",
+          "home": {
+            "name": "Matteo Berrettini",
+            "logo": ""
+          },
+          "away": {
+            "name": "Tommy Paul",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Centre Court",
+          "channel": "K+",
+          "id": "match-2809-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-29",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "EuroCup",
+          "time": "21:15",
+          "home": {
+            "name": "Hapoel Tel Aviv",
+            "logo": ""
+          },
+          "away": {
+            "name": "Joventut Badalona",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Drive in Arena",
+          "channel": "On Sports",
+          "id": "match-2909-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-29",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "ATP 250",
+          "time": "11:40",
+          "home": {
+            "name": "Karen Khachanov",
+            "logo": ""
+          },
+          "away": {
+            "name": "Alex de Minaur",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Court Central",
+          "channel": "K+",
+          "id": "match-2909-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-30",
+      "type": "B├│ng rß╗ò",
+      "matches": [
+        {
+          "league": "VBA",
+          "time": "19:30",
+          "home": {
+            "name": "Can Tho Catfish",
+            "logo": ""
+          },
+          "away": {
+            "name": "Saigon Heat",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "NT─É ─Éa N─âng Cß║ºn Th╞í",
+          "channel": "VTV6",
+          "id": "match-3009-br-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-30",
+      "type": "Tennis",
+      "matches": [
+        {
+          "league": "WTA 1000",
+          "time": "18:00",
+          "home": {
+            "name": "Aryna Sabalenka",
+            "logo": ""
+          },
+          "away": {
+            "name": "Iga Swiatek",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "Court Centrale",
+          "channel": "K+",
+          "id": "match-3009-ten-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-11",
+      "type": "Cß║ºu l├┤ng",
+      "matches": [
+        {
+          "league": "BWF Super 500",
+          "time": "09:00",
+          "home": {
+            "name": "Kento Momota",
+            "logo": ""
+          },
+          "away": {
+            "name": "Viktor Axelsen",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Cß║ºu L├┤ng Quß╗æc Gia",
+          "channel": "VTV5",
+          "id": "match-1109-bd-3",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        },
+        {
+          "league": "BWF Super 500",
+          "time": "10:30",
+          "home": {
+            "name": "Carolina Marin",
+            "logo": ""
+          },
+          "away": {
+            "name": "Pusarla V. Sindhu",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Cß║ºu L├┤ng Quß╗æc Gia",
+          "channel": "VTV5",
+          "id": "match-1109-bd-4",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        },
+        {
+          "league": "BWF Super 500",
+          "time": "12:00",
+          "home": {
+            "name": "Lee Chong Wei",
+            "logo": ""
+          },
+          "away": {
+            "name": "Chen Long",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Cß║ºu L├┤ng Quß╗æc Gia",
+          "channel": "VTV5",
+          "id": "match-1109-bd-5",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-12",
+      "type": "Cß║ºu l├┤ng",
+      "matches": [
+        {
+          "league": "BWF Super 500",
+          "time": "09:00",
+          "home": {
+            "name": "Tai Tzu Ying",
+            "logo": ""
+          },
+          "away": {
+            "name": "Ratchanok Intanon",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Cß║ºu L├┤ng Quß╗æc Gia",
+          "channel": "VTV5",
+          "id": "match-1209-bd-6",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-12",
+      "type": "B├│ng chuyß╗ün",
+      "matches": [
+        {
+          "league": "V.League Volley",
+          "time": "15:00",
+          "home": {
+            "name": "V─⌐nh Ph├║c",
+            "logo": ""
+          },
+          "away": {
+            "name": "Bß║┐n Tre",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "NT─É V─⌐nh Ph├║c",
+          "channel": "VTV6",
+          "id": "match-1209-vc-3",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        },
+        {
+          "league": "V.League Volley",
+          "time": "17:00",
+          "home": {
+            "name": "Bi├¬n Ph├▓ng",
+            "logo": ""
+          },
+          "away": {
+            "name": "Tr├áng An Ninh B├¼nh",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "NT─É Bi├¬n Ph├▓ng",
+          "channel": "VTV6",
+          "id": "match-1209-vc-4",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        },
+        {
+          "league": "V.League Volley",
+          "time": "19:00",
+          "home": {
+            "name": "Thß╗â C├┤ng",
+            "logo": ""
+          },
+          "away": {
+            "name": "Qu├ón Khu 4",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "NT─É Qu├ón Khu 4",
+          "channel": "VTV6",
+          "id": "match-1209-vc-5",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        },
+        {
+          "league": "V.League Volley",
+          "time": "21:00",
+          "home": {
+            "name": "H├│a Chß║Ñt ─Éß╗⌐c Giang",
+            "logo": ""
+          },
+          "away": {
+            "name": "Vietinbank",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "NT─É H├│a Chß║Ñt",
+          "channel": "VTV6",
+          "id": "match-1209-vc-6",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-11",
+      "type": "Cß║ºu l├┤ng",
+      "matches": [
+        {
+          "league": "BWF Super 500",
+          "time": "14:00",
+          "home": {
+            "name": "Nguyß╗àn Tiß║┐n Minh",
+            "logo": ""
+          },
+          "away": {
+            "name": "Lee Zii Jia",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Cß║ºu L├┤ng Quß╗æc Gia",
+          "channel": "VTV5",
+          "id": "match-1109-bd-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        },
+        {
+          "league": "BWF Super 500",
+          "time": "16:00",
+          "home": {
+            "name": "An Se Young",
+            "logo": ""
+          },
+          "away": {
+            "name": "Tai Tzu Ying",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "S├ón Cß║ºu L├┤ng Quß╗æc Gia",
+          "channel": "VTV5",
+          "id": "match-1109-bd-2",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    },
+    {
+      "date": "2025-09-12",
+      "type": "B├│ng chuyß╗ün",
+      "matches": [
+        {
+          "league": "V.League Volley",
+          "time": "18:00",
+          "home": {
+            "name": "B├¼nh ─Éiß╗ün Long An",
+            "logo": ""
+          },
+          "away": {
+            "name": "Sanest Kh├ính H├▓a",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "NT─É Qu├ón Khu 7",
+          "channel": "VTV6",
+          "id": "match-1209-vc-1",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        },
+        {
+          "league": "V.League Volley",
+          "time": "20:00",
+          "home": {
+            "name": "VTV B├¼nh ─Éiß╗ün",
+            "logo": ""
+          },
+          "away": {
+            "name": "Th├┤ng Tin Li├¬n Viß╗çt Postbank",
+            "logo": ""
+          },
+          "score": "VS",
+          "status": "Sß║»p diß╗àn ra",
+          "stadium": "NT─É Qu├ón Khu 7",
+          "channel": "VTV6",
+          "id": "match-1209-vc-2",
+          "liveUpdates": [],
+          "events": [],
+          "stats": {}
+        }
+      ]
+    }
+  ]
+}

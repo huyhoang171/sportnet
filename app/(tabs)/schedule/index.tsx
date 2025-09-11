@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import matchDetailData from '../../../data/matchDetailData.json';
 import scheduleData from '../../../data/scheduleData.json';
 
 const { DATES, MATCHES } = scheduleData;
@@ -32,20 +33,18 @@ const norm = (v?: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .trim();
 
-// Determine sport/scope for a group and build display label
+// Determine sport/scope for a group and build display label.
+// Data now stores `sport` on each match and `type` on the group is the scope
+// ("Trong nước" or "Quốc tế"). Derive sport from the first match as a fallback.
 const isScopeType = (t?: string) => t === "Trong nước" || t === "Quốc tế";
 const getSportAndScope = (group: any) => {
-  const type = group?.type as string | undefined;
-  if (isScopeType(type)) {
-    return { sport: "Bóng đá", scope: type! };
-  }
-  const sport = type || "Khác";
-  // Heuristics to infer scope for non-football sports
-  const leagues: string[] = (group?.matches || [])
-    .map((m: any) => String(m?.league || ""));
-  const isDomesticBasketball = sport === "Bóng rổ" && leagues.some((l) => /vba/i.test(l));
-  const scope = isDomesticBasketball ? "Trong nước" : "Quốc tế";
-  return { sport, scope };
+  const scope = isScopeType(group?.type) ? group.type : undefined;
+  // prefer match-level sport when present
+  const sportFromMatch = Array.isArray(group?.matches) && group.matches.length > 0
+    ? group.matches[0]?.sport
+    : undefined;
+  const sport = sportFromMatch || "Khác";
+  return { sport, scope: scope || "Khác" };
 };
 const getGroupLabel = (group: any) => {
   const { sport, scope } = getSportAndScope(group);
@@ -56,16 +55,7 @@ export default function ScheduleScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState("");
-  const [selectedDate, setSelectedDate] = useState(DATES[0].value);
-  const [showFilter, setShowFilter] = useState(false);
-  // Advanced filter states
-  const [timePreset, setTimePreset] = useState<"none" | "today" | "tomorrow" | "week" | "custom">("none");
-  const [selectedSport, setSelectedSport] = useState<string>("Tất cả");
-  const [selectedScope, setSelectedScope] = useState<"Tất cả" | "Trong nước" | "Quốc tế">("Tất cả");
-  const [leagueFilter, setLeagueFilter] = useState<string>("");
-  const [regionFilter, setRegionFilter] = useState<string>("");
-
-  // Helper date utils
+  // Helper date utils (compute before initializing selectedDate)
   const toDate = (iso: string) => new Date(iso + "T00:00:00");
   const yyyyMmDd = (d: Date) => d.toISOString().slice(0, 10);
   const todayISO = yyyyMmDd(new Date());
@@ -95,6 +85,16 @@ export default function ScheduleScreen() {
     return dt >= monday && dt <= sunday;
   };
 
+  // initialize selectedDate to the dataset date closest on/after device today
+  const [selectedDate, setSelectedDate] = useState(findClosestOnOrAfter(todayISO));
+  const [showFilter, setShowFilter] = useState(false);
+  // Advanced filter states
+  const [timePreset, setTimePreset] = useState<"none" | "today" | "tomorrow" | "week" | "custom">("none");
+  const [selectedSport, setSelectedSport] = useState<string>("Tất cả");
+  const [selectedScope, setSelectedScope] = useState<"Tất cả" | "Trong nước" | "Quốc tế">("Tất cả");
+  const [leagueFilter, setLeagueFilter] = useState<string>("");
+  const [regionFilter, setRegionFilter] = useState<string>("");
+
   // Lọc match theo ngày/phạm vi thời gian (memoized)
   const matchesInRange = useMemo(() => {
     switch (timePreset) {
@@ -121,6 +121,19 @@ export default function ScheduleScreen() {
     }
   }, [selectedDate, timePreset]);
 
+  // Minimal local types to appease TypeScript implicit-any checks
+  type MatchItem = {
+    id?: string;
+    league?: string;
+    time?: string;
+    status?: string;
+    stadium?: string;
+    channel?: string;
+    home?: { name?: string };
+    away?: { name?: string };
+    score?: string;
+  };
+
   // Lọc theo ô tìm kiếm (giải đấu, đội, sân, kênh, ...)
   const filteredData = useMemo(() => {
     const q = norm(search);
@@ -136,13 +149,16 @@ export default function ScheduleScreen() {
       .map((group) => ({
         ...group,
         matches: group.matches.filter((m) => {
-          const { sport, scope } = getSportAndScope(group);
+          // use match-level sport when available; fallback to group label
+          const sport = m?.sport || getSportAndScope(group).sport;
+          const scope = isScopeType(group?.type) ? group.type : getSportAndScope(group).scope;
           if (selectedSport !== "Tất cả" && norm(sport) !== norm(selectedSport)) return false;
           if (selectedScope !== "Tất cả" && scope !== selectedScope) return false;
 
           const haystack = [
             group.type,
             getGroupLabel(group),
+            sport,
             m.league,
             m.time,
             m.status,
@@ -161,6 +177,45 @@ export default function ScheduleScreen() {
       }))
       .filter((g) => g.matches.length > 0);
   }, [matchesInRange, search, leagueFilter, regionFilter, selectedSport, selectedScope]);
+
+  // Enrich filtered groups: if a group's date is before the dataset's "today",
+  // use `matchDetailData.json` for status/score/home/away/stadium/channel.
+  // This makes past matches display as finished and show the stored score.
+  const enrichedFilteredData = useMemo(() => {
+    const details: Record<string, any> = matchDetailData as any;
+    return filteredData.map((group: any) => ({
+      ...group,
+      matches: (group.matches || []).map((m: any) => {
+        // If group's date is today or later, render as upcoming in the UI
+        // (do not mutate source data). Preserve live status if present.
+        if (toDate(group.date) >= toDate(datasetToday)) {
+          const d = details[m.id];
+          const currentStatus = (d && d.status) || m.status;
+          if (currentStatus === "Đang diễn ra") {
+            return { ...m, status: "Đang diễn ra" };
+          }
+          return { ...m, status: "Sắp diễn ra" };
+        }
+
+        // Past matches: use detail when available, otherwise mark finished.
+        const d = details[m.id];
+        if (d) {
+          return {
+            ...m,
+            // prefer values from detail when present
+            status: d.status || "Đã kết thúc",
+            score: d.score || m.score || "VS",
+            stadium: d.stadium || m.stadium,
+            channel: d.channel || m.channel,
+            home: d.home || m.home,
+            away: d.away || m.away,
+          };
+        }
+        // no detail found: mark finished but keep existing fields
+        return { ...m, status: m.status === "Đang diễn ra" ? m.status : "Đã kết thúc" };
+      }).filter(Boolean),
+    }));
+  }, [filteredData, datasetToday]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#f7f8fc" }}>
@@ -265,7 +320,7 @@ export default function ScheduleScreen() {
 
       {/* Main Content */}
       <FlatList
-        data={filteredData}
+        data={enrichedFilteredData}
         keyExtractor={(item) => item.date + item.type}
         contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
         renderItem={({ item }) => (
@@ -274,9 +329,9 @@ export default function ScheduleScreen() {
               {DATES.find((d) => d.value === item.date)?.label || item.date}
             </Text>
             <Text style={styles.typeTitle}>{getGroupLabel(item)}</Text>
-            {item.matches.map((m, idx) => (
+            {item.matches.map((m: MatchItem, idx: number) => (
               <TouchableOpacity
-                key={m.league + m.time + idx}
+                key={(m.league || '') + (m.time || '') + idx}
                 style={styles.matchCard}
                 activeOpacity={0.85}
                 onPress={() => router.push({ pathname: '/match/[id]', params: { id: m.id || idx.toString(), data: JSON.stringify(m) } })}
@@ -303,15 +358,17 @@ export default function ScheduleScreen() {
                     <View style={styles.teamLogo}>
                       <Ionicons name="football" size={20} color="#6bbe92" />
                     </View>
-                    <Text style={styles.teamName} numberOfLines={1} ellipsizeMode="tail">{m.home.name}</Text>
+                    <Text style={styles.teamName} numberOfLines={1} ellipsizeMode="tail">{m.home?.name || ''}</Text>
                   </View>
-                  <Text style={styles.score}>{m.score}</Text>
+                  <Text style={styles.score}>{m.status === "Sắp diễn ra" ? "VS" : (m.score || "VS")}</Text>
                   <View style={[styles.teamInfo, { flex: 1, alignItems: 'flex-end' }]}
                   >
                     <View style={styles.teamLogo}>
                       <Ionicons name="football" size={20} color="#7ed08f" />
                     </View>
-                    <Text style={[styles.teamName, { textAlign: 'right', marginBottom: 5 }]} numberOfLines={1} ellipsizeMode="tail">{m.away.name}</Text>
+
+                    <Text style={[styles.teamName, { textAlign: 'right' }]} numberOfLines={1} ellipsizeMode="tail">{m.away?.name || ''}</Text>
+
                   </View>
                 </View>
                 <View style={styles.matchMeta}>
@@ -385,7 +442,7 @@ export default function ScheduleScreen() {
             </View>
             <Text style={styles.filterGroupTitle}>MÔN THỂ THAO</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
-              {["Tất cả", "Bóng đá", "Cầu lông", "Bóng rổ", "Tennis", "Bóng chuyền", "Điền kinh", "Khác"].map((s) => (
+              {["Tất cả", "Bóng đá", "Cầu lông", "Bóng rổ", "Tennis", "Bóng chuyền"].map((s) => (
                 <TouchableOpacity
                   key={s}
                   style={[styles.filterChip, selectedSport === s && styles.filterChipActive]}
