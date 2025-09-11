@@ -1,26 +1,26 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
-  Dimensions,
-  Image,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
+    Alert,
+    Dimensions,
+    Image,
+    Modal,
+    Platform,
+    Pressable,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
 } from 'react-native';
 import { styles } from '../app/styles/PostCardStyles';
 import {
-  checkFollowStatus,
-  checkUserLikedPost,
-  followUser,
-  getCommentsByPostId,
-  likePost,
-  unfollowUser,
-  unlikePost
+    checkFollowStatus,
+    checkUserLikedPost,
+    followUser,
+    getCommentsByPostId,
+    likePost,
+    unfollowUser,
+    unlikePost
 } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
 import ImageViewer from './ImageViewer';
@@ -743,15 +743,7 @@ export default function PostCard({
               </View>
             </Pressable>
 
-            <Pressable style={modernStyles.modalOptionRow} onPress={() => { /* Báo cáo */ handleCloseMore(); }}>
-              <View style={[modernStyles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)' }]}>
-                <Ionicons name="flag" size={20} color="#FF3040" />
-              </View>
-              <View style={modernStyles.optionTextWrap}>
-                <Text style={[modernStyles.optionTitle, { color: '#FF3040' }]}>Báo cáo</Text>
-                <Text style={modernStyles.optionSubtitle}>Vi phạm quy định cộng đồng</Text>
-              </View>
-            </Pressable>
+            {/* Removed 'Báo cáo' option from post 3-dot menu on home index */}
 
             <Pressable style={modernStyles.blockAction} onPress={handleBlockAuthorFromPost}>
               <View style={modernStyles.blockInner}>

@@ -6,6 +6,26 @@ import { Dimensions, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, T
 import matchDetailData from '../../data/matchDetailData.json';
 import scheduleData from '../../data/scheduleData.json';
 
+// Date helpers (dataset-aware) — mirror logic from schedule/index.tsx so
+// detail pages render upcoming matches the same way as the list view.
+const toDate = (iso: string) => new Date(iso + 'T00:00:00');
+const yyyyMmDd = (d: Date) => d.toISOString().slice(0, 10);
+const todayISO = yyyyMmDd(new Date());
+const datasetDates = (scheduleData as any).DATES.map((d: any) => d.value).sort();
+const findClosestOnOrAfter = (iso: string) => datasetDates.find((d: string) => d >= iso) || datasetDates[0];
+const datasetToday = findClosestOnOrAfter(todayISO);
+
+// Find the schedule group date for a given match id
+function findGroupDateById(matchId: string | null): string | undefined {
+  if (!matchId) return undefined;
+  for (const group of (scheduleData as any).MATCHES || []) {
+    if ((group.matches || []).some((m: any) => m.id === matchId)) {
+      return group.date as string;
+    }
+  }
+  return undefined;
+}
+
 const PAGE_WIDTH = Dimensions.get('window').width - 32;
 const SANS_SERIF = Platform.OS === 'ios' ? 'Inter' : 'Roboto';
 
@@ -35,10 +55,13 @@ export default function MatchDetail() {
     for (const group of (scheduleData as any).MATCHES || []) {
       const found = (group.matches || []).find((m: any) => m.id === detailId);
       if (found) {
+        // include the group's ISO date so we can determine upcoming vs past
+        const dateISO = group.date;
         detailById = {
           league: found.league || group.type || (matchDetailData as any)._default.league,
           round: "-",
           dateLabel: `${group.date} | ${found.time || ''}`,
+          dateISO,
           stadium: found.stadium || group.stadium || "-",
           home: found.home || { name: 'Home', logo: '' },
           away: found.away || { name: 'Away', logo: '' },
@@ -63,7 +86,25 @@ export default function MatchDetail() {
   const data = {
     ...(matchDetailData as any)._default,
     ...(detailById || {}),
-    ...(matchFromRoute || {}),
+    // Now compute rendering-only overrides: if the match date is on/after
+    // datasetToday then render as upcoming (unless live). Do not write back
+    // to data files; keep this local to the UI.
+    ...(function () {
+      const base = { ...(matchFromRoute || {}) };
+      const matchDate = (detailById && detailById.dateISO) || base.dateISO || findGroupDateById(detailId) || null;
+      if (!matchDate) return base;
+      if (toDate(matchDate) >= toDate(datasetToday)) {
+        // upcoming or live
+        const isLive = (matchFromRoute && matchFromRoute.status === 'Đang diễn ra') || (detailById && detailById.status === 'Đang diễn ra');
+        return {
+          ...base,
+          status: isLive ? 'Đang diễn ra' : 'Sắp diễn ra',
+          score: isLive ? (detailById?.score || base.score) : 'VS',
+        };
+      }
+      // past match: prefer stored detail values
+      return base;
+    })(),
   };
 
   const [tab, setTab] = useState<'overview'|'stats'|'events'|'lineups'|'comments'>('overview');

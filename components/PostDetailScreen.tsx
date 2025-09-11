@@ -1,33 +1,31 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-    Image, KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView,
+    ActivityIndicator,
+    Alert,
+    Image, KeyboardAvoidingView, Modal, Platform,
+    Pressable,
+    SafeAreaView, ScrollView,
     StatusBar,
     StyleSheet,
     Text,
     TextInput,
     TouchableOpacity,
-    View,
-    Alert,
-    ActivityIndicator,
-    Pressable
+    View
 } from 'react-native';
 import {
+    checkFollowStatus,
+    checkUserLikedPost,
+    CommentResponse,
     createComment,
+    followUser,
     getCommentsByPostId,
     likeComment,
-    unlikeComment,
-    replyToComment,
-    updateComment,
-    deleteComment,
-    CommentResponse,
     likePost,
-    unlikePost,
-    checkUserLikedPost,
-    checkUserLikedComment,
-    followUser,
+    replyToComment,
     unfollowUser,
-    checkFollowStatus
+    unlikeComment,
+    unlikePost
 } from '../services/api.service';
 import { blockUser } from '../services/apivideo';
 import { cacheService } from '../services/cache.service';
@@ -1200,15 +1198,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                             </View>
                         </Pressable>
 
-                        <Pressable style={styles.modalOptionRow} onPress={() => { /* Báo cáo */ handleCloseMore(); }}>
-                            <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)' }]}>
-                                <Ionicons name="flag" size={20} color="#FF3040" />
-                            </View>
-                            <View style={styles.optionTextWrap}>
-                                <Text style={[styles.optionTitle, { color: '#FF3040' }]}>Báo cáo</Text>
-                                <Text style={styles.optionSubtitle}>Vi phạm quy định cộng đồng</Text>
-                            </View>
-                        </Pressable>
+                        {/* Removed 'Báo cáo' option from post detail 3-dot menu */}
 
                         <Pressable style={styles.blockAction} onPress={handleBlockAuthorFromPost}>
                             <View style={styles.blockInner}>

@@ -4,10 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import CommentUI from '../app/(tabs)/video/CommentUI';
+import { API_BASE_URL } from '../services/api.service';
 import * as apivideo from '../services/apivideo';
 import cacheService from '../services/cache.service';
 import SharePostModal from './SharePostModal'; // ✅ Import SharePostModal
-import {API_BASE_URL} from '../services/api.service'
 
 type Props = {
   visible: boolean;
@@ -485,6 +485,13 @@ export default function VideoDetailScreen({ visible, onClose, post, showUserInfo
             style: 'destructive',
             onPress: async () => {
               try {
+                // Prevent blocking yourself
+                if (uid === blockedId) {
+                  Alert.alert('Không thể chặn', 'Bạn không thể chặn chính mình.');
+                  setMoreVisible(false);
+                  return;
+                }
+
                 setBlocking(true);
                 await apivideo.blockUser(uid, blockedId);
                 console.log('blockUser success', { uid, blockedId });
@@ -696,16 +703,6 @@ export default function VideoDetailScreen({ visible, onClose, post, showUserInfo
                 </View>
               </Pressable>
 
-              <Pressable style={styles.modalOptionRow} onPress={() => { /* Lưu video */ setMoreVisible(false); }}>
-                <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(52,168,83,0.12)' }]}>
-                  <Ionicons name="bookmark" size={20} color="#34a853" />
-                </View>
-                <View style={styles.optionTextWrap}>
-                  <Text style={styles.optionTitle}>Lưu video</Text>
-                  <Text style={styles.optionSubtitle}>Lưu vào bộ sưu tập</Text>
-                </View>
-              </Pressable>
-
               <Pressable style={styles.modalOptionRow} onPress={() => { /* Sao chép liên kết */ setMoreVisible(false); }}>
                 <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(52,168,83,0.12)' }]}>
                   <Ionicons name="link" size={20} color="#34a853" />
@@ -713,16 +710,6 @@ export default function VideoDetailScreen({ visible, onClose, post, showUserInfo
                 <View style={styles.optionTextWrap}>
                   <Text style={styles.optionTitle}>Sao chép liên kết</Text>
                   <Text style={styles.optionSubtitle}>Chia sẻ video này</Text>
-                </View>
-              </Pressable>
-
-              <Pressable style={styles.modalOptionRow} onPress={() => { /* Báo cáo */ setMoreVisible(false); }}>
-                <View style={[styles.optionIconWrap, { backgroundColor: 'rgba(255,48,64,0.08)' }]}>
-                  <Ionicons name="flag" size={20} color="#FF3040" />
-                </View>
-                <View style={styles.optionTextWrap}>
-                  <Text style={[styles.optionTitle, { color: '#FF3040' }]}>Báo cáo video</Text>
-                  <Text style={styles.optionSubtitle}>Vi phạm quy định cộng đồng</Text>
                 </View>
               </Pressable>
 
