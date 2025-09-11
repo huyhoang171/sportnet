@@ -1,4 +1,5 @@
 import { Ionicons as Icon } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
 import { Link } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -7,6 +8,7 @@ import {
   FlatList,
   ImageBackground,
   Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -267,14 +269,53 @@ export default function BookingScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        style={{ 
+          height: Platform.OS === 'android' ? 0 : 20, 
+          justifyContent: "center" 
+        }}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+      >
+        <StatusBar backgroundColor="#6bbe92" barStyle="light-content" />
+      </LinearGradient>
       
       <SelectionModal visible={modalVisible === 'city'} title="Chọn Tỉnh/Thành phố" options={availableCities} onSelect={(value) => handleFilterChange('city', value)} onClose={() => setModalVisible(null)} />
       <SelectionModal visible={modalVisible === 'district'} title="Chọn Quận/Huyện" options={availableDistricts} onSelect={(value) => handleFilterChange('district', value)} onClose={() => setModalVisible(null)} />
       <SelectionModal visible={modalVisible === 'sport'} title="Chọn Môn thể thao" options={SPORTS} onSelect={(value) => handleFilterChange('sport', value)} onClose={() => setModalVisible(null)} />
       <SelectionModal visible={modalVisible === 'time'} title="Chọn Ngày" options={TIME_OPTIONS} onSelect={(value) => handleFilterChange('time', value)} onClose={() => setModalVisible(null)} />
 
-      <View style={styles.header}><Text style={styles.headerTitle}>Đặt sân</Text><Icon name="location-outline" size={24} color="#FFF" /></View>
+      <LinearGradient 
+        colors={['#6bbe92', '#7ed08f']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.header}
+      >
+        {/* Logo và tên */}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{
+            width: 40,
+            height: 40,
+            borderRadius: 8,
+            backgroundColor: 'white',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 12,
+          }}>
+            <Text style={{
+              color: '#6bbe92',
+              fontSize: 20,
+              fontWeight: '700',
+            }}>
+              SN
+            </Text>
+          </View>
+          <Text style={styles.headerTitle}>ĐẶT SÂN</Text>
+        </View>
+        
+        <Icon name="location-outline" size={24} color="#FFF" />
+      </LinearGradient>
 
       <ScrollView showsVerticalScrollIndicator={false}>
           {/* --- BƯỚC 4: KHÔI PHỤC GIAO DIỆN BỘ LỌC --- */}
@@ -340,23 +381,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0F4F3',
   },
   header: {
-    backgroundColor: '#6BBE92',
-    paddingHorizontal: 20,
-    paddingBottom: 25,
-    paddingTop: 25,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 20,
   },
-  headerTitle: { fontSize: 24, fontWeight: 'bold', color: '#FFF' },
+  headerTitle: { 
+    fontSize: 20, 
+    fontWeight: '700', 
+    color: '#FFF',
+    letterSpacing: 1,
+  },
   filterCard: {
     backgroundColor: '#FFF',
     borderRadius: 16,
     padding: 20,
     margin: 15,
-    marginTop: 5.0, 
+    marginTop: 10, 
     elevation: 5,
     shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10,
   },

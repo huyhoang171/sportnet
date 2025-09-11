@@ -11,7 +11,7 @@ import { buildVietQrFromSettings, createBookingWithProof, getOwnerIdByCourt, get
 import { getVietqrSettings, type VietqrSettings } from '../../services/api.service';
 
 // Placeholder QR image if remote not available
-const QR_CODE_IMAGE = require('../../assets/images/QR.jpg'); 
+const QR_CODE_IMAGE = require('../../assets/images/QR.jpg');
 
 export default function PaymentScreen() {
     const { user } = useUser(); // Lấy thông tin người dùng từ context
@@ -126,60 +126,60 @@ export default function PaymentScreen() {
     };
     const handleSubmitBooking = async () => {
         if (!paymentProof) {
-          Alert.alert("Thiếu thông tin", "Vui lòng tải lên bằng chứng thanh toán.");
-          return;
+            Alert.alert("Thiếu thông tin", "Vui lòng tải lên bằng chứng thanh toán.");
+            return;
         }
 
         // Kiểm tra xem đã có thông tin user chưa
         if (!user || !user.id) {
-          Alert.alert("Lỗi xác thực", "Không tìm thấy thông tin người dùng. Vui lòng đăng nhập lại.");
-          return;
+            Alert.alert("Lỗi xác thực", "Không tìm thấy thông tin người dùng. Vui lòng đăng nhập lại.");
+            return;
         }
 
         setIsSubmitting(true);
         try {
-          // --- Chuẩn bị payload dữ liệu gửi lên backend ---
-          const userId = user.id; // SỬ DỤNG USER ID TỪ CONTEXT
-          
-          const slotsToSubmit = selectedSlots.map(slot => {
-              const localTime = new Date(`${selectedDateString}T${slot.time}:00`);
-              // Chuyển đổi thời gian sang UTC trước khi gửi
-              const startTimeISO = new Date(localTime.getTime() - (localTime.getTimezoneOffset() * 60000)).toISOString();
-              return {
-                  courtId: Number(slot.courtId),
-                  startTime: startTimeISO,
-              };
-          });
+            // --- Chuẩn bị payload dữ liệu gửi lên backend ---
+            const userId = user.id; // SỬ DỤNG USER ID TỪ CONTEXT
 
-          const bookingData = { 
-              userId, 
-              fullname: user.fullname, // Include fullname
-              phone: user.phone,       // Include phone
-              note,                    // Include note
-              slots: slotsToSubmit 
-          };
-          
-          // --- Gọi API mới ---
-          await createBookingWithProof(bookingData, paymentProof);
-          
-          Alert.alert(
-            "Đặt sân thành công!", 
-            "Yêu cầu của bạn đã được gửi. Vui lòng chờ chủ sân xác nhận.",
-            [{ text: "OK", onPress: () => router.replace('/(tabs)/booking') }] // Điều hướng về trang đặt sân
-          );
+            const slotsToSubmit = selectedSlots.map(slot => {
+                const localTime = new Date(`${selectedDateString}T${slot.time}:00`);
+                // Chuyển đổi thời gian sang UTC trước khi gửi
+                const startTimeISO = new Date(localTime.getTime() - (localTime.getTimezoneOffset() * 60000)).toISOString();
+                return {
+                    courtId: Number(slot.courtId),
+                    startTime: startTimeISO,
+                };
+            });
+
+            const bookingData = {
+                userId,
+                fullname: user.fullname, // Include fullname
+                phone: user.phone,       // Include phone
+                note,                    // Include note
+                slots: slotsToSubmit
+            };
+
+            // --- Gọi API mới ---
+            await createBookingWithProof(bookingData, paymentProof);
+
+            Alert.alert(
+                "Đặt sân thành công!",
+                "Yêu cầu của bạn đã được gửi. Vui lòng chờ chủ sân xác nhận.",
+                [{ text: "OK", onPress: () => router.replace('/(tabs)/booking') }] // Điều hướng về trang đặt sân
+            );
 
         } catch (error) {
-          if (typeof error === 'object' && error !== null) {
-            const err = error as { response?: { data?: any }, message?: string };
-            console.error("Lỗi khi tạo booking:", err.response?.data || err.message);
-            const errorMessage = err.response?.data?.message || "Đã có lỗi xảy ra. Vui lòng thử lại.";
-            Alert.alert("Đặt sân thất bại", errorMessage);
-          } else {
-            console.error("Lỗi khi tạo booking:", error);
-            Alert.alert("Đặt sân thất bại", "Đã có lỗi xảy ra. Vui lòng thử lại.");
-          }
+            if (typeof error === 'object' && error !== null) {
+                const err = error as { response?: { data?: any }, message?: string };
+                console.error("Lỗi khi tạo booking:", err.response?.data || err.message);
+                const errorMessage = err.response?.data?.message || "Đã có lỗi xảy ra. Vui lòng thử lại.";
+                Alert.alert("Đặt sân thất bại", errorMessage);
+            } else {
+                console.error("Lỗi khi tạo booking:", error);
+                Alert.alert("Đặt sân thất bại", "Đã có lỗi xảy ra. Vui lòng thử lại.");
+            }
         } finally {
-          setIsSubmitting(false);
+            setIsSubmitting(false);
         }
     };
 
@@ -207,7 +207,7 @@ export default function PaymentScreen() {
             <Stack.Screen options={{ headerShown: false }} />
             <StatusBar barStyle="dark-content" />
 
-            <View style={[styles.header, { paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0 }]}>
+            <View style={styles.header}>
                 <TouchableOpacity onPress={() => router.back()}><Icon name="arrow-back" size={24} color="#333" /></TouchableOpacity>
                 <Text style={styles.headerTitle}>Xác nhận & Thanh toán</Text>
                 <View style={{ width: 24 }} />
@@ -240,26 +240,28 @@ export default function PaymentScreen() {
                     <Text style={styles.sectionTitle}>Quét mã để thanh toán</Text>
                     <View style={styles.qrContainer}>
                         <ViewShot ref={viewShotRef} options={{ format: 'jpg', quality: 1 }}>
-                                                        {qrUrl ? (
-                                                                <Image source={{ uri: qrUrl }} style={styles.qrImage} />
-                                                        ) : (
-                                                                <Image source={QR_CODE_IMAGE} style={styles.qrImage} />
-                                                        )}
+                            {qrUrl ? (
+                                <Image source={{ uri: qrUrl }} style={styles.qrImage} />
+                            ) : (
+                                <Image source={QR_CODE_IMAGE} style={styles.qrImage} />
+                            )}
                         </ViewShot>
-                        <TouchableOpacity style={styles.downloadButton} onPress={saveQrCode}>
-                            <Icon name="download-outline" size={18} color="#6BBE92" />
-                            <Text style={styles.downloadButtonText}>Tải mã QR</Text>
-                        </TouchableOpacity>
-                                    {vietqr?.imageUrl ? (
-                                                    <TouchableOpacity
-                                                        style={[styles.downloadButton, { marginTop: 8 }]}
-                                        onPress={() => Linking.openURL(vietqr.imageUrl)}
-                                                    >
-                                                        <Icon name="open-outline" size={18} color="#6BBE92" />
-                                        <Text style={styles.downloadButtonText}>Mở ảnh VietQR</Text>
-                                                    </TouchableOpacity>
-                                                ) : null}
-                                                
+                        <View style={styles.buttonRow}>
+                            <TouchableOpacity style={styles.downloadButton} onPress={saveQrCode}>
+                                <Icon name="download-outline" size={18} color="#6BBE92" />
+                                <Text style={styles.downloadButtonText}>Tải mã QR</Text>
+                            </TouchableOpacity>
+
+                            {vietqr?.imageUrl ? (
+                                <TouchableOpacity
+                                    style={[styles.downloadButton, { marginLeft: 10 }]} // đổi marginTop thành marginLeft
+                                    onPress={() => Linking.openURL(vietqr.imageUrl)}
+                                >
+                                    <Icon name="open-outline" size={18} color="#6BBE92" />
+                                    <Text style={styles.downloadButtonText}>Mở ảnh VietQR</Text>
+                                </TouchableOpacity>
+                            ) : null}
+                        </View>
                     </View>
                 </View>
 
@@ -299,8 +301,8 @@ export default function PaymentScreen() {
 
             {/* 4. CẬP NHẬT NÚT BẤM */}
             <View style={styles.footer}>
-                <TouchableOpacity 
-                    style={[styles.submitButton, (!paymentProof || isSubmitting) && styles.submitButtonDisabled]} 
+                <TouchableOpacity
+                    style={[styles.submitButton, (!paymentProof || isSubmitting) && styles.submitButtonDisabled]}
                     disabled={!paymentProof || isSubmitting}
                     onPress={handleSubmitBooking}
                 >
@@ -314,8 +316,24 @@ export default function PaymentScreen() {
 }
 
 const styles = StyleSheet.create({
+    buttonRow: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        marginTop: 8,
+    },
+
     container: { flex: 1, backgroundColor: '#F0F4F3' },
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 15, borderBottomWidth: 1, borderColor: '#E0E0E0', backgroundColor: '#FFF' },
+    header: { 
+        flexDirection: 'row', 
+        alignItems: 'center', 
+        justifyContent: 'space-between', 
+        padding: 15, 
+        borderBottomWidth: 1, 
+        borderColor: '#E0E0E0', 
+        backgroundColor: '#FFF', 
+        paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 18 : 25, 
+        paddingBottom: 25 
+    },
     headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
     scrollContainer: { padding: 15 },
     section: { backgroundColor: '#FFF', borderRadius: 12, padding: 15, marginBottom: 15 },

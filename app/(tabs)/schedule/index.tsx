@@ -3,17 +3,18 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from "react";
 import {
-    FlatList,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  FlatList,
+  Modal,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import scheduleData from '../../../data/scheduleData.json';
@@ -162,24 +163,68 @@ export default function ScheduleScreen() {
   }, [matchesInRange, search, leagueFilter, regionFilter, selectedSport, selectedScope]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#f7f8fc" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: "#f7f8fc" }}>
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        style={{
+          height: Platform.OS === 'android' ? 0 : 20,
+          justifyContent: "center"
+        }}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+      >
+        <StatusBar backgroundColor="#6bbe92" barStyle="light-content" />
+      </LinearGradient>
+
       {/* Header */}
       <LinearGradient
-       colors={['#6bbe92', '#7ed08f']}
-               start={{ x: 0, y: 0 }}
-               end={{ x: 1, y: 0 }}
-               style={{
-                 paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
-                 paddingHorizontal: 25,
-                 height: 104,
-                 flexDirection: 'row',
-                 alignItems: 'center',
-                 justifyContent: 'space-between',
-               }}
+        colors={['#6bbe92', '#7ed08f']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{
+          paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 10 : 0,
+          paddingHorizontal: 16,
+          paddingVertical: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
       >
-        <Text style={styles.headerTitle}>Lịch Thi Đấu / Sự Kiện</Text>
-        <TouchableOpacity style={styles.headerIcon} onPress={() => setShowFilter(true)}>
-          <MaterialCommunityIcons name="filter-variant" size={24} color="#fff" />
+        {/* Logo và tên */}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{
+            width: 40,
+            height: 40,
+            borderRadius: 8,
+            backgroundColor: 'white',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 12,
+          }}>
+            <Text style={{
+              color: '#6bbe92',
+              fontSize: 20,
+              fontWeight: '700',
+            }}>
+              SN
+            </Text>
+          </View>
+          <Text style={{
+            color: 'white',
+            fontSize: 20,
+            fontWeight: '700',
+            letterSpacing: 1,
+          }}>
+            LỊCH THI ĐẤU
+          </Text>
+        </View>
+
+        {/* Filter Icon */}
+        <TouchableOpacity
+          style={{ padding: 8 }}
+          onPress={() => setShowFilter(true)}
+        >
+          <MaterialCommunityIcons name="filter-variant" size={28} color="white" />
         </TouchableOpacity>
       </LinearGradient>
 
@@ -246,15 +291,15 @@ export default function ScheduleScreen() {
                     m.status === "Đang diễn ra"
                       ? styles.statusLive
                       : m.status === "Sắp diễn ra"
-                      ? styles.statusUpcoming
-                      : styles.statusFinished,
+                        ? styles.statusUpcoming
+                        : styles.statusFinished,
                   ]}>
                     {m.status}
                   </Text>
                 </View>
                 <View style={styles.teamsRow}>
                   <View style={[styles.teamInfo, { flex: 1 }]}
-                        >
+                  >
                     <View style={styles.teamLogo}>
                       <Ionicons name="football" size={20} color="#6bbe92" />
                     </View>
@@ -266,7 +311,7 @@ export default function ScheduleScreen() {
                     <View style={styles.teamLogo}>
                       <Ionicons name="football" size={20} color="#7ed08f" />
                     </View>
-                    <Text style={[styles.teamName, { textAlign: 'right' }]} numberOfLines={1} ellipsizeMode="tail">{m.away.name}</Text>
+                    <Text style={[styles.teamName, { textAlign: 'right', marginBottom: 5 }]} numberOfLines={1} ellipsizeMode="tail">{m.away.name}</Text>
                   </View>
                 </View>
                 <View style={styles.matchMeta}>
@@ -396,7 +441,7 @@ export default function ScheduleScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -424,9 +469,9 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "700",
     fontFamily: SANS_SERIF,
-  flex: 1,
-  textAlign: "left",
-  marginLeft: 2,
+    flex: 1,
+    textAlign: "left",
+    marginLeft: 2,
   },
   searchBarWrap: {
     backgroundColor: "#fff",
@@ -437,12 +482,34 @@ const styles = StyleSheet.create({
     borderBottomColor: "#e6f2ec",
   },
   searchBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#f3f7f5",
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    ...Platform.select({
+      android: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#f3f7f5",
+        borderRadius: 18,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+      },
+      ios: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#ffffff",
+        borderRadius: 24,
+        paddingHorizontal: 16,
+        paddingVertical: 16,
+        shadowColor: "#000",
+        shadowOffset: {
+          width: 0,
+          height: 2,
+        },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        elevation: 3,
+        borderWidth: 1,
+        borderColor: "#f0f0f0",
+      },
+    }),
   },
   searchInput: {
     flex: 1,
@@ -547,7 +614,7 @@ const styles = StyleSheet.create({
   teamInfo: {
     flexDirection: "row",
     alignItems: "center",
-  flex: 1,
+    flex: 1,
   },
   teamLogo: {
     width: 28,
@@ -563,16 +630,16 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#222",
     fontFamily: SANS_SERIF,
-  flexShrink: 1,
-  // prevent wrapping so long names are truncated instead of pushing layout
-  includeFontPadding: false,
+    flexShrink: 1,
+    // prevent wrapping so long names are truncated instead of pushing layout
+    includeFontPadding: false,
   },
   score: {
     fontWeight: "700",
     fontSize: 18,
     color: "#6bbe92",
     marginHorizontal: 12,
-  width: 64,
+    width: 64,
     textAlign: "center",
     fontFamily: SANS_SERIF,
   },

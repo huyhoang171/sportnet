@@ -105,6 +105,12 @@ export const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  defaultAvatarContainer: {
+    backgroundColor: '#f0f0f0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 20,
+  },
   postUserName: {
     fontSize: 14,
     fontWeight: 'bold',

@@ -775,7 +775,7 @@ const styles = StyleSheet.create({
   hashtagRow: { width: '100%', marginTop: 6 },
   actionButtonsContainer: { justifyContent: 'flex-end', alignItems: 'center', paddingRight: 20, paddingBottom: 20 },
   actionButton: { alignItems: 'center', marginBottom: 18, borderRadius: 28, overflow: 'hidden' },
-  iconCircle: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.08)', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3, }, android: { elevation: 0, }, }), },
+  iconCircle: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(97, 97, 97, 0.77)', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.25, shadowRadius: 3, }, android: { elevation: 0, }, }), },
   iconCircleActive: { backgroundColor: 'rgba(255,48,64,0.16)' },
   actionButtonText: { color: 'white', fontSize: 12, marginTop: 8, textShadowColor: 'rgba(0, 0, 0, 0.8)', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 3 },
   topNavigation: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 },
