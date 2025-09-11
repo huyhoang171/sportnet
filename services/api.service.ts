@@ -4,7 +4,7 @@ import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý asse
 import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
-export const API_BASE_URL = 'http://192.168.1.29:3000'; // For Android emulator
+export const API_BASE_URL = 'http://192.168.1.13:3000'; // For Android emulator
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
@@ -2274,6 +2274,111 @@ export const getBookingDetailByUser = async (
   } catch (error) {
     console.error('❌ [API] getBookingDetailByUser error:', error);
     return null;
+  }
+};
+
+// ===== SPORT FIELD REVIEW FUNCTIONS =====
+
+export interface SportFieldReviewData {
+  id: number;
+  userId: number;
+  sportFieldId: number;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  user: {
+    id: number;
+    fullname: string;
+    avatar: string | null;
+  };
+}
+
+export interface CreateReviewData {
+  userId: number;
+  sportFieldId: number;
+  rating: number;
+  comment?: string;
+}
+
+// Get reviews for a sport field
+export const getSportFieldReviews = async (sportFieldId: number): Promise<SportFieldReviewData[]> => {
+  try {
+    console.log('🔍 [API] Getting reviews for sport field:', sportFieldId);
+    const response = await api.get(`/sport-fields/${sportFieldId}/reviews`);
+    
+    if (response.data?.success && Array.isArray(response.data.data)) {
+      return response.data.data.map((review: any) => ({
+        id: Number(review.id || review.Id || 0),
+        userId: Number(review.userId || review.UserId || review.user_id || 0),
+        sportFieldId: Number(review.sportFieldId || review.SportFieldId || review.sport_field_id || 0),
+        rating: Number(review.rating || review.Rating || 0),
+        comment: review.comment || review.Comment || null,
+        createdAt: review.createdAt || review.CreatedAt || review.created_at || new Date().toISOString(),
+        user: {
+          id: Number(review.user?.id || review.User?.Id || review.user_id || 0),
+          fullname: review.user?.fullname || review.User?.Fullname || review.user_name || 'Người dùng',
+          avatar: review.user?.avatar || review.User?.Avatar || null,
+        }
+      }));
+    }
+    
+    return [];
+  } catch (error) {
+    console.error('❌ [API] getSportFieldReviews error:', error);
+    return [];
+  }
+};
+
+// Create a new review
+export const createSportFieldReview = async (reviewData: CreateReviewData): Promise<{ success: boolean; message?: string }> => {
+  try {
+    console.log('📝 [API] Creating sport field review:', reviewData);
+    const response = await api.post('/sport-fields/reviews', reviewData);
+    
+    if (response.data?.success) {
+      return { success: true, message: response.data.message };
+    }
+    
+    return { success: false, message: response.data?.message || 'Không thể tạo đánh giá' };
+  } catch (error: any) {
+    console.error('❌ [API] createSportFieldReview error:', error);
+    return { 
+      success: false, 
+      message: error.response?.data?.message || 'Lỗi khi tạo đánh giá' 
+    };
+  }
+};
+
+// Get average rating for a sport field
+export const getSportFieldAverageRating = async (sportFieldId: number): Promise<{ averageRating: number; totalReviews: number }> => {
+  try {
+    console.log('📊 [API] Getting average rating for sport field:', sportFieldId);
+    const response = await api.get(`/sport-fields/${sportFieldId}/rating`);
+    
+    if (response.data?.success) {
+      return {
+        averageRating: Number(response.data.data?.averageRating || 0),
+        totalReviews: Number(response.data.data?.totalReviews || 0),
+      };
+    }
+    
+    return { averageRating: 0, totalReviews: 0 };
+  } catch (error) {
+    console.error('❌ [API] getSportFieldAverageRating error:', error);
+    return { averageRating: 0, totalReviews: 0 };
+  }
+};
+
+// Check if user has already reviewed a sport field
+export const hasUserReviewedSportField = async (userId: number, sportFieldId: number): Promise<boolean> => {
+  try {
+    console.log('🔍 [API] Checking if user has reviewed sport field:', { userId, sportFieldId });
+    const response = await api.get(`/sport-fields/${sportFieldId}/reviews/check/${userId}`);
+    
+    return response.data?.success && response.data?.data?.hasReviewed === true;
+  } catch (error) {
+    console.error('❌ [API] hasUserReviewedSportField error:', error);
+    return false;
   }
 };
 

@@ -829,14 +829,17 @@ export default function HomeScreen() {
             justifyContent: 'center',
             alignItems: 'center',
             marginRight: 12,
+            overflow: 'hidden',
           }}>
-            <Text style={{
-              color: '#6bbe92',
-              fontSize: 20,
-              fontWeight: '700',
-            }}>
-              SN
-            </Text>
+            <Image 
+              source={require('../../../assets/images/logo2.jpg')}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 8,
+              }}
+              resizeMode="cover"
+            />
           </View>
           <Text style={{
             color: 'white',

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Image,
   Animated,
   Dimensions,
   Keyboard,
@@ -135,45 +136,45 @@ const RegisterScreen = () => {
     }
     setLoading(true);
     try {
-        console.log('Registering user:', { username, email, phone, password, role });
-        const res = await registerUser({ username, email, password, role, phone: digitsOnly });
-        if (res.success) {
-          alert('Đăng ký thành công! Vui lòng đăng nhập.');
-          router.push('/(auth)/login');
-        } else {
-          alert(res.message || 'Đăng ký thất bại.');
-        }
+      console.log('Registering user:', { username, email, phone, password, role });
+      const res = await registerUser({ username, email, password, role, phone: digitsOnly });
+      if (res.success) {
+        alert('Đăng ký thành công! Vui lòng đăng nhập.');
+        router.push('/(auth)/login');
+      } else {
+        alert(res.message || 'Đăng ký thất bại.');
+      }
     } catch (err: any) {
-        // Hiển thị lỗi rõ ràng từ server hoặc lỗi mạng
-        if (err?.response?.data) {
-          const data = err.response.data;
-          let detail = '';
-          if (typeof data === 'string') {
-            // Nếu trả về HTML (bắt đầu bằng <!DOCTYPE html>), chỉ alert ngắn gọn
-            if (data.trim().startsWith('<!DOCTYPE html>')) {
-              console.error('Đăng ký thất bại, server trả về HTML:', data);
-              alert('Đăng ký thất bại: Lỗi kết nối server hoặc cấu hình ngrok. Xem chi tiết ở console.');
-            } else {
-              detail = data;
-              console.error('Đăng ký thất bại:', detail);
-              alert(`Đăng ký thất bại: ${detail}`);
-            }
-          } else if (data.message) {
-            detail = data.message;
-            console.error('Đăng ký thất bại:', detail);
-            alert(`Đăng ký thất bại: ${detail}`);
+      // Hiển thị lỗi rõ ràng từ server hoặc lỗi mạng
+      if (err?.response?.data) {
+        const data = err.response.data;
+        let detail = '';
+        if (typeof data === 'string') {
+          // Nếu trả về HTML (bắt đầu bằng <!DOCTYPE html>), chỉ alert ngắn gọn
+          if (data.trim().startsWith('<!DOCTYPE html>')) {
+            console.error('Đăng ký thất bại, server trả về HTML:', data);
+            alert('Đăng ký thất bại: Lỗi kết nối server hoặc cấu hình ngrok. Xem chi tiết ở console.');
           } else {
-            detail = JSON.stringify(data);
+            detail = data;
             console.error('Đăng ký thất bại:', detail);
             alert(`Đăng ký thất bại: ${detail}`);
           }
-        } else if (err?.message) {
-          console.error('Đăng ký thất bại:', err.message);
-          alert(`Đăng ký thất bại: ${err.message}`);
+        } else if (data.message) {
+          detail = data.message;
+          console.error('Đăng ký thất bại:', detail);
+          alert(`Đăng ký thất bại: ${detail}`);
         } else {
-          console.error('Đăng ký thất bại. Đã xảy ra lỗi không xác định.', err);
-          alert('Đăng ký thất bại. Đã xảy ra lỗi không xác định.');
+          detail = JSON.stringify(data);
+          console.error('Đăng ký thất bại:', detail);
+          alert(`Đăng ký thất bại: ${detail}`);
         }
+      } else if (err?.message) {
+        console.error('Đăng ký thất bại:', err.message);
+        alert(`Đăng ký thất bại: ${err.message}`);
+      } else {
+        console.error('Đăng ký thất bại. Đã xảy ra lỗi không xác định.', err);
+        alert('Đăng ký thất bại. Đã xảy ra lỗi không xác định.');
+      }
     } finally {
       setLoading(false);
 
@@ -239,7 +240,15 @@ const RegisterScreen = () => {
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                 >
-                  <Text style={styles.logoText}>SN</Text>
+                  <Image
+                    source={require('../../assets/images/logo.jpg')}
+                    style={{
+                      width: 130,
+                      height: 130,
+                      borderRadius: 20,
+                    }}
+                    resizeMode="cover"
+                  />
                 </LinearGradient>
               </View>
               <Text style={styles.welcomeText}>Tạo tài khoản mới</Text>
@@ -281,7 +290,7 @@ const RegisterScreen = () => {
                   onFocus={() => {
                     setUsernameFocused(true);
                     console.log('Username input focused');
-                    
+
                   }}
                   onBlur={() => {
                     setUsernameFocused(false);
@@ -358,7 +367,7 @@ const RegisterScreen = () => {
                   onFocus={() => {
                     setEmailFocused(true);
                     console.log('Email input focused');
-                    
+
                   }}
                   onBlur={() => {
                     setEmailFocused(false);
@@ -425,7 +434,7 @@ const RegisterScreen = () => {
                   onFocus={() => {
                     setPasswordFocused(true);
                     console.log('Password input focused');
-                    
+
                   }}
                   onBlur={() => {
                     setPasswordFocused(false);
@@ -469,7 +478,7 @@ const RegisterScreen = () => {
                   onFocus={() => {
                     setConfirmPasswordFocused(true);
                     console.log('Confirm Password input focused');
-                    
+
                   }}
                   onBlur={() => {
                     setConfirmPasswordFocused(false);
@@ -598,8 +607,8 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
   },
   logoBackground: {
-    width: 80,
-    height: 80,
+    width: 130,
+    height: 130,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
@@ -622,7 +631,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   appTitle: {
-    fontSize: 26,
+    fontSize: 22,
     fontFamily: 'Poppins_700Bold',
     color: '#1a1c1e',
   },
