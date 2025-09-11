@@ -2,11 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  AppState,
-  Image,
-  Modal,
-  Platform,
+  Platform
 } from "react-native";
 
 import { HapticTab } from '@/components/HapticTab';
@@ -16,12 +12,14 @@ import { TabRefreshProvider, useTabRefresh } from '@/contexts/TabRefreshContext'
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { cacheService } from '@/services/cache.service';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 function TabLayoutContent() {
   const colorScheme = useColorScheme();
   const { primaryColor } = useAppTheme();
   const { homeTabRefreshRef } = useTabRefresh();
   const [isOwner, setIsOwner] = useState(false);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     let unsub: (() => void) | undefined;
@@ -58,7 +56,15 @@ function TabLayoutContent() {
           width: '100%',
           ...Platform.select({
             ios: {
-              height: 60,
+              height: 60 + Math.max(insets.bottom, 0),
+              paddingBottom: Math.max(insets.bottom, 0),
+              alignItems: 'center',
+              justifyContent: 'center',
+            },
+            android: {
+              // Extra height and bottom padding to avoid label clipping under nav bar
+              height: 50 + Math.max(insets.bottom, 8),
+              paddingBottom: Math.max(insets.bottom, 8),
               alignItems: 'center',
               justifyContent: 'center',
             }
@@ -71,7 +77,7 @@ function TabLayoutContent() {
           padding: 0,
           margin: 0,
           paddingHorizontal: 0,     // Loại bỏ padding ngang
-          paddingVertical: 4,       // Giữ một chút padding dọc cho icon và text
+          paddingVertical: 6,       // Tăng nhẹ để text không bị cắt
         },
         tabBarIconStyle: {
           marginBottom: 0,          // Loại bỏ margin bottom mặc định
@@ -79,6 +85,7 @@ function TabLayoutContent() {
         tabBarLabelStyle: {
           fontSize: 10,
           marginTop: 2,             // Khoảng cách nhỏ giữa icon và text
+          paddingBottom: 0,         // Tránh cắt chữ ở đáy
           textAlign: 'center',      // Căn giữa text
         },
         tabBarBackground: () => (

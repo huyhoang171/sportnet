@@ -175,10 +175,7 @@ export default function OwnerBookingsScreen() {
                   <Ionicons name="time-outline" size={14} color="#2ca06f" style={{ marginLeft: 8 }} />
                   <Text style={styles.metaText}>{timeText}</Text>
                 </View>
-                <View style={[styles.metaRow, { marginTop: 2 }]}>
-                  <Ionicons name="business-outline" size={14} color="#2ca06f" />
-                  <Text style={[styles.metaText, { flex: 1 }]}>{item.fieldName || '—'}</Text>
-                </View>
+                
                 <Text style={[styles.sub, { marginTop: 6 }]}>Tổng tiền: {new Intl.NumberFormat('vi-VN').format(item.totalPrice)}₫</Text>
               </View>
               {(() => { const m = resolveStatus(item.status); return (

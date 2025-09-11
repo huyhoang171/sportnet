@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
-    BackHandler,
     Image, KeyboardAvoidingView, Modal, Platform,
     Pressable,
     SafeAreaView, ScrollView,
@@ -322,12 +321,18 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                 const newLikesCount = nowLiked ? Number(likesCount || 0) + 1 : Math.max(0, Number(likesCount || 0) - 1);
                 
                 setIsLiked(nowLiked);
-                setLikesCount(newLikesCount);
+             // Optimistic local update with numeric coercion using current state snapshot
+                const prevLikes = Number(likesCount || 0);
+                const optimisticCount = nowLiked ? prevLikes + 1 : Math.max(0, prevLikes - 1);
+                setLikesCount(optimisticCount);
 
-                // Optional: sync exact count from server
+
+                // Optional: sync exact count from server; fall back to optimistic if it fails
+                let finalCount = optimisticCount;
                 try {
                     const likesRes = await getPostLikes(postId);
                     if (likesRes?.success && Array.isArray(likesRes.data)) {
+
                         const serverLikesCount = likesRes.data.length;
                         setLikesCount(serverLikesCount);
                         
@@ -335,6 +340,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                         if (onLikesUpdated && serverLikesCount !== newLikesCount) {
                             onLikesUpdated(post.id, serverLikesCount, nowLiked);
                         }
+
                     }
                 } catch (e) {
                     // best-effort; keep optimistic value on error
@@ -1335,7 +1341,7 @@ const styles = StyleSheet.create({
                 paddingBottom: 15,
             },
             android: {
-                paddingTop: 20,
+                paddingTop: 30,
                 paddingBottom: 15,
             },
         }),
