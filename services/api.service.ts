@@ -4,7 +4,7 @@ import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý asse
 import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
-export const API_BASE_URL = 'http://10.149.204.33:3000'; // For Android emulator
+export const API_BASE_URL = 'http://10.10.16.24:3000'; // For Android emulator
 
 
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
@@ -1893,6 +1893,7 @@ export interface BookingDetail {
   ownerEmail: string | null;
   bookedBy?: string | null;
   bookedEmail?: string | null;
+  bookedPhone ?: string | null;
   note?: string | null;
   paymentProof?: string | null;
   slots: BookingSlotItem[];
@@ -2174,6 +2175,14 @@ export const getOwnerBookingDetail = async (
         d.customerEmail ?? d.CustomerEmail ??
         d.Email ?? d.email ??
         d.user?.Email ?? d.account?.Email ?? d.customer?.Email ??
+        null
+      ) as string | null,
+      bookedPhone: (
+        d.bookedPhone ?? d.BookedPhone ??
+        d.bookerPhone ?? d.BookerPhone ??
+        d.customerPhone ?? d.CustomerPhone ??
+        d.Phone ?? d.phone ??
+        d.user?.Phone ?? d.account?.Phone ?? d.customer?.Phone ??
         null
       ) as string | null,
       slots: Array.isArray(d.slots ?? d.Slots ?? d.details ?? d.bookingDetails)

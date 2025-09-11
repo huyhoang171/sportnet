@@ -242,6 +242,11 @@ export default function PaymentScreen() {
                     <Text style={styles.sectionTitle}>{venueName}</Text>
                     <Text style={styles.sectionSubtitle}>{venueAddress}</Text>
                 </View>
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Thông tin người đặt</Text>
+                    <Text>Họ và tên: {user?.fullname || 'Không có thông tin'}</Text>
+                    <Text>Số điện thoại: {user?.phone || 'Không có thông tin'}</Text>
+                </View>
 
                 {/* Chi tiết khung giờ */}
                 <View style={styles.section}>
@@ -302,11 +307,7 @@ export default function PaymentScreen() {
                 </View>
 
                 {/* Thông tin người đặt */}
-                <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Thông tin người đặt</Text>
-                    <Text>Họ và tên: {user?.fullname || 'Không có thông tin'}</Text>
-                    <Text>Số điện thoại: {phone || 'Không có thông tin'}</Text>
-                </View>
+                
 
                 {/* Ghi chú */}
                 <View style={styles.section}>
