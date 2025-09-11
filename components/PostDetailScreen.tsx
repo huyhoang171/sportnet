@@ -21,6 +21,7 @@ import {
     createComment,
     followUser,
     getCommentsByPostId,
+    getPostLikes,
     likeComment,
     likePost,
     replyToComment,
@@ -65,7 +66,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
 }) => {
     const [commentText, setCommentText] = useState('');
     const [isLiked, setIsLiked] = useState(post.isLiked || false);
-    const [likesCount, setLikesCount] = useState(post.likes);
+    const [likesCount, setLikesCount] = useState<number>(Number(post.likes ?? 0));
     const [commentsData, setCommentsData] = useState<CommentResponse[]>([]);
     const [loading, setLoading] = useState(false);
     const [currentUser, setCurrentUser] = useState<any>(null);
@@ -153,6 +154,14 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
 
         checkLikeStatus();
     }, [currentUser, post.id]);
+
+    // When post changes (open another post), reset local counters/state
+    useEffect(() => {
+        setLikesCount(Number(post.likes ?? 0));
+        if (typeof post.isLiked === 'boolean') {
+            setIsLiked(post.isLiked);
+        }
+    }, [post.id]);
     const getTopicLabel = (topicId: string): string => {
         const topicMap: { [key: string]: string } = {
             'find-friends': 'Tìm bạn',
@@ -283,8 +292,20 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             console.log('Post like response:', response);
 
             if (response.success) {
-                setIsLiked(!isLiked);
-                setLikesCount(isLiked ? likesCount - 1 : likesCount + 1);
+                const nowLiked = !isLiked;
+                setIsLiked(nowLiked);
+                // Optimistic local update with numeric coercion
+                setLikesCount(prev => nowLiked ? Number(prev || 0) + 1 : Math.max(0, Number(prev || 0) - 1));
+
+                // Optional: sync exact count from server
+                try {
+                    const likesRes = await getPostLikes(postId);
+                    if (likesRes?.success && Array.isArray(likesRes.data)) {
+                        setLikesCount(likesRes.data.length);
+                    }
+                } catch (e) {
+                    // best-effort; keep optimistic value on error
+                }
                 console.log(`Post ${isLiked ? 'unliked' : 'liked'} successfully`);
             } else {
                 console.error('Failed to like/unlike post:', response);

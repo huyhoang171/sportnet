@@ -130,6 +130,11 @@ export default function PostCard({
     checkFollowStatusIfNeeded();
   }, []);
 
+  // Keep local likesCount in sync when prop changes (e.g., after feed normalization)
+  useEffect(() => {
+    setLikesCount(Number(likes) || 0);
+  }, [likes]);
+
   useEffect(() => {
     if (comments > 0) {
       setCommentsCount(comments);
