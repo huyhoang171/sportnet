@@ -2136,6 +2136,60 @@ export const updateOwnerBookingStatus = async (
   }
 };
 
+// ===== Helpers: Normalize date/time to Vietnam timezone (UTC+7) =====
+function pad2(n: number): string { return n < 10 ? `0${n}` : String(n); }
+
+/**
+ * Normalize an incoming time value (various possible formats) to 'HH:mm' in VN timezone (UTC+7),
+ * without depending on device timezone. If the value already looks like 'HH:mm', it's returned.
+ */
+function normalizeTimeVN(value: any): string {
+  const s = String(value ?? '').trim();
+  if (!s) return '';
+  // 1) Already 'HH:mm' or 'HH:mm:ss'
+  const mPlain = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (mPlain) return `${pad2(Number(mPlain[1]))}:${mPlain[2]}`;
+
+  // 2) ISO (with or without timezone): prefer literal HH:mm extraction to avoid offset jumps
+  const mIso = s.match(/T(\d{2}):(\d{2})/);
+  if (mIso) return `${mIso[1]}:${mIso[2]}`;
+
+  // 3) ISO with timezone (Z or ±hh:mm) fallback to UTC+7 conversion
+  if (/[Zz]|[+-]\d{2}:\d{2}$/.test(s)) {
+    const t = Date.parse(s);
+    if (!isNaN(t)) {
+      const d = new Date(t + 0 * 60 * 60 * 1000);
+      return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+    }
+  }
+
+  // 4) Fallback: extract any HH:mm fragment
+  const mAny = s.match(/(\d{1,2}):(\d{2})/);
+  if (mAny) return `${pad2(Number(mAny[1]))}:${mAny[2]}`;
+  return s;
+}
+
+/**
+ * Derive 'YYYY-MM-DD' date in VN timezone from a start time string. Falls back to provided default.
+ */
+function deriveDateFromStartVN(start: any, fallback?: any): string {
+  const s = String(start ?? '').trim();
+  if (!s) return String(fallback ?? '');
+  // ISO with timezone
+  if (/[Zz]|[+-]\d{2}:\d{2}$/.test(s)) {
+    const t = Date.parse(s);
+    if (!isNaN(t)) {
+      const d = new Date(t + 0 * 60 * 60 * 1000);
+      return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+    }
+  }
+  // ISO without timezone: take the date part literally
+  const mIso = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (mIso) return mIso[1];
+  // Fallback to provided value
+  return String(fallback ?? '');
+}
+
 // Get detailed booking info for an owner by bookingId
 export const getOwnerBookingDetail = async (
   bookingId: number,
@@ -2206,11 +2260,10 @@ export const getOwnerBookingDetail = async (
         ? (d.slots ?? d.Slots ?? d.details ?? d.bookingDetails).map((s: any) => ({
             date: String(
               s.date ?? s.Date ??
-              // derive date from start time if not provided
-              ((s.startTime ?? s.StartTime) ? new Date(s.startTime ?? s.StartTime).toISOString().slice(0,10) : (d.date ?? d.Date ?? ''))
+              deriveDateFromStartVN(s.startTime ?? s.StartTime, d.date ?? d.Date ?? '')
             ),
-            startTime: String(s.startTime ?? s.StartTime ?? s.start_time ?? ''),
-            endTime: String(s.endTime ?? s.EndTime ?? s.end_time ?? ''),
+            startTime: normalizeTimeVN(s.startTime ?? s.StartTime ?? s.start_time ?? ''),
+            endTime: normalizeTimeVN(s.endTime ?? s.EndTime ?? s.end_time ?? ''),
             courtName: (s.courtName ?? s.CourtName ?? s.court_name ?? (s.court ? s.court.name : undefined) ?? null) as string | null,
           }))
         : [],
@@ -2260,9 +2313,9 @@ export const getBookingDetailByUser = async (
       ),
       slots: Array.isArray(d.slots)
         ? d.slots.map((s: any) => ({
-            date: String(s.date ?? s.Date ?? ''),
-            startTime: String(s.startTime ?? s.StartTime ?? ''),
-            endTime: String(s.endTime ?? s.EndTime ?? ''),
+            date: String(s.date ?? s.Date ?? deriveDateFromStartVN(s.startTime ?? s.StartTime, d.date ?? d.Date ?? '')),
+            startTime: normalizeTimeVN(s.startTime ?? s.StartTime ?? ''),
+            endTime: normalizeTimeVN(s.endTime ?? s.EndTime ?? ''),
             courtName: (s.courtName ?? s.CourtName ?? s.court_name ?? (s.court ? s.court.name : undefined) ?? null) as string | null,
           }))
         : [],
