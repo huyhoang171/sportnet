@@ -815,7 +815,7 @@ export default function ProfileScreen() {
         }} />}
       >
         {/* Top bar */}
-        <View style={[styles.topBar, { paddingTop: Platform.OS === 'android' ? (topInset || 0) + 0  : 12}]}>
+        <View style={[styles.topBar, { paddingTop: Platform.OS === 'android' ? 8 : 12 }]}>
           <View style={styles.brandWrap}>
             <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.brandBadgeGradient}>
               <Text style={styles.brandBadgeText}>SN</Text>
