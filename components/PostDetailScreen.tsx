@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
-    BackHandler,
     Image, KeyboardAvoidingView, Modal, Platform,
     Pressable,
     SafeAreaView, ScrollView,
@@ -320,14 +319,18 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
 
                 const nowLiked = !isLiked;
                 setIsLiked(nowLiked);
-                // Optimistic local update with numeric coercion
-                setLikesCount(prev => nowLiked ? Number(prev || 0) + 1 : Math.max(0, Number(prev || 0) - 1));
+                // Optimistic local update with numeric coercion using current state snapshot
+                const prevLikes = Number(likesCount || 0);
+                const optimisticCount = nowLiked ? prevLikes + 1 : Math.max(0, prevLikes - 1);
+                setLikesCount(optimisticCount);
 
-                // Optional: sync exact count from server
+                // Optional: sync exact count from server; fall back to optimistic if it fails
+                let finalCount = optimisticCount;
                 try {
                     const likesRes = await getPostLikes(postId);
                     if (likesRes?.success && Array.isArray(likesRes.data)) {
-                        setLikesCount(likesRes.data.length);
+                        finalCount = likesRes.data.length;
+                        setLikesCount(finalCount);
                     }
                 } catch (e) {
                     // best-effort; keep optimistic value on error
@@ -339,10 +342,10 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                 if (onLikesUpdated) {
                     console.log(`🔄 [PostDetail] Calling onLikesUpdated callback:`, {
                         postId: post.id,
-                        newLikesCount,
-                        newIsLiked
+                        newLikesCount: finalCount,
+                        newIsLiked: nowLiked
                     });
-                    onLikesUpdated(post.id, newLikesCount, newIsLiked);
+                    onLikesUpdated(post.id, finalCount, nowLiked);
                 } else {
                     console.warn(`⚠️ [PostDetail] onLikesUpdated callback not provided!`);
                 }
@@ -1328,7 +1331,7 @@ const styles = StyleSheet.create({
                 paddingBottom: 15,
             },
             android: {
-                paddingTop: 20,
+                paddingTop: 30,
                 paddingBottom: 15,
             },
         }),
