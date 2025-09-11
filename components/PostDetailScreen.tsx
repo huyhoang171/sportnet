@@ -2,33 +2,32 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState, useEffect } from 'react';
 import {
-    Image, KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView,
+    ActivityIndicator,
+    Alert,
+    BackHandler,
+    Image, KeyboardAvoidingView, Modal, Platform,
+    Pressable,
+    SafeAreaView, ScrollView,
     StatusBar,
     StyleSheet,
     Text,
     TextInput,
     TouchableOpacity,
-    View,
-    Alert,
-    ActivityIndicator,
-    Pressable
+    View
 } from 'react-native';
 import {
+    checkFollowStatus,
+    checkUserLikedPost,
+    CommentResponse,
     createComment,
+    followUser,
     getCommentsByPostId,
     likeComment,
-    unlikeComment,
-    replyToComment,
-    updateComment,
-    deleteComment,
-    CommentResponse,
     likePost,
-    unlikePost,
-    checkUserLikedPost,
-    checkUserLikedComment,
-    followUser,
+    replyToComment,
     unfollowUser,
-    checkFollowStatus
+    unlikeComment,
+    unlikePost
 } from '../services/api.service';
 import { blockUser } from '../services/apivideo';
 import { cacheService } from '../services/cache.service';
@@ -955,6 +954,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             visible={visible}
             animationType="slide"
             presentationStyle="fullScreen"
+            onRequestClose={onClose}
         >
             <View style={styles.container}>
                 <StatusBar barStyle="light-content" backgroundColor="#6bbe92" />

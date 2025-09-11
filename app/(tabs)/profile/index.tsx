@@ -5,7 +5,7 @@ import PostCard from '@/components/PostCard';
 import PostDetailScreen from '@/components/PostDetailScreen';
 import VideoDetailScreen from '@/components/VideoDetailScreen';
 import { useAppTheme } from '@/contexts/AppThemeContext';
-import { getBookingsByUser, getnumberfollow, getPostsByUserId, updateFullname, updatePassword, updateStory, uploadAvatar } from '@/services/api.service';
+import { getBookingsByUser, getnumberfollow, getPostsByUserId, updateFullname, updatePassword, updatePhone, updateStory, uploadAvatar } from '@/services/api.service';
 import { cacheService, UserSettings } from '@/services/cache.service';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -17,8 +17,8 @@ import { ActivityIndicator, Alert, Image, Platform, RefreshControl, ScrollView, 
 import * as apivideo from '../../../services/apivideo';
 
 export default function ProfileScreen() {
-  // Add safe-area spacing to avoid top content being hidden under system status bar - aligned with other screens
-  const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 14;
+  // Add safe-area spacing to avoid top content being hidden under system status bar
+  const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
   const [activeTab, setActiveTab] = useState<'activity' | 'schedule' | 'video'>('activity');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -29,8 +29,6 @@ export default function ProfileScreen() {
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
   const [isAppearanceOpen, setIsAppearanceOpen] = useState(false);
   const [isLanguageOpen, setIsLanguageOpen] = useState(false);
-  const [showPostDetail, setShowPostDetail] = useState(false);
-  const [selectedPost, setSelectedPost] = useState<any>(null);
   const router = useRouter();
   const [followersCount, setFollowersCount] = useState<number>(0);
   const [followingCount, setFollowingCount] = useState<number>(0);
@@ -86,6 +84,7 @@ export default function ProfileScreen() {
   const [editFullname, setEditFullname] = useState(profileName);
   const [editStory, setEditStory] = useState(profileStory);
   const [editAvatarUri, setEditAvatarUri] = useState<string | null>(avatarUri);
+  const [editPhone, setEditPhone] = useState(profilePhone);
 
   // Change password state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -116,6 +115,9 @@ export default function ProfileScreen() {
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [videoModalVisible, setVideoModalVisible] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<any | null>(null);
+  // Post detail modal state (like Home)
+  const [showPostDetail, setShowPostDetail] = useState(false);
+  const [selectedPost, setSelectedPost] = useState<any | null>(null);
   // Keep my user id to properly tag own videos and hide follow button in detail view
   const [myUserId, setMyUserId] = useState<number | null>(null);
   const [profileOwnerId, setProfileOwnerId] = useState<number | null>(null);
@@ -245,6 +247,20 @@ export default function ProfileScreen() {
     }
   }, [activeTab, loadUserVideos]);
 
+  // Ensure data is fresh when opening Settings so stats are accurate
+  useEffect(() => {
+    if (!isSettingsOpen) return;
+    if (!profilePosts || profilePosts.length === 0) {
+      loadProfilePosts();
+    }
+    if (!userVideos || userVideos.length === 0) {
+      loadUserVideos();
+    }
+    if (!bookings || bookings.length === 0) {
+      loadUserBookings();
+    }
+  }, [isSettingsOpen, loadProfilePosts, loadUserVideos, loadUserBookings]);
+
   const openVideo = (v: any) => {
     setSelectedVideo(v);
     setVideoModalVisible(true);
@@ -282,6 +298,54 @@ export default function ProfileScreen() {
   const filteredPosts = useMemo(() => {
     return Array.isArray(profilePosts) ? profilePosts.filter(p => !isVideoPost(p)) : [];
   }, [profilePosts]);
+
+  // Open post detail (mirror Home)
+  const handleViewDetail = (post: any) => {
+    setSelectedPost({
+      id: post.id,
+      userId: post.userId,
+      author: post.userName,
+      avatar: post.userAvatar || 'https://i.pravatar.cc/150?img=5',
+      timeAgo: post.postTime,
+      title: post.postTitle,
+      content: post.postContent || post.postTitle,
+      image: post.postImage,
+      images: post.postImages || [],
+      likes: post.likes,
+      comments: post.comments,
+      sport: post.sport,
+      topic: post.topic,
+      location: post.location,
+    });
+    setShowPostDetail(true);
+  };
+
+  const handleClosePostDetail = () => {
+    setShowPostDetail(false);
+    setSelectedPost(null);
+    // Refresh to reflect updated counts
+    loadProfilePosts();
+  };
+
+  const handleCommentsUpdated = (newCount: number) => {
+    if (!selectedPost) return;
+    const selId = String(selectedPost.id || '');
+    setProfilePosts(prev =>
+      Array.isArray(prev)
+        ? prev.map((p: any) => {
+            const pid = String(p.Id ?? p.id ?? p.postId ?? p.Post_id ?? p.PostId ?? '');
+            if (pid === selId) {
+              // Best-effort update common count fields
+              const clone = { ...p } as any;
+              if (typeof clone.comment_count === 'number') clone.comment_count = newCount;
+              if (typeof clone.CommentCount === 'number') clone.CommentCount = newCount;
+              return clone;
+            }
+            return p;
+          })
+        : prev
+    );
+  };
 
   // Delete post handler (used for both posts and videos)
   const deletePostFromProfile = async (postId: string | number) => {
@@ -468,7 +532,12 @@ export default function ProfileScreen() {
     setEditFullname(profileName);
     setEditStory(profileStory);
     setEditAvatarUri(avatarUri);
-    setIsEditProfileOpen(true);
+  // Sync current values into edit form when opening
+  setEditFullname(profileName);
+  setEditStory(profileStory);
+  setEditAvatarUri(avatarUri);
+  setEditPhone(profilePhone);
+  setIsEditProfileOpen(true);
   };
 
   const pickImage = async () => {
@@ -491,11 +560,13 @@ export default function ProfileScreen() {
   };
 
   const saveEditProfile = async () => {
-    const newName = editFullname.trim() || profileName;
-    const newStory = editStory.trim();
-    setProfileName(newName);
-    setProfileStory(newStory);
-    setAvatarUri(editAvatarUri || avatarUri);
+  const newName = editFullname.trim() || profileName;
+  const newStory = editStory.trim();
+  const newPhone = (editPhone ?? '').trim();
+  setProfileName(newName);
+  setProfileStory(newStory);
+  setProfilePhone(newPhone);
+  setAvatarUri(editAvatarUri || avatarUri);
     setIsEditProfileOpen(false);
 
     // Persist to API and cache
@@ -511,11 +582,13 @@ export default function ProfileScreen() {
       const actions: string[] = [];
       const didChangeName = newName !== (userData?.fullname ?? '');
       const didChangeStory = newStory !== (userData?.story ?? '');
+  const didChangePhone = newPhone !== (userData?.phone ?? '');
       const newAvatarValue = editAvatarUri || avatarUri || '';
       const didChangeAvatar = newAvatarValue !== (userData?.avatar ?? '');
 
       if (didChangeName) { tasks.push(updateFullname(userId, newName)); actions.push('Cập nhật họ tên'); }
       if (didChangeStory) { tasks.push(updateStory(userId, newStory)); actions.push('Cập nhật giới thiệu'); }
+  if (didChangePhone) { tasks.push(updatePhone(userId, newPhone)); actions.push('Cập nhật số điện thoại'); }
       if (didChangeAvatar && newAvatarValue) {
         // Nếu là file local (bắt đầu bằng file:// hoặc có dạng uri), upload lên server
         if (newAvatarValue.startsWith('file://') || newAvatarValue.startsWith('content://') || newAvatarValue.match(/^\/.*\.(jpg|jpeg|png)$/i)) {
@@ -552,10 +625,11 @@ export default function ProfileScreen() {
         } else {
           await cacheService.updateUserData({ fullname: newName, story: newStory, avatar: avatarUrlFromServer || newAvatarValue });
           Alert.alert('Thành công', 'Thông tin đã được cập nhật.');
+          await cacheService.updateUserData({ fullname: newName, story: newStory, phone: newPhone, avatar: avatarUrlFromServer || newAvatarValue });
         }
       } else {
         // Nothing changed; still ensure cache reflects local state
-        await cacheService.updateUserData({ fullname: newName, story: newStory, avatar: newAvatarValue });
+        await cacheService.updateUserData({ fullname: newName, story: newStory, phone: newPhone, avatar: newAvatarValue });
       }
     } catch (error) {
       console.error('Error updating profile:', error);
@@ -600,20 +674,8 @@ export default function ProfileScreen() {
     }
   };
 
-  // Post detail handlers
-  const handleShowPostDetail = (post: any) => {
-    console.log('[Profile] Showing post detail:', post);
-    setSelectedPost(post);
-    setShowPostDetail(true);
-  };
-
-  const handleClosePostDetail = () => {
-    setShowPostDetail(false);
-    setSelectedPost(null);
-  };
-
   return (
-    <View style={[styles.container, { paddingTop: 0, backgroundColor: isDark ? '#101214' : '#f4f7f5' }]}>
+    <View style={[styles.container, { paddingTop: topInset + 4, backgroundColor: isDark ? '#101214' : '#f4f7f5' }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -630,7 +692,7 @@ export default function ProfileScreen() {
         }} />}
       >
         {/* Top bar */}
-        <View style={[styles.topBar, { paddingTop: topInset }]}>
+        <View style={[styles.topBar, { paddingTop: (topInset || 0) + 12 }]}>
           <View style={styles.brandWrap}>
             <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.brandBadgeGradient}>
               <Text style={styles.brandBadgeText}>SN</Text>
@@ -677,9 +739,7 @@ export default function ProfileScreen() {
               {avatarUri ? (
                 <Image source={{ uri: avatarUri }} style={styles.avatar} resizeMode="cover" />
               ) : (
-                <View style={[styles.avatar, styles.defaultAvatar]}>
-                  <Ionicons name="person" size={35} color="#666" />
-                </View>
+                <Image source={require('../../../assets/images/icon.png')} style={styles.avatar} resizeMode="cover" />
               )}
             </View>
             <View style={styles.headerInfo}>
@@ -699,7 +759,7 @@ export default function ProfileScreen() {
             {/* three-dots button removed */}
           </View>
           <View style={styles.bioRow}>
-            <Ionicons name="tennisball-outline" size={16} color="#2c5647" style={{ marginRight: 6 }} />
+            <Ionicons name="person" size={16} color="#2c5647" style={{ marginRight: 6 }} />
             <Text style={styles.bioText}>{profileStory}</Text>
           </View>
           {profilePhone ? (
@@ -744,22 +804,6 @@ export default function ProfileScreen() {
               filteredPosts.map((p) => {
                 const postId = String(p.Id ?? p.id ?? p.postId ?? p.Post_id ?? p.PostId ?? '') || Math.random().toString(36).slice(2, 9);
                 const account = p.account || p.Account || {};
-
-                // Debug log để xem cấu trúc dữ liệu thực tế
-                console.log('[Profile] Post data for likes:', {
-                  postId,
-                  Heart_count: p.Heart_count,
-                  heart_count: p.heart_count,
-                  like_count: p.like_count,
-                  Like_count: p.Like_count,
-                  likes: p.likes,
-                  Likes: p.Likes,
-                  likeCount: p.likeCount,
-                  LikeCount: p.LikeCount,
-                  totalLikes: p.totalLikes,
-                  TotalLikes: p.TotalLikes,
-                  allKeys: Object.keys(p).filter(key => key.toLowerCase().includes('like') || key.toLowerCase().includes('heart'))
-                });
                 const authorId = account.Id ?? account.Id_account ?? undefined;
                 const postRightAccessory = (myUserId && authorId && Number(myUserId) === Number(authorId)) ? (
                   <TouchableOpacity onPress={() => deletePostFromProfile(postId)} style={styles.deleteBtn}>
@@ -788,41 +832,37 @@ export default function ProfileScreen() {
                       location={
                         p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? ''
                       }
-                      likes={p.Heart_count ?? p.heart_count ?? p.like_count ?? p.Like_count ?? p.likes ?? p.Likes ?? p.likeCount ?? p.LikeCount ?? p.totalLikes ?? p.TotalLikes ?? 0}
+                      likes={p.like_count ?? p.Like_count ?? 0}
                       comments={p.comment_count ?? p.CommentCount ?? 0}
-                      onViewDetail={() => handleShowPostDetail({
+                      onViewDetail={() => handleViewDetail({
                         id: postId,
                         userId: account.Id ?? account.Id_account ?? account.Id,
-                        author: account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng',
-                        avatar: account.Avatar || '',
-                        timeAgo: p.CreateAt ?? p.createdAt ?? '',
-                        title: p.Title ?? p.title ?? '',
-                        content: p.Content ?? p.content ?? '',
-                        image: p.images?.[0]?.Url || p.Images?.[0]?.Url,
-                        images: p.images ?? p.Images ?? [],
-                        likes: p.Heart_count ?? p.heart_count ?? p.like_count ?? p.Like_count ?? p.likes ?? p.Likes ?? p.likeCount ?? p.LikeCount ?? p.totalLikes ?? p.TotalLikes ?? 0,
-                        comments: p.comment_count ?? p.CommentCount ?? 0,
+                        userAvatar: account.Avatar,
+                        userName: account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng',
+                        postTime: p.CreateAt ?? p.createdAt ?? '',
+                        postImages: p.images ?? p.Images ?? [],
+                        postTitle: p.Title ?? p.title ?? '',
+                        postContent: p.Content ?? p.content ?? '',
                         sport: p.sports ?? p.Sports ?? p.sport ?? p.Sport ?? p.sport_name ?? p.sportName ?? '',
                         topic: p.topic ?? p.Topic ?? p.topicId ?? p.TopicId ?? p.topic_name ?? p.topicName ?? '',
                         location: p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? '',
-                        isLiked: false
+                        likes: p.like_count ?? p.Like_count ?? 0,
+                        comments: p.comment_count ?? p.CommentCount ?? 0,
                       })}
-                      onShowDetail={() => handleShowPostDetail({
+                      onShowDetail={() => handleViewDetail({
                         id: postId,
                         userId: account.Id ?? account.Id_account ?? account.Id,
-                        author: account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng',
-                        avatar: account.Avatar || '',
-                        timeAgo: p.CreateAt ?? p.createdAt ?? '',
-                        title: p.Title ?? p.title ?? '',
-                        content: p.Content ?? p.content ?? '',
-                        image: p.images?.[0]?.Url || p.Images?.[0]?.Url,
-                        images: p.images ?? p.Images ?? [],
-                        likes: p.Heart_count ?? p.heart_count ?? p.like_count ?? p.Like_count ?? p.likes ?? p.Likes ?? p.likeCount ?? p.LikeCount ?? p.totalLikes ?? p.TotalLikes ?? 0,
-                        comments: p.comment_count ?? p.CommentCount ?? 0,
+                        userAvatar: account.Avatar,
+                        userName: account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng',
+                        postTime: p.CreateAt ?? p.createdAt ?? '',
+                        postImages: p.images ?? p.Images ?? [],
+                        postTitle: p.Title ?? p.title ?? '',
+                        postContent: p.Content ?? p.content ?? '',
                         sport: p.sports ?? p.Sports ?? p.sport ?? p.Sport ?? p.sport_name ?? p.sportName ?? '',
                         topic: p.topic ?? p.Topic ?? p.topicId ?? p.TopicId ?? p.topic_name ?? p.topicName ?? '',
                         location: p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? '',
-                        isLiked: false
+                        likes: p.like_count ?? p.Like_count ?? 0,
+                        comments: p.comment_count ?? p.CommentCount ?? 0,
                       })}
                     />
                     {postRightAccessory ? (
@@ -958,7 +998,7 @@ export default function ProfileScreen() {
           <TouchableWithoutFeedback onPress={() => setIsMenuOpen(false)}>
             <View style={styles.overlayTouchable} />
           </TouchableWithoutFeedback>
-          <View style={[styles.sideMenu, { paddingTop: topInset + 12 }]}>
+          <View style={[styles.sideMenu, { paddingTop: topInset + 20 }]}>
             <View style={styles.sideMenuHeader}>
               <Text style={styles.sideMenuTitle}>Menu</Text>
               <TouchableOpacity onPress={() => setIsMenuOpen(false)}>
@@ -988,21 +1028,12 @@ export default function ProfileScreen() {
       )}
       {isSettingsOpen && (
         <View style={styles.settingsOverlay}>
-          <LinearGradient
-            colors={themePalette.gradient as any}
-            start={{ x: 0, y: 0 }} 
-            end={{ x: 1, y: 1 }}
-            style={[styles.settingsHeader, { 
-              paddingTop: topInset + 10,
-              paddingBottom: 10, 
-              }]}>
+          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.settingsHeader, { paddingTop: topInset + 10 }]}>
             <TouchableOpacity onPress={() => setIsSettingsOpen(false)} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
             <Text style={styles.settingsTitle}>Cài đặt</Text>
-            <View style={{ 
-              width: 32,
-              }} />
+            <View style={{ width: 32 }} />
           </LinearGradient>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <View style={styles.settingsSection}>
@@ -1061,17 +1092,17 @@ export default function ProfileScreen() {
               <Text style={styles.statsHeaderAlt}>Thống kê hoạt động</Text>
               <View style={styles.statsGrid}>
                 <View style={styles.statCell}>
-                  <Text style={styles.statCellNumberAlt}>24</Text>
+                  <Text style={styles.statCellNumberAlt}>{filteredPosts?.length ?? 0}</Text>
                   <Text style={styles.statCellLabelAlt}>Bài đăng</Text>
                 </View>
                 <View style={styles.statDividerAlt} />
                 <View style={styles.statCell}>
-                  <Text style={styles.statCellNumberAlt}>8</Text>
+                  <Text style={styles.statCellNumberAlt}>{bookings?.length ?? 0}</Text>
                   <Text style={styles.statCellLabelAlt}>Lịch đặt</Text>
                 </View>
                 <View style={styles.statDividerAlt} />
                 <View style={styles.statCell}>
-                  <Text style={styles.statCellNumberAlt}>12</Text>
+                  <Text style={styles.statCellNumberAlt}>{userVideos?.length ?? 0}</Text>
                   <Text style={styles.statCellLabelAlt}>Video</Text>
                 </View>
               </View>
@@ -1130,6 +1161,18 @@ export default function ProfileScreen() {
                 onChangeText={setEditFullname}
                 placeholder="Nhập họ và tên"
                 placeholderTextColor="#999"
+                style={styles.textField}
+              />
+            </View>
+
+            <View style={styles.inputBlock}>
+              <Text style={styles.inputLabel}>Số điện thoại</Text>
+              <TextInput
+                value={editPhone}
+                onChangeText={setEditPhone}
+                placeholder="Nhập số điện thoại"
+                placeholderTextColor="#999"
+                keyboardType="phone-pad"
                 style={styles.textField}
               />
             </View>
@@ -1377,6 +1420,16 @@ export default function ProfileScreen() {
         onClose={() => setIsNotificationModalOpen(false)}
       />
 
+      {/* Post detail modal */}
+      {selectedPost && (
+        <PostDetailScreen
+          visible={showPostDetail}
+          onClose={handleClosePostDetail}
+          onCommentsUpdated={handleCommentsUpdated}
+          post={selectedPost}
+        />
+      )}
+
       {/* Video detail modal: show full info/actions like Home profile modal */}
       {videoModalVisible && selectedVideo && (
         <VideoDetailScreen
@@ -1448,15 +1501,6 @@ export default function ProfileScreen() {
           showUserInfo={true}
         />
       )}
-
-      {/* Post Detail Modal */}
-      {showPostDetail && selectedPost && (
-        <PostDetailScreen
-          visible={showPostDetail}
-          onClose={handleClosePostDetail}
-          post={selectedPost}
-        />
-      )}
     </View>
   );
 }
@@ -1471,7 +1515,7 @@ const styles = StyleSheet.create({
   },
   topBar: {
     paddingHorizontal: 20, // ✅ Tăng từ 16 lên 20
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 8 : 8,
+    paddingTop: 16, // ✅ Tăng từ 12 lên 16
     paddingBottom: 16, // ✅ Tăng từ 8 lên 16
     flexDirection: 'row',
     alignItems: 'center',
@@ -1537,11 +1581,6 @@ const styles = StyleSheet.create({
   avatar: {
     width: '100%',
     height: '100%',
-  },
-  defaultAvatar: {
-    backgroundColor: '#f0f0f0',
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   headerInfo: {
     flex: 1,
