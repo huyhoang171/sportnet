@@ -22,6 +22,7 @@ import {
     createComment,
     followUser,
     getCommentsByPostId,
+    getPostLikes,
     likeComment,
     likePost,
     replyToComment,
@@ -68,7 +69,7 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
 }) => {
     const [commentText, setCommentText] = useState('');
     const [isLiked, setIsLiked] = useState(post.isLiked || false);
-    const [likesCount, setLikesCount] = useState(post.likes);
+    const [likesCount, setLikesCount] = useState<number>(Number(post.likes ?? 0));
     const [commentsData, setCommentsData] = useState<CommentResponse[]>([]);
     const [loading, setLoading] = useState(false);
     const [currentUser, setCurrentUser] = useState<any>(null);
@@ -175,7 +176,17 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
         };
 
         checkLikeStatus();
-    }, [currentUser, post.id, post.isLiked]);
+
+    }, [currentUser, post.id]);
+
+    // When post changes (open another post), reset local counters/state
+    useEffect(() => {
+        setLikesCount(Number(post.likes ?? 0));
+        if (typeof post.isLiked === 'boolean') {
+            setIsLiked(post.isLiked);
+        }
+    }, [post.id]);
+
     const getTopicLabel = (topicId: string): string => {
         const topicMap: { [key: string]: string } = {
             'find-friends': 'Tìm bạn',
@@ -306,12 +317,29 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
             console.log('Post like response:', response);
 
             if (response.success) {
-                const newIsLiked = !isLiked;
-                const newLikesCount = isLiked ? likesCount - 1 : likesCount + 1;
+
+                const nowLiked = !isLiked;
+                const newLikesCount = nowLiked ? Number(likesCount || 0) + 1 : Math.max(0, Number(likesCount || 0) - 1);
                 
-                setIsLiked(newIsLiked);
+                setIsLiked(nowLiked);
                 setLikesCount(newLikesCount);
-                
+
+                // Optional: sync exact count from server
+                try {
+                    const likesRes = await getPostLikes(postId);
+                    if (likesRes?.success && Array.isArray(likesRes.data)) {
+                        const serverLikesCount = likesRes.data.length;
+                        setLikesCount(serverLikesCount);
+                        
+                        // Update callback with server count if different
+                        if (onLikesUpdated && serverLikesCount !== newLikesCount) {
+                            onLikesUpdated(post.id, serverLikesCount, nowLiked);
+                        }
+                    }
+                } catch (e) {
+                    // best-effort; keep optimistic value on error
+                }
+
                 console.log(`Post ${isLiked ? 'unliked' : 'liked'} successfully`);
                 
                 // ✅ Call callback to update parent component
@@ -319,9 +347,9 @@ const PostDetailScreen: React.FC<PostDetailScreenProps> = ({
                     console.log(`🔄 [PostDetail] Calling onLikesUpdated callback:`, {
                         postId: post.id,
                         newLikesCount,
-                        newIsLiked
+                        newIsLiked: nowLiked
                     });
-                    onLikesUpdated(post.id, newLikesCount, newIsLiked);
+                    onLikesUpdated(post.id, newLikesCount, nowLiked);
                 } else {
                     console.warn(`⚠️ [PostDetail] onLikesUpdated callback not provided!`);
                 }

@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
     totalLabel: { color: '#333', fontWeight: 'bold' },
     totalPrice: { color: '#6BBE92', fontSize: 18, fontWeight: 'bold' },
     qrContainer: { alignItems: 'center' },
-    qrImage: { width: 200, height: 200, marginBottom: 10 },
+    qrImage: { width: 300, height: 386, marginBottom: 10 },
     downloadButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#E8F5E9', paddingVertical: 8, paddingHorizontal: 15, borderRadius: 20 },
     downloadButtonText: { color: '#6BBE92', fontWeight: '500', marginLeft: 8 },
     uploadBox: { height: 150, borderWidth: 2, borderColor: '#E0E0E0', borderStyle: 'dashed', borderRadius: 12, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9F9F9' },

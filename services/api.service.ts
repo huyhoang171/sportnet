@@ -1974,12 +1974,27 @@ export const getOwnerBookings = async (ownerId: number): Promise<OwnerBookingSum
         b.amount ?? b.Amount ?? b.total ?? b.Total ?? 0
       ),
       // Field name may come nested via field or court.field
-      fieldName: (
-        b.fieldName ?? b.FieldName ??
-        b.field?.name ?? b.Field?.Name ??
-        b.court?.field?.name ?? b.Court?.Field?.Name ??
-        null
-      ) as string | null,
+      fieldName: (() => {
+        const direct = (
+          b.fieldName ?? b.FieldName ??
+          b.field?.name ?? b.Field?.Name ??
+          b.court?.field?.name ?? b.Court?.Field?.Name ??
+          null
+        );
+        if (direct) return String(direct);
+        // Fallback: some APIs return fieldName inside the first slot
+        const s0 = (Array.isArray(b.slots) ? b.slots[0] : (Array.isArray(b.Slots) ? b.Slots[0] : undefined)) as any;
+        if (s0) {
+          const nested = (
+            s0.fieldName ?? s0.FieldName ??
+            s0.field?.name ?? s0.Field?.Name ??
+            s0.court?.field?.name ?? s0.Court?.Field?.Name ??
+            null
+          );
+          return nested ? String(nested) : null;
+        }
+        return null;
+      })() as string | null,
     }));
   } catch (e) {
     console.error('❌ [API] getOwnerBookings error:', e);

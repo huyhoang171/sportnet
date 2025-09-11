@@ -138,9 +138,10 @@ export default function PostCard({
     checkFollowStatusIfNeeded();
   }, []);
 
-  // ✅ Sync likes count from props
+
   useEffect(() => {
-    setLikesCount(likes);
+    setLikesCount(Number(likes) || 0);
+
   }, [likes]);
 
   useEffect(() => {
