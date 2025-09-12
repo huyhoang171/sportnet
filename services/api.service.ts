@@ -5,7 +5,7 @@ import * as FileSystem from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { cacheService } from './cache.service';
 
-export const API_BASE_URL = 'http://172.26.176.114:3000'; // For Android emulator
+export const API_BASE_URL = 'http://172.26.171.121:3000'; // For Android emulator
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // For physical device (replace with your computer's IP)
 
