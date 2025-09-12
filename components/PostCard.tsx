@@ -1,26 +1,26 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
-    Alert,
-    Dimensions,
-    Image,
-    Modal,
-    Platform,
-    Pressable,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+  Alert,
+  Dimensions,
+  Image,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
 import { styles } from '../app/styles/PostCardStyles';
 import {
-    checkFollowStatus,
-    checkUserLikedPost,
-    followUser,
-    getCommentsByPostId,
-    likePost,
-    unfollowUser,
-    unlikePost
+  checkFollowStatus,
+  checkUserLikedPost,
+  followUser,
+  getCommentsByPostId,
+  likePost,
+  unfollowUser,
+  unlikePost
 } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
 import ImageViewer from './ImageViewer';
@@ -66,6 +66,7 @@ interface PostCardProps {
   onFollow?: (userId: number) => void; // Added for follow functionality
   onUserPress?: (userId: number, userInfo: any) => void; // Added for user profile navigation
   onBlockUser?: (userId: number, userName: string) => void; // Added for block functionality
+  hideMenu?: boolean; // Hide the three-dots menu (e.g., profile feed overlay delete button)
 }
 
 export default function PostCard({
@@ -99,6 +100,7 @@ export default function PostCard({
   onFollow, // Added to props
   onUserPress, // Added for user profile navigation
   onBlockUser, // Added for block functionality
+  hideMenu = false,
 }: PostCardProps) {
   const [imageViewerVisible, setImageViewerVisible] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -664,8 +666,8 @@ export default function PostCard({
                 </Text>
               </TouchableOpacity>
             )}
-            {/* Chỉ hiển thị menu 3 chấm nếu không phải chính chủ */}
-            {currentUserId !== userId && (
+            {/* Chỉ hiển thị menu 3 chấm nếu không phải chính chủ và không bị ẩn bởi props */}
+            {!hideMenu && currentUserId !== userId && (
               <TouchableOpacity style={modernStyles.menuButton} onPress={handleOpenMore}>
                 <Ionicons name="ellipsis-horizontal" size={20} color="#666" />
               </TouchableOpacity>

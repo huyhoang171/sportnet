@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Asset } from 'expo-asset';
 import * as FileSystem from 'expo-file-system';
 import { Image } from 'expo-image'; // ✅ Sử dụng expo-image cho hiệu suất tốt hơn
 import * as ImagePicker from 'expo-image-picker';
@@ -16,7 +17,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { createPost, uploadPostImages, uploadSampleImagesToPost } from '../services/api.service';
+import { createPost, uploadPostImages } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
 import { OptimizedImage, optimizeImageForMultipleUse } from '../utils/imageOptimizer'; // ✅ Import image optimizer
 
@@ -411,7 +412,6 @@ export default function CreateTextPostScreen({
       
       // Phân tách ảnh từ thiết bị và ảnh mẫu
       const deviceImageUris: string[] = [];
-      const sampleImagePaths: string[] = [];
       
       for (const imageId of selectedImages) {
         const deviceImage = deviceImages.find(img => img.id === imageId);
@@ -439,30 +439,26 @@ export default function CreateTextPostScreen({
         } else {
           const sampleImage = sampleImages.find(img => img.id === imageId);
           if (sampleImage) {
-            // ✅ THAY ĐỔI: Lưu đường dẫn assets để upload lên server
-            sampleImagePaths.push(`assets/images/${sampleImage.path}`);
+            // ✅ Chuyển ảnh mẫu thành file:// URI để upload bằng multipart giống ảnh thiết bị
+            try {
+              const asset = Asset.fromModule(sampleImage.source);
+              await asset.downloadAsync();
+              const localUri = asset.localUri || asset.uri;
+              const finalUri = await ensureFileUri(localUri);
+              deviceImageUris.push(finalUri);
+              console.log('Queued sample image for upload (as file):', finalUri, 'from', sampleImage.path);
+            } catch (err) {
+              console.warn('Failed to load sample asset for upload:', sampleImage.path, err);
+            }
           }
         }
       }
       
       // ✅ Upload song song thay vì tuần tự
-      const uploadPromises = [];
-      
-      // Upload ảnh từ thiết bị (multipart/form-data để tránh payload JSON lớn)
       if (deviceImageUris.length > 0) {
-        console.log('Uploading device images (multipart) in background:', deviceImageUris);
-        uploadPromises.push(uploadPostImages(postId, deviceImageUris));
-      }
-      
-      // ✅ THAY ĐỔI: Upload ảnh mẫu lên server thay vì chỉ lưu đường dẫn
-      if (sampleImagePaths.length > 0) {
-        console.log('Uploading sample images to server in background:', sampleImagePaths);
-        uploadPromises.push(uploadSampleImagesToPost(postId, sampleImagePaths));
-      }
-      
-      // Đợi tất cả upload hoàn thành
-      if (uploadPromises.length > 0) {
-        await Promise.all(uploadPromises);
+        // Upload tất cả ảnh (thiết bị + mẫu đã chuyển thành file) qua multipart
+        console.log('Uploading images (multipart) in background:', deviceImageUris);
+        await uploadPostImages(postId, deviceImageUris);
         console.log('Background image upload completed successfully');
       }
     } catch (error) {

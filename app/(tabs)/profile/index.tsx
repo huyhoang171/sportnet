@@ -5,7 +5,7 @@ import PostCard from '@/components/PostCard';
 import PostDetailScreen from '@/components/PostDetailScreen';
 import VideoDetailScreen from '@/components/VideoDetailScreen';
 import { useAppTheme } from '@/contexts/AppThemeContext';
-import { checkUserLikedPost, getBookingsByUser, getnumberfollow, getPostsByUserId, likePost, unlikePost, updateFullname, updatePassword, updatePhone, updateStory, uploadAvatar } from '@/services/api.service';
+import { checkUserLikedPost, getBookingsByUser, getnumberfollow, getPostsByUserId, updateFullname, updatePassword, updatePhone, updateStory, uploadAvatar } from '@/services/api.service';
 import { cacheService, UserSettings } from '@/services/cache.service';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -963,6 +963,7 @@ export default function ProfileScreen() {
                       location={
                         p.address ?? p.Address ?? p.location ?? p.Location ?? p.venueAddress ?? p.place ?? ''
                       }
+                      hideMenu={true}
                       likes={Number((
                         Array.isArray(p.likes) ? p.likes.length :
                           Array.isArray(p.Likes) ? p.Likes.length :
