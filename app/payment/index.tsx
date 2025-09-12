@@ -20,7 +20,6 @@ export default function PaymentScreen() {
     const viewShotRef = useRef<ViewShot>(null);
     const [phone, setPhone] = useState<string | null>(null);
     const [paymentProof, setPaymentProof] = useState<string | null>(null);
-    const [status, requestPermission] = MediaLibrary.usePermissions();
     const [qrUrl, setQrUrl] = useState<string | null>(null);
     const [vietqr, setVietqr] = useState<{ imageUrl: string; quickLink: string } | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false); // 2. THÊM STATE LOADING
@@ -106,15 +105,14 @@ export default function PaymentScreen() {
 
     // Hàm lưu mã QR vào thư viện
     const saveQrCode = async () => {
-        if (status?.status !== 'granted') {
-            const { status: newStatus } = await requestPermission();
-            if (newStatus !== 'granted') {
+        try {
+            // Xin quyền truy cập MediaLibrary khi cần
+            const { status } = await MediaLibrary.requestPermissionsAsync();
+            if (status !== 'granted') {
                 Alert.alert('Quyền truy cập bị từ chối', 'Vui lòng cấp quyền truy cập thư viện ảnh để lưu mã QR.');
                 return;
             }
-        }
 
-        try {
             if (viewShotRef.current && typeof viewShotRef.current.capture === 'function') {
                 const uri = await viewShotRef.current.capture();
                 const asset = await MediaLibrary.createAssetAsync(uri);
