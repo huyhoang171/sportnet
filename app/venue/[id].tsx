@@ -27,7 +27,7 @@ import {
   CreateReviewData
 } from '@/services/api.service';
 import { API_BASE_URL } from '../../services/api.service';
-
+import { getOwnerPhoneByFieldId } from '../../services/api';
 
 
 // --- PHẦN 1: KHÔI PHỤC DỮ LIỆU MẪU CHO CÁC TAB ---
@@ -220,7 +220,7 @@ type CourtItem = {
   weekendPrice: number;
 };
 
-const InfoTab = ({ venue }: { venue: VenueParams }) => {
+const InfoTab = ({ venue, ownerPhone }: { venue: VenueParams; ownerPhone: string | null }) => {
   const [showPriceTable, setShowPriceTable] = useState(false);
 
   const formatPrice = (price: string) => `${(parseInt(price) / 1000).toFixed(0)}.000đ`;
@@ -233,7 +233,13 @@ const InfoTab = ({ venue }: { venue: VenueParams }) => {
     >
       <View style={styles.infoSection}><Icon name="location-outline" size={24} color="#6BBE92" /><View style={styles.infoTextContainer}><Text style={styles.infoLabel}>Địa chỉ</Text><Text style={styles.infoText}>{venue.address}</Text></View></View>
       <View style={styles.infoSection}><Icon name="time-outline" size={24} color="#6BBE92" /><View style={styles.infoTextContainer}><Text style={styles.infoLabel}>Giờ hoạt động</Text><Text style={styles.infoText}>{venue.open} (Hàng ngày)</Text></View></View>
-      <View style={styles.infoSection}><Icon name="call-outline" size={24} color="#6BBE92" /><View style={styles.infoTextContainer}><Text style={styles.infoLabel}>Liên hệ</Text><Text style={styles.infoText}>{venue.phone}</Text></View></View>
+     <View style={styles.infoSection}>
+        <Icon name="call-outline" size={24} color="#6BBE92" />
+        <View style={styles.infoTextContainer}>
+          <Text style={styles.infoLabel}>Liên hệ (Chủ sân)</Text>
+          <Text style={styles.infoText}>{ownerPhone || 'Không có'}</Text>
+        </View>
+      </View>
 
       <TouchableOpacity style={styles.priceButton} onPress={() => setShowPriceTable(!showPriceTable)}>
         <Text style={styles.priceButtonText}>{showPriceTable ? 'Ẩn bảng giá' : 'Xem bảng giá'}</Text>
@@ -510,7 +516,7 @@ const Tab = createMaterialTopTabNavigator();
 export default function VenueDetailScreen() {
   const venueParams = useLocalSearchParams<VenueParams>();
   const router = useRouter();
-
+   const [ownerPhone, setOwnerPhone] = useState<string | null>('Đang tải...');
   // Review states
   const [reviews, setReviews] = useState<SportFieldReviewData[]>([]);
   const [averageRating, setAverageRating] = useState(0);
@@ -610,7 +616,6 @@ export default function VenueDetailScreen() {
       const result = await createSportFieldReview(reviewData);
       
       if (result.success) {
-        Alert.alert('Thành công', 'Đánh giá của bạn đã được gửi!');
         setShowWriteReview(false);
         setCanWriteReview(false);
         // Reload review data
@@ -625,6 +630,17 @@ export default function VenueDetailScreen() {
       setSubmittingReview(false);
     }
   };
+  useEffect(() => {
+    // Định nghĩa một hàm async bên trong để gọi API
+    const fetchOwnerPhone = async () => {
+      if (venueParams.id) {
+        const phone = await getOwnerPhoneByFieldId(Number(venueParams.id));
+        setOwnerPhone(phone); // Cập nhật state với SĐT lấy được
+      }
+    };
+
+    fetchOwnerPhone(); // Gọi hàm
+  }, [venueParams.id]);
 
   if (!venueParams || !venueParams.id) {
     return <SafeAreaView style={styles.loadingContainer}><ActivityIndicator color="#6BBE92" /></SafeAreaView>;
@@ -691,7 +707,10 @@ export default function VenueDetailScreen() {
               tabBarLabelStyle: { fontSize: 14, fontWeight: 'bold', textTransform: 'none' },
               tabBarStyle: { backgroundColor: '#FFF' },
             }}
-          ><Tab.Screen name="Thông tin" children={() => <InfoTab venue={venueParams} />} />
+          ><Tab.Screen 
+              name="Thông tin" 
+              children={() => <InfoTab venue={venueParams} ownerPhone={ownerPhone} />} 
+            />
             <Tab.Screen name="Sơ đồ" children={() => <LayoutTab courts={courts} />} />
             <Tab.Screen name="Ảnh" component={PhotosTab} />
             <Tab.Screen name="Đánh giá" children={() => (

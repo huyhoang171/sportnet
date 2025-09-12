@@ -70,7 +70,7 @@ export default function OwnerBookingsScreen() {
     try {
       const d = new Date(input);
       if (!isNaN(d.getTime())) return getDateKey(d);
-    } catch {}
+    } catch { }
     // Fallback: try split by space
     const parts = String(input).split(/[T ]/);
     const datePart = parts[0];
@@ -94,17 +94,17 @@ export default function OwnerBookingsScreen() {
   const filteredList = useMemo(() => {
     const norm = (s?: string | null) => String(s ?? '').trim().toLowerCase();
     const selected = norm(filterFieldName);
-  return list.filter(item => {
+    return list.filter(item => {
       const itemName = norm(item.fieldName);
       const byField = filterFieldName ? (itemName === selected || itemName.includes(selected)) : true;
       const byDay = (() => {
-    const key = normalizeDateKey(item.date);
-    if (filterDayKey === 'all') return true;
-    if (!key) return false;
-    if (filterDayKey === 'today') return key === todayKey;
-    if (filterDayKey === 'tomorrow') return key === tomorrowKey;
-    if (filterDayKey === 'custom') return !!customKey && key === customKey;
-    return true;
+        const key = normalizeDateKey(item.date);
+        if (filterDayKey === 'all') return true;
+        if (!key) return false;
+        if (filterDayKey === 'today') return key === todayKey;
+        if (filterDayKey === 'tomorrow') return key === tomorrowKey;
+        if (filterDayKey === 'custom') return !!customKey && key === customKey;
+        return true;
       })();
       return byField && byDay;
     });
@@ -112,7 +112,14 @@ export default function OwnerBookingsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
-      <LinearGradient colors={["#6bbe92", "#7ed08f"]} style={{ paddingTop: topInset, paddingBottom: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' }}>
+      <LinearGradient colors={["#6bbe92", "#7ed08f"]}
+        style={{
+          paddingTop: Platform.OS === 'android' ? topInset + 8 : 28,
+          paddingBottom: Platform.OS === 'android' ? 16 : 16,
+          paddingHorizontal: 12,
+          flexDirection: 'row',
+          alignItems: 'center'
+        }}>
         <TouchableOpacity
           onPress={() => {
             router.replace({ pathname: '/owner' as any });
@@ -143,9 +150,9 @@ export default function OwnerBookingsScreen() {
           <Ionicons name="funnel-outline" size={14} color="#2ca06f" />
           <Text style={styles.filterChipText}>{
             filterDayKey === 'today' ? 'Hôm nay' :
-            filterDayKey === 'tomorrow' ? 'Ngày mai' :
-            filterDayKey === 'custom' && customDate ? `${pad2(customDate.getDate())}/${pad2(customDate.getMonth()+1)}/${customDate.getFullYear()}` :
-            'Tất cả ngày'
+              filterDayKey === 'tomorrow' ? 'Ngày mai' :
+                filterDayKey === 'custom' && customDate ? `${pad2(customDate.getDate())}/${pad2(customDate.getMonth() + 1)}/${customDate.getFullYear()}` :
+                  'Tất cả ngày'
           }</Text>
           <Ionicons name="chevron-down" size={14} color="#2ca06f" />
         </TouchableOpacity>
@@ -175,14 +182,16 @@ export default function OwnerBookingsScreen() {
                   <Ionicons name="time-outline" size={14} color="#2ca06f" style={{ marginLeft: 8 }} />
                   <Text style={styles.metaText}>{timeText}</Text>
                 </View>
-                
+
                 <Text style={[styles.sub, { marginTop: 6 }]}>Tổng tiền: {new Intl.NumberFormat('vi-VN').format(item.totalPrice)}₫</Text>
               </View>
-              {(() => { const m = resolveStatus(item.status); return (
-                <View style={[styles.pill, { backgroundColor: m.bg }]}>
-                  <Text style={[styles.pillText, { color: m.color }]}>{m.label}</Text>
-                </View>
-              ); })()}
+              {(() => {
+                const m = resolveStatus(item.status); return (
+                  <View style={[styles.pill, { backgroundColor: m.bg }]}>
+                    <Text style={[styles.pillText, { color: m.color }]}>{m.label}</Text>
+                  </View>
+                );
+              })()}
             </TouchableOpacity>
           );
         }}
@@ -197,7 +206,7 @@ export default function OwnerBookingsScreen() {
       {/* Field picker modal */}
       {fieldModalVisible && (
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { maxHeight: 420 }] }>
+          <View style={[styles.modalCard, { maxHeight: 420 }]}>
             <Text style={styles.modalTitle}>Chọn sân</Text>
             <TouchableOpacity style={styles.modalRow} onPress={() => { setFilterFieldName(null); setFieldModalVisible(false); }}>
               <Ionicons name="checkmark-circle" size={16} color="#2ca06f" />
@@ -338,7 +347,7 @@ function formatDateTimeReadable(input?: string): { dateText: string; timeText: s
       const timeText = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
       return { dateText, timeText };
     }
-  } catch {}
+  } catch { }
   // Fallback: try split by space "YYYY-MM-DD HH:mm" or "DD/MM/YYYY HH:mm"
   const parts = String(input).split(/[T ]/);
   const dateText = parts[0] || input;

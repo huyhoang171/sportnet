@@ -15,7 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { createPost, uploadPostImagesBase64, uploadSampleImagesToPost } from '../services/api.service';
+import { createPost, uploadPostImages, uploadSampleImagesToPost } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
 import { OptimizedImage, optimizeImageForMultipleUse } from '../utils/imageOptimizer'; // ✅ Import image optimizer
 
@@ -106,7 +106,8 @@ export default function CreateTextPostScreen({
   onPublish 
 }: CreateTextPostScreenProps) {
   // ✅ Constants cho tối ưu hóa
-  const MAX_IMAGES = 5; // Giới hạn số ảnh
+  const MAX_IMAGES = 10; // ✅ Tăng giới hạn từ 5 lên 10
+  const MAX_DEVICE_IMAGES = 5; // ✅ Giới hạn riêng cho device images
   const THUMBNAIL_WIDTH = 500; // Chiều rộng thumbnail
   const THUMBNAIL_QUALITY = 0.7; // Chất lượng thumbnail
   const PREVIEW_QUALITY = 0.3; // Chất lượng preview
@@ -276,9 +277,9 @@ export default function CreateTextPostScreen({
 
   // ✅ 2. Function chọn ảnh với resize và nén tự động
   const pickImageFromDevice = useCallback(async () => {
-    // Kiểm tra giới hạn số ảnh trước khi chọn
-    if (deviceImages.length >= MAX_IMAGES) {
-      Alert.alert('Giới hạn ảnh', `Bạn chỉ có thể chọn tối đa ${MAX_IMAGES} ảnh`);
+    // ✅ Kiểm tra giới hạn device images riêng biệt
+    if (deviceImages.length >= MAX_DEVICE_IMAGES) {
+      Alert.alert('Giới hạn ảnh', `Bạn chỉ có thể chọn tối đa ${MAX_DEVICE_IMAGES} ảnh từ thiết bị`);
       return;
     }
 
@@ -288,7 +289,7 @@ export default function CreateTextPostScreen({
     setIsProcessingImages(true); // ✅ Hiển thị loading state
 
     try {
-      const remainingSlots = MAX_IMAGES - deviceImages.length;
+      const remainingSlots = MAX_DEVICE_IMAGES - deviceImages.length;
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: 'images', // ✅ Sử dụng lowercase string
         allowsMultipleSelection: true,
@@ -390,7 +391,7 @@ export default function CreateTextPostScreen({
   // ✅ Hàm upload ảnh trong background để không block UI
   const uploadImagesInBackground = async (postId: number) => {
     try {
-      console.log('Starting background image upload for post:', postId);
+      console.log('🚀 Starting background image upload for post:', postId);
       
       // Phân tách ảnh từ thiết bị và ảnh mẫu
       const deviceImageUris: string[] = [];
@@ -402,14 +403,21 @@ export default function CreateTextPostScreen({
           // ✅ SỬ DỤNG ẢNH ĐÃ NÉN từ optimized object
           const optimizedUri = deviceImage.optimized?.upload || deviceImage.uri;
           deviceImageUris.push(optimizedUri);
-          console.log(`Using optimized image: ${deviceImage.optimized?.fileSizeKB || 'unknown'}KB`);
+          console.log(`📷 Using optimized device image: ${deviceImage.optimized?.fileSizeKB || 'unknown'}KB`);
         } else {
           const sampleImage = sampleImages.find(img => img.id === imageId);
           if (sampleImage) {
-            // ✅ THAY ĐỔI: Lưu đường dẫn assets để upload lên server
-            sampleImagePaths.push(`assets/images/${sampleImage.path}`);
+            // ✅ SỬA: Sử dụng đường dẫn assets đúng cho server
+            sampleImagePaths.push(sampleImage.path);
+            console.log(`🖼️ Adding sample image: ${sampleImage.path}`);
           }
         }
+      });
+      
+      console.log('📊 Upload summary:', {
+        deviceImages: deviceImageUris.length,
+        sampleImages: sampleImagePaths.length,
+        totalSelected: selectedImages.length
       });
       
       // ✅ Upload song song thay vì tuần tự
@@ -417,23 +425,41 @@ export default function CreateTextPostScreen({
       
       // Upload ảnh từ thiết bị (đã được nén)
       if (deviceImageUris.length > 0) {
-        console.log('Uploading compressed device images in background:', deviceImageUris);
-        uploadPromises.push(uploadPostImagesBase64(postId, deviceImageUris));
+        console.log('📤 Uploading device images:', deviceImageUris.length);
+        uploadPromises.push(
+          uploadPostImages(postId, deviceImageUris).then(result => {
+            console.log('✅ Device images upload completed:', result);
+            return result;
+          }).catch(error => {
+            console.error('❌ Device images upload failed:', error);
+            throw error;
+          })
+        );
       }
       
-      // ✅ THAY ĐỔI: Upload ảnh mẫu lên server thay vì chỉ lưu đường dẫn
+      // ✅ Upload ảnh mẫu lên server
       if (sampleImagePaths.length > 0) {
-        console.log('Uploading sample images to server in background:', sampleImagePaths);
-        uploadPromises.push(uploadSampleImagesToPost(postId, sampleImagePaths));
+        console.log('📤 Uploading sample images:', sampleImagePaths.length);
+        uploadPromises.push(
+          uploadSampleImagesToPost(postId, sampleImagePaths).then(result => {
+            console.log('✅ Sample images upload completed:', result);
+            return result;
+          }).catch(error => {
+            console.error('❌ Sample images upload failed:', error);
+            throw error;
+          })
+        );
       }
       
       // Đợi tất cả upload hoàn thành
       if (uploadPromises.length > 0) {
-        await Promise.all(uploadPromises);
-        console.log('Background image upload completed successfully');
+        const results = await Promise.all(uploadPromises);
+        console.log('🎉 All background image uploads completed successfully:', results);
+      } else {
+        console.log('ℹ️ No images to upload');
       }
     } catch (error) {
-      console.warn('Background image upload failed:', error);
+      console.error('💥 Background image upload failed:', error);
       // Không hiển thị error cho user vì đã đăng bài thành công
     }
   };
