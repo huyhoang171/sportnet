@@ -29,6 +29,7 @@ import SharePostModal from './SharePostModal';
 // Add this import or define API_BASE_URL here
 import { API_BASE_URL } from '../services/api.service'; // Adjust path if needed
 import { blockUser } from '../services/apivideo';
+import { get } from 'react-native/Libraries/TurboModule/TurboModuleRegistry';
 // If not exported from api.service, you can define it directly:
 // const API_BASE_URL = 'https://your-api-base-url.com';
 
@@ -130,6 +131,16 @@ export default function PostCard({
 
       return total + count;
     }, 0);
+  };
+  const topicOptions = [
+    { id: 'find-friends', label: 'Tìm bạn', icon: 'people-outline' },
+    { id: 'tournament', label: 'Giải đấu', icon: 'trophy-outline' },
+    { id: 'recruitment', label: 'Tuyển thành viên', icon: 'person-add-outline' }
+  ];
+
+  const getTopicIcon = (topicId: string) => {
+    const topic = topicOptions.find(t => t.id === topicId);
+    return topic ? topic.icon : 'help-outline';
   };
 
   useEffect(() => {
@@ -682,7 +693,7 @@ export default function PostCard({
           </View>
 
           <View style={[styles.tag, styles.topicTag]}>
-            <Ionicons name="people-outline" size={14} color="#2196F3" />
+            <Ionicons name={getTopicIcon(topic) as any} size={14} color="#2196F3" />
             <Text style={[styles.tagText, styles.topicTagText]}>{getTopicLabel(topic)}</Text>
           </View>
 

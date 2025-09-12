@@ -15,6 +15,8 @@ import * as VideoThumbnails from 'expo-video-thumbnails';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Platform, RefreshControl, SafeAreaView, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import * as apivideo from '../../../services/apivideo';
+import { SafeAreaFrameContext } from 'react-native-safe-area-context';
+import { set } from 'date-fns';
 
 export default function ProfileScreen() {
   // Add safe-area spacing to avoid top content being hidden under system status bar
@@ -801,9 +803,9 @@ export default function ProfileScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#101214' : '#f4f7f5' }]}>
       <LinearGradient
         colors={['#ffffff', '#ffffff']}
-        style={{ 
-          height: Platform.OS === 'android' ? 0 : 20, 
-          justifyContent: "center" 
+        style={{
+          height: Platform.OS === 'android' ? 0 : 20,
+          justifyContent: "center"
         }}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
@@ -839,7 +841,7 @@ export default function ProfileScreen() {
             marginRight: 12,
             overflow: 'hidden',
           }}>
-            <Image 
+            <Image
               source={require('../../../assets/images/logo2.jpg')}
               style={{
                 width: 40,
@@ -1233,8 +1235,8 @@ export default function ProfileScreen() {
         </View>
       )}
       {isSettingsOpen && (
-        <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        <SafeAreaView style={styles.settingsOverlay}>
+          {/* <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
             style={[styles.settingsHeader, {
               paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
               paddingBottom: Platform.OS === 'android' ? 10 : 14,
@@ -1244,11 +1246,55 @@ export default function ProfileScreen() {
             </TouchableOpacity>
             <Text style={styles.settingsTitle}>Cài đặt</Text>
             <View style={{ width: 32 }} />
+          </LinearGradient> */}
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            style={{
+              height: Platform.OS === 'android' ? 0 : 20,
+              justifyContent: "center"
+            }}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
           </LinearGradient>
+
+          {/* Header */}
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{
+              paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+              paddingHorizontal: 16,
+              paddingVertical: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: '#e5e5e5',
+            }}
+          >
+            <TouchableOpacity onPress={() => setIsSettingsOpen(false)} style={styles.settingsBackBtn}>
+              <Ionicons name="arrow-back" size={20} color="#fff" />
+            </TouchableOpacity>
+
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.settingsTitle, {
+                textAlign: 'center',
+                marginLeft: 0, // Bỏ marginLeft cũ
+              }]}>
+                Cài đặt
+              </Text>
+            </View>
+
+            {/* Placeholder để cân bằng - giữ nguyên */}
+            <View style={{ width: 32 }} />
+          </LinearGradient>
+
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <View style={styles.settingsSection}>
               <Text style={styles.sectionTitle}>Cài đặt tài khoản</Text>
-              <Text style={styles.sectionSub}>jthông tin cá nhân và bảo mật</Text>
+              <Text style={styles.sectionSub}>Thông tin cá nhân và bảo mật</Text>
             </View>
             {[
               { icon: 'person-circle-outline', color: '#20b584', bg: 'rgba(32,181,132,0.12)', title: 'Cập nhật thông tin', sub: 'Chỉnh sửa thông tin cá nhân, ảnh đại diện', onPress: openEditProfile },
@@ -1334,13 +1380,13 @@ export default function ProfileScreen() {
               </TouchableOpacity>
             </View>
           </ScrollView>
-        </View>
+        </SafeAreaView>
       )}
 
       {/* Edit Profile overlay */}
       {isEditProfileOpen && (
-        <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        <SafeAreaView style={styles.settingsOverlay}>
+          {/* <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
             style={[styles.settingsHeader, {
               paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
               paddingBottom: Platform.OS === 'android' ? 10 : 14,
@@ -1352,6 +1398,55 @@ export default function ProfileScreen() {
             <TouchableOpacity onPress={saveEditProfile} style={styles.saveBtn}>
               <Text style={styles.saveBtnText}>Lưu</Text>
             </TouchableOpacity>
+          </LinearGradient> */}
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            style={{
+              height: Platform.OS === 'android' ? 0 : 20,
+              justifyContent: "center"
+            }}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+          </LinearGradient>
+
+          {/* Header */}
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{
+              paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+              paddingHorizontal: 16,
+              paddingVertical: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: '#e5e5e5',
+            }}
+          >
+            <TouchableOpacity onPress={() => {
+              setIsEditProfileOpen(false);
+              setIsSettingsOpen(true);
+            }} style={styles.settingsBackBtn}>
+              <Ionicons name="arrow-back" size={20} color="#fff" />
+            </TouchableOpacity>
+
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.settingsTitle, {
+                textAlign: 'center',
+                marginLeft: 0, // Bỏ marginLeft cũ
+              }]}>
+                Cập nhật thông tin
+              </Text>
+            </View>
+            <TouchableOpacity onPress={saveEditProfile} style={styles.saveBtn}>
+              <Text style={styles.saveBtnText}>Lưu</Text>
+            </TouchableOpacity>
+
+            {/* Placeholder để cân bằng - giữ nguyên */}
+            <View style={{ width: 32 }} />
           </LinearGradient>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <View style={styles.editAvatarRow}>
@@ -1404,24 +1499,60 @@ export default function ProfileScreen() {
               />
             </View>
           </ScrollView>
-        </View>
+        </SafeAreaView>
       )}
 
       {/* Change Password overlay */}
       {isChangePasswordOpen && (
-        <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={[styles.settingsHeader, {
-              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
-              paddingBottom: Platform.OS === 'android' ? 10 : 14,
-            }]}>
-            <TouchableOpacity onPress={() => setIsChangePasswordOpen(false)} style={styles.settingsBackBtn}>
+        <SafeAreaView style={styles.settingsOverlay}>
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            style={{
+              height: Platform.OS === 'android' ? 0 : 20,
+              justifyContent: "center"
+            }}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+          </LinearGradient>
+
+          {/* Header */}
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{
+              paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+              paddingHorizontal: 16,
+              paddingVertical: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: '#e5e5e5',
+            }}
+          >
+            <TouchableOpacity onPress={() => {
+              setIsChangePasswordOpen(false);
+              setIsSettingsOpen(true);
+            }} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
-            <Text style={styles.settingsTitle}>Đổi mật khẩu</Text>
+
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.settingsTitle, {
+                textAlign: 'center',
+                marginLeft: 0, // Bỏ marginLeft cũ
+              }]}>
+                Đổi mật khẩu
+              </Text>
+            </View>
             <TouchableOpacity onPress={saveChangePassword} style={styles.saveBtn}>
               <Text style={styles.saveBtnText}>Lưu</Text>
             </TouchableOpacity>
+
+            {/* Placeholder để cân bằng - giữ nguyên */}
+            <View style={{ width: 32 }} />
           </LinearGradient>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <View style={styles.inputBlock}>
@@ -1458,24 +1589,60 @@ export default function ProfileScreen() {
               />
             </View>
           </ScrollView>
-        </View>
+        </SafeAreaView>
       )}
 
       {/* Privacy overlay */}
       {isPrivacyOpen && (
-        <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={[styles.settingsHeader, {
-              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
-              paddingBottom: Platform.OS === 'android' ? 10 : 14,
-            }]}>
-            <TouchableOpacity onPress={() => setIsPrivacyOpen(false)} style={styles.settingsBackBtn}>
+        <SafeAreaView style={styles.settingsOverlay}>
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            style={{
+              height: Platform.OS === 'android' ? 0 : 20,
+              justifyContent: "center"
+            }}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+          </LinearGradient>
+
+          {/* Header */}
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{
+              paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+              paddingHorizontal: 16,
+              paddingVertical: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: '#e5e5e5',
+            }}
+          >
+            <TouchableOpacity onPress={() => {
+              setIsPrivacyOpen(false);
+              setIsSettingsOpen(true);
+            }} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
-            <Text style={styles.settingsTitle}>Quyền riêng tư</Text>
+
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.settingsTitle, {
+                textAlign: 'center',
+                marginLeft: 0, // Bỏ marginLeft cũ
+              }]}>
+                Quyền riêng tư
+              </Text>
+            </View>
             <TouchableOpacity onPress={() => setIsPrivacyOpen(false)} style={styles.saveBtn}>
-              <Text style={styles.saveBtnText}>Xong</Text>
+              <Text style={styles.saveBtnText}>Lưu</Text>
             </TouchableOpacity>
+
+            {/* Placeholder để cân bằng - giữ nguyên */}
+            <View style={{ width: 32 }} />
           </LinearGradient>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <View style={styles.settingsSection}>
@@ -1515,24 +1682,60 @@ export default function ProfileScreen() {
               <Switch value={showActivity} onValueChange={(value) => updatePrivacySetting('showActivity', value)} trackColor={{ true: themePalette.hex }} />
             </View>
           </ScrollView>
-        </View>
+        </SafeAreaView>
       )}
 
       {/* Notifications overlay */}
       {isNotificationsOpen && (
-        <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={[styles.settingsHeader, {
-              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
-              paddingBottom: Platform.OS === 'android' ? 10 : 14,
-            }]}>
-            <TouchableOpacity onPress={() => setIsNotificationsOpen(false)} style={styles.settingsBackBtn}>
+        <SafeAreaView style={styles.settingsOverlay}>
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            style={{
+              height: Platform.OS === 'android' ? 0 : 20,
+              justifyContent: "center"
+            }}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+          </LinearGradient>
+
+          {/* Header */}
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{
+              paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+              paddingHorizontal: 16,
+              paddingVertical: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: '#e5e5e5',
+            }}
+          >
+            <TouchableOpacity onPress={() => {
+              setIsNotificationsOpen(false);
+              setIsSettingsOpen(true);
+            }} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
-            <Text style={styles.settingsTitle}>Thông báo</Text>
+
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.settingsTitle, {
+                textAlign: 'center',
+                marginLeft: 0, // Bỏ marginLeft cũ
+              }]}>
+                Thông báo
+              </Text>
+            </View>
             <TouchableOpacity onPress={() => setIsNotificationsOpen(false)} style={styles.saveBtn}>
               <Text style={styles.saveBtnText}>Xong</Text>
             </TouchableOpacity>
+
+            {/* Placeholder để cân bằng - giữ nguyên */}
+            <View style={{ width: 32 }} />
           </LinearGradient>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <View style={styles.privacyRow}>
@@ -1557,24 +1760,60 @@ export default function ProfileScreen() {
               <Switch value={notifSound} onValueChange={(value) => updateNotificationSetting('sound', value)} trackColor={{ true: themePalette.hex }} />
             </View>
           </ScrollView>
-        </View>
+        </SafeAreaView>
       )}
 
       {/* Appearance overlay */}
       {isAppearanceOpen && (
-        <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={[styles.settingsHeader, {
-              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
-              paddingBottom: Platform.OS === 'android' ? 10 : 14,
-            }]}>
-            <TouchableOpacity onPress={() => setIsAppearanceOpen(false)} style={styles.settingsBackBtn}>
+        <SafeAreaView style={styles.settingsOverlay}>
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            style={{
+              height: Platform.OS === 'android' ? 0 : 20,
+              justifyContent: "center"
+            }}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+          </LinearGradient>
+
+          {/* Header */}
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{
+              paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+              paddingHorizontal: 16,
+              paddingVertical: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: '#e5e5e5',
+            }}
+          >
+            <TouchableOpacity onPress={() => {
+              setIsAppearanceOpen(false);
+              setIsSettingsOpen(true);
+            }} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
-            <Text style={styles.settingsTitle}>Giao diện</Text>
+
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.settingsTitle, {
+                textAlign: 'center',
+                marginLeft: 0, // Bỏ marginLeft cũ
+              }]}>
+                Giao diện
+              </Text>
+            </View>
             <TouchableOpacity onPress={() => setIsAppearanceOpen(false)} style={styles.saveBtn}>
               <Text style={styles.saveBtnText}>Xong</Text>
             </TouchableOpacity>
+
+            {/* Placeholder để cân bằng - giữ nguyên */}
+            <View style={{ width: 32 }} />
           </LinearGradient>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <Text style={styles.sectionTitle}>Chủ đề</Text>
@@ -1603,24 +1842,60 @@ export default function ProfileScreen() {
               ))}
             </View>
           </ScrollView>
-        </View>
+        </SafeAreaView>
       )}
 
       {/* Language & Display overlay */}
       {isLanguageOpen && (
-        <View style={styles.settingsOverlay}>
-          <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={[styles.settingsHeader, {
-              paddingTop: Platform.OS === 'android' ? topInset + 12 : 26,
-              paddingBottom: Platform.OS === 'android' ? 10 : 14,
-            }]}>
-            <TouchableOpacity onPress={() => setIsLanguageOpen(false)} style={styles.settingsBackBtn}>
+        <SafeAreaView style={styles.settingsOverlay}>
+           <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            style={{
+              height: Platform.OS === 'android' ? 0 : 20,
+              justifyContent: "center"
+            }}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+          </LinearGradient>
+
+          {/* Header */}
+          <LinearGradient
+            colors={['#6bbe92', '#7ed08f']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{
+              paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+              paddingHorizontal: 16,
+              paddingVertical: 16,
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: '#e5e5e5',
+            }}
+          >
+            <TouchableOpacity onPress={() => {
+              setIsLanguageOpen(false);
+              setIsSettingsOpen(true);
+            }} style={styles.settingsBackBtn}>
               <Ionicons name="arrow-back" size={20} color="#fff" />
             </TouchableOpacity>
-            <Text style={styles.settingsTitle}>Ngôn ngữ & hiển thị</Text>
+
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.settingsTitle, {
+                textAlign: 'center',
+                marginLeft: 0, // Bỏ marginLeft cũ
+              }]}>
+                Ngôn ngữ & hiển thị
+              </Text>
+            </View>
             <TouchableOpacity onPress={() => setIsLanguageOpen(false)} style={styles.saveBtn}>
               <Text style={styles.saveBtnText}>Xong</Text>
             </TouchableOpacity>
+
+            {/* Placeholder để cân bằng - giữ nguyên */}
+            <View style={{ width: 32 }} />
           </LinearGradient>
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <Text style={styles.sectionTitle}>Ngôn ngữ</Text>
@@ -1645,7 +1920,7 @@ export default function ProfileScreen() {
               ))}
             </View>
           </ScrollView>
-        </View>
+        </SafeAreaView>
       )}
 
       {/* Notification Modal */}
@@ -1984,11 +2259,6 @@ const styles = StyleSheet.create({
   actionText: {
     color: '#6a6a6a',
   },
-  menuOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    flexDirection: 'row',
-    paddingTop: Platform.OS === 'android' ? 0 : 46
-  },
   deleteBtn: {
     width: 34,
     height: 34,
@@ -2021,11 +2291,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.15)',
   },
+  menuOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    flexDirection: 'row',
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 20, // Bằng với header
+  },
+
   sideMenu: {
     width: 260,
     backgroundColor: '#fff',
     paddingHorizontal: 16,
-    paddingTop: 14,
+    paddingTop: 16, // Padding cố định thay vì dynamic
     paddingBottom: 20,
     shadowColor: '#000',
     shadowOpacity: 0.15,
@@ -2078,7 +2354,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.25)'
+    backgroundColor: 'rgba(255,255,255,0.25)',
   },
   settingsTitle: {
     color: '#fff',
