@@ -3,8 +3,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
 import { Link } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import {  getOwnerPhoneByFieldId } from '../../../services/api';
+import { getOwnerPhoneByFieldId } from '../../../services/api';
 import {
+  Image,
   ActivityIndicator,
   FlatList,
   ImageBackground,
@@ -57,9 +58,9 @@ const SPORT_IMAGES = {
 // --- BƯỚC 1: KHÔI PHỤC LẠI DATA CỨNG CHO CÁC BỘ LỌC CHƯA CÓ API ---
 // Trong thực tế, các danh sách này cũng nên được lấy từ API
 const LOCATIONS: { [key: string]: string[] } = {
-  'Hà Nội': ['Tất cả', 'Ba Đình', 'Cầu Giấy',  'Hai Bà Trưng', 'Hoàn Kiếm', 'Đống Đa'],
+  'Hà Nội': ['Tất cả', 'Ba Đình', 'Cầu Giấy', 'Hai Bà Trưng', 'Hoàn Kiếm', 'Đống Đa'],
   'Đà Nẵng': ['Tất cả', 'Hải Châu', 'Thanh Khê', 'Ngũ Hành Sơn', 'Sơn Trà', 'Liên Chiểu', 'Cẩm Lệ'],
-  'TP. Hồ Chí Minh': ['Tất cả', 'Quận 1','Quận 7' ,'TP. Thủ Đức','Tân Bình', 'Bình Thạnh',  'Quận 10', 'Gò Vấp'],
+  'TP. Hồ Chí Minh': ['Tất cả', 'Quận 1', 'Quận 7', 'TP. Thủ Đức', 'Tân Bình', 'Bình Thạnh', 'Quận 10', 'Gò Vấp'],
   'Bình Dương': ['Tất cả', 'Thủ Dầu Một', 'Dĩ An', 'Thuận An', 'Tân Uyên', 'Bến Cát'],
   'Đồng Nai': ['Tất cả', 'Biên Hòa', 'Long Thành', 'Nhơn Trạch', 'Trảng Bom', 'Xuân Lộc'],
   'Khánh Hòa': ['Tất cả', 'Nha Trang', 'Cam Ranh', 'Ninh Hòa', 'Vạn Ninh', 'Diên Khánh'],
@@ -96,7 +97,7 @@ type VenueItem = {
 const VenueCard = ({ item }: { item: VenueItem }) => {
   const [ownerPhone, setOwnerPhone] = useState<string | null>(null);
 
- useEffect(() => {
+  useEffect(() => {
     const fetchOwnerPhone = async () => {
       try {
         // Sử dụng hàm đã được cấu hình sẵn trong api.service.ts
@@ -115,12 +116,12 @@ const VenueCard = ({ item }: { item: VenueItem }) => {
   const priceRange = item.courts.length > 0
     ? `${(item.courts[0].weekdayPrice / 1000).toFixed(0)}-${(item.courts[0].weekendPrice / 1000).toFixed(0)}k/giờ`
     : 'Liên hệ';
-  
+
   // Lấy giá chi tiết để truyền đi
   const weekdayPrice = item.courts.length > 0 ? item.courts[0].weekdayPrice : 0;
   const weekendPrice = item.courts.length > 0 ? item.courts[0].weekendPrice : 0;
 
- if (!item || !item.id) {
+  if (!item || !item.id) {
     // Trả về null hoặc một component loading nhỏ nếu item không hợp lệ
     // để tránh làm crash toàn bộ danh sách
     return null;
@@ -148,21 +149,21 @@ const VenueCard = ({ item }: { item: VenueItem }) => {
       href={{
         pathname: '/venue/[id]',
         // Chuyển đổi sang string một cách an toàn
-        params: { 
+        params: {
           id: String(item.id),
           name: item.name || 'Không có tên',
           address: item.address || 'Không có địa chỉ',
           image: item.image || '',
           city: item.city || 'Không rõ',
           // Kiểm tra rating trước khi toString()
-          rating: String(item.rating || 0), 
+          rating: String(item.rating || 0),
 
           priceRange,
           weekdayPrice: String(weekdayPrice),
           weekendPrice: String(weekendPrice),
           courts: JSON.stringify(item.courts), // Chuyển mảng courts thành chuỗi JSON
-          
-          distance: '1.2km', 
+
+          distance: '1.2km',
           open: '05:00 - 23:00',
           phone: ownerPhone || 'Không có thông tin',
         }
@@ -171,33 +172,33 @@ const VenueCard = ({ item }: { item: VenueItem }) => {
     >
       <TouchableOpacity style={styles.cardContainer}>
         <ImageBackground source={cardImageSource || { uri: item.image }} style={styles.cardImage} imageStyle={{ borderTopLeftRadius: 12, borderTopRightRadius: 12 }}>
-            <View style={styles.cardTagContainer}><View style={styles.cardTag}><Text style={styles.cardTagText}>{item.city}</Text></View></View>
-            {/* Chỉ hiển thị rating nếu nó tồn tại và lớn hơn 0 */}
-            {item.rating && item.rating > 0 && (
-              <View style={styles.cardRating}>
-                <Icon name="star" size={16} color="#FFD700" />
-                <Text style={styles.cardRatingText}>{item.rating}</Text>
-              </View>
-            )}
+          <View style={styles.cardTagContainer}><View style={styles.cardTag}><Text style={styles.cardTagText}>{item.city}</Text></View></View>
+          {/* Chỉ hiển thị rating nếu nó tồn tại và lớn hơn 0 */}
+          {item.rating && item.rating > 0 && (
+            <View style={styles.cardRating}>
+              <Icon name="star" size={16} color="#FFD700" />
+              <Text style={styles.cardRatingText}>{item.rating}</Text>
+            </View>
+          )}
         </ImageBackground>
-        
+
         <View style={styles.cardDetails}>
           <View style={styles.cardTitleRow}>
-            <View style={styles.cardLogo}><Text style={styles.cardLogoText}>{item.name.substring(0,2).toUpperCase()}</Text></View>
-            <View style={{flex: 1}}>
-                <Text style={styles.cardTitle}>{item.name}</Text>
-                <Text style={styles.cardAddress} numberOfLines={2}><Icon name="location-sharp" size={13} color="#666" />{item.address}</Text>
+            <View style={styles.cardLogo}><Text style={styles.cardLogoText}>{item.name.substring(0, 2).toUpperCase()}</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>{item.name}</Text>
+              <Text style={styles.cardAddress} numberOfLines={2}><Icon name="location-sharp" size={13} color="#666" />{item.address}</Text>
             </View>
           </View>
-          
+
           <View style={styles.cardInfoGrid}>
-            <View style={{flex: 1, justifyContent: 'space-between'}}>
+            <View style={{ flex: 1, justifyContent: 'space-between' }}>
               {/* Có thể thêm các thông tin này vào API sau */}
               <View style={styles.cardHoursPhone}><Icon name="time-outline" size={16} color="#555" /><Text style={styles.cardDetailText}>05:00 - 22:30</Text></View>
               <View style={styles.cardHoursPhone}><Icon name="call-outline" size={16} color="#555" /><Text style={styles.cardDetailText}>{ownerPhone || 'Không có thông tin'}</Text></View>
               {item.sport && <View style={styles.sportTag}><Text style={styles.sportTagText}>{item.sport}</Text></View>}
             </View>
-            <View style={{alignItems: 'flex-end', justifyContent: 'space-between'}}>
+            <View style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
               <View><Text style={styles.priceLabel}>Giá từ</Text><Text style={styles.priceText}>{priceRange}</Text></View>
               <View style={styles.bookingButton}>
                 <Icon name="calendar-outline" size={18} color="#fff" />
@@ -214,7 +215,7 @@ const VenueCard = ({ item }: { item: VenueItem }) => {
 export default function BookingScreen() {
   const [venues, setVenues] = useState<VenueItem[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   // --- BƯỚC 2: KHÔI PHỤC STATE CHO 4 BỘ LỌC ---
   const [filters, setFilters] = useState<{
     city: string | null;
@@ -250,7 +251,7 @@ export default function BookingScreen() {
     });
     setModalVisible(null);
   };
-  
+
   // --- BƯỚC 3: CẬP NHẬT LOGIC LỌC ĐẦY ĐỦ ---
   const filteredData = useMemo(() => {
     return venues.filter(item => {
@@ -258,7 +259,7 @@ export default function BookingScreen() {
       // Lưu ý: Dữ liệu từ API cần có trường `district` và `sport` để các bộ lọc này hoạt động
       const districtMatch = !filters.district || filters.district === 'Tất cả' || item.district === filters.district;
       const sportMatch = !filters.sport || filters.sport === 'Tất cả' || item.sport === filters.sport;
-      
+
       // Khi API cập nhật, bạn chỉ cần trả về: return cityMatch && districtMatch && sportMatch;
       return cityMatch && districtMatch && sportMatch;
     });
@@ -280,22 +281,22 @@ export default function BookingScreen() {
     <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={['#6bbe92', '#7ed08f']}
-        style={{ 
-          height: Platform.OS === 'android' ? 0 : 20, 
-          justifyContent: "center" 
+        style={{
+          height: Platform.OS === 'android' ? 0 : 20,
+          justifyContent: "center"
         }}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
       >
         <StatusBar backgroundColor="#6bbe92" barStyle="light-content" />
       </LinearGradient>
-      
+
       <SelectionModal visible={modalVisible === 'city'} title="Chọn Tỉnh/Thành phố" options={availableCities} onSelect={(value) => handleFilterChange('city', value)} onClose={() => setModalVisible(null)} />
       <SelectionModal visible={modalVisible === 'district'} title="Chọn Quận/Huyện" options={availableDistricts} onSelect={(value) => handleFilterChange('district', value)} onClose={() => setModalVisible(null)} />
       <SelectionModal visible={modalVisible === 'sport'} title="Chọn Môn thể thao" options={SPORTS} onSelect={(value) => handleFilterChange('sport', value)} onClose={() => setModalVisible(null)} />
       <SelectionModal visible={modalVisible === 'time'} title="Chọn Ngày" options={TIME_OPTIONS} onSelect={(value) => handleFilterChange('time', value)} onClose={() => setModalVisible(null)} />
 
-      <LinearGradient 
+      <LinearGradient
         colors={['#6bbe92', '#7ed08f']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
@@ -312,70 +313,72 @@ export default function BookingScreen() {
             alignItems: 'center',
             marginRight: 12,
           }}>
-            <Text style={{
-              color: '#6bbe92',
-              fontSize: 20,
-              fontWeight: '700',
-            }}>
-              SN
-            </Text>
+            <Image
+              source={require('../../../assets/images/logo2.jpg')}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 8,
+              }}
+              resizeMode="cover"
+            />
           </View>
           <Text style={styles.headerTitle}>ĐẶT SÂN</Text>
         </View>
-        
+
         <Icon name="location-outline" size={24} color="#FFF" />
       </LinearGradient>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-          {/* --- BƯỚC 4: KHÔI PHỤC GIAO DIỆN BỘ LỌC --- */}
-          <View style={styles.filterCard}>
-              <Text style={styles.filterTitle}>Tìm sân phù hợp</Text>
-              <Text style={styles.filterSubtitle}>Khám phá các sân thể thao chất lượng</Text>
-              
-              <View style={styles.filterRow}>
-                  <View style={styles.filterInputWrapper}>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setModalVisible('city')}>
-                        <Icon name="location-outline" size={20} color="#888" />
-                        <Text style={styles.filterInputText}>{filters.city || 'Tỉnh/Thành phố'}</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.filterInputWrapper}>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setModalVisible('district')} disabled={!filters.city || filters.city === 'Tất cả'}>
-                        <Icon name="map-outline" size={20} color={!filters.city || filters.city === 'Tất cả' ? '#ccc' : '#888'} />
-                        <Text style={[styles.filterInputText, (!filters.city || filters.city === 'Tất cả') && {color: '#ccc'}]}>{filters.district || 'Quận/Huyện'}</Text>
-                    </TouchableOpacity>
-                  </View>
-              </View>
+        {/* --- BƯỚC 4: KHÔI PHỤC GIAO DIỆN BỘ LỌC --- */}
+        <View style={styles.filterCard}>
+          <Text style={styles.filterTitle}>Tìm sân phù hợp</Text>
+          <Text style={styles.filterSubtitle}>Khám phá các sân thể thao chất lượng</Text>
 
-              <View style={styles.filterRow}>
-                  <View style={styles.filterInputWrapper}>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setModalVisible('sport')}>
-                        <Icon name="basketball-outline" size={20} color="#888" />
-                        <Text style={styles.filterInputText}>{filters.sport || 'Môn thể thao'}</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.filterInputWrapper}>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setModalVisible('time')}>
-                        <Icon name="time-outline" size={20} color="#888" />
-                        <Text style={styles.filterInputText}>{filters.time || 'Hôm nay'}</Text>
-                    </TouchableOpacity>
-                  </View>
-              </View>
-
-              <View style={styles.buttonRow}>
-                <TouchableOpacity style={styles.searchButton}><Icon name="search" size={20} color="#FFF" /><Text style={styles.searchButtonText}>Tìm kiếm</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.resetButton} onPress={() => setFilters({city: null, district: null, sport: null, time: 'Hôm nay'})}>
-                    <Icon name="refresh-outline" size={24} color="#555" />
-                </TouchableOpacity>
-              </View>
+          <View style={styles.filterRow}>
+            <View style={styles.filterInputWrapper}>
+              <TouchableOpacity style={styles.filterInput} onPress={() => setModalVisible('city')}>
+                <Icon name="location-outline" size={20} color="#888" />
+                <Text style={styles.filterInputText}>{filters.city || 'Tỉnh/Thành phố'}</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.filterInputWrapper}>
+              <TouchableOpacity style={styles.filterInput} onPress={() => setModalVisible('district')} disabled={!filters.city || filters.city === 'Tất cả'}>
+                <Icon name="map-outline" size={20} color={!filters.city || filters.city === 'Tất cả' ? '#ccc' : '#888'} />
+                <Text style={[styles.filterInputText, (!filters.city || filters.city === 'Tất cả') && { color: '#ccc' }]}>{filters.district || 'Quận/Huyện'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
-          <View style={styles.resultsHeader}>
-              <Text style={styles.resultsText}>Tìm thấy {filteredData.length} sân phù hợp</Text>
-              {filters.city && filters.city !== 'Tất cả' && <View style={styles.resultsLocation}><Icon name="location-sharp" size={16} color="#555" /><Text style={styles.resultsLocationText}>{filters.city}</Text></View>}
+          <View style={styles.filterRow}>
+            <View style={styles.filterInputWrapper}>
+              <TouchableOpacity style={styles.filterInput} onPress={() => setModalVisible('sport')}>
+                <Icon name="basketball-outline" size={20} color="#888" />
+                <Text style={styles.filterInputText}>{filters.sport || 'Môn thể thao'}</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.filterInputWrapper}>
+              <TouchableOpacity style={styles.filterInput} onPress={() => setModalVisible('time')}>
+                <Icon name="time-outline" size={20} color="#888" />
+                <Text style={styles.filterInputText}>{filters.time || 'Hôm nay'}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-          
-          <FlatList data={filteredData} renderItem={({ item }) => <VenueCard item={item} />} keyExtractor={item => item.id.toString()} contentContainerStyle={styles.listContainer} scrollEnabled={false} />
+
+          <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.searchButton}><Icon name="search" size={20} color="#FFF" /><Text style={styles.searchButtonText}>Tìm kiếm</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.resetButton} onPress={() => setFilters({ city: null, district: null, sport: null, time: 'Hôm nay' })}>
+              <Icon name="refresh-outline" size={24} color="#555" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.resultsHeader}>
+          <Text style={styles.resultsText}>Tìm thấy {filteredData.length} sân phù hợp</Text>
+          {filters.city && filters.city !== 'Tất cả' && <View style={styles.resultsLocation}><Icon name="location-sharp" size={16} color="#555" /><Text style={styles.resultsLocationText}>{filters.city}</Text></View>}
+        </View>
+
+        <FlatList data={filteredData} renderItem={({ item }) => <VenueCard item={item} />} keyExtractor={item => item.id.toString()} contentContainerStyle={styles.listContainer} scrollEnabled={false} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -399,9 +402,9 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 20,
     borderBottomRightRadius: 20,
   },
-  headerTitle: { 
-    fontSize: 20, 
-    fontWeight: '700', 
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '700',
     color: '#FFF',
     letterSpacing: 1,
   },
@@ -410,7 +413,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 20,
     margin: 15,
-    marginTop: 10, 
+    marginTop: 10,
     elevation: 5,
     shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10,
   },
@@ -437,9 +440,9 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
     shadowOpacity: 0.08,
     shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2},
+    shadowOffset: { width: 0, height: 2 },
   },
-  cardImage: { 
+  cardImage: {
     height: 150,
     justifyContent: 'space-between',
     padding: 12,
@@ -462,32 +465,32 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   cardTagText: { color: '#FFF', fontWeight: 'bold', fontSize: 12 },
-  cardDetails: { 
+  cardDetails: {
     padding: 15,
   },
   cardTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  // Reduce overlap so the venue name/logo won't obscure the background image
-  marginTop: -10,
+    // Reduce overlap so the venue name/logo won't obscure the background image
+    marginTop: -10,
     marginBottom: 15,
   },
-  cardLogo: { 
-      width: 52, height: 52, borderRadius: 12, backgroundColor: '#FFF',
-      justifyContent: 'center', alignItems: 'center', marginRight: 12,
-      borderWidth: 1, borderColor: '#eee',
-      elevation: 4, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4,
+  cardLogo: {
+    width: 52, height: 52, borderRadius: 12, backgroundColor: '#FFF',
+    justifyContent: 'center', alignItems: 'center', marginRight: 12,
+    borderWidth: 1, borderColor: '#eee',
+    elevation: 4, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4,
   },
-  cardLogoText: {fontSize: 20, fontWeight: 'bold', color: '#6BBE92'},
+  cardLogoText: { fontSize: 20, fontWeight: 'bold', color: '#6BBE92' },
   cardTitle: { color: '#222', fontSize: 18, fontWeight: 'bold', marginBottom: 2 },
   cardAddress: { color: '#666', fontSize: 13, lineHeight: 18 },
   cardInfoGrid: {
     flexDirection: 'row',
   },
-  cardHoursPhone: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    marginBottom: 8 
+  cardHoursPhone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8
   },
   cardDetailText: { marginLeft: 8, color: '#555', fontSize: 13 },
   sportTag: {
