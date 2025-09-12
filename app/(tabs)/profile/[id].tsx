@@ -43,11 +43,40 @@ export default function BookingDetailScreen() {
 
   const statusMeta = useMemo(() => {
     const raw = detail?.status || '';
+    const lower = raw.toLowerCase();
     const upper = raw.replace(/\s+/g, '_').toUpperCase();
-    if (upper === 'PENDING' || raw.toLowerCase().includes('pending') || raw.toLowerCase().includes('chờ')) {
-      return { label: 'Đang chờ xác nhận', color: '#e6a23c', bg: 'rgba(230,162,60,0.12)', dot: '#e6a23c' };
+
+    // Pending states
+    if (upper === 'PENDING' || lower.includes('pending') || lower.includes('chờ')) {
+      return { label: 'Đang chờ xác nhận', color: '#e6a23c', bg: 'rgba(230,162,60,0.12)', dot: '#e6a23c' } as const;
     }
-    return { label: raw && raw.trim() ? 'Đã xác nhận' : 'Trạng thái', color: '#2ca06f', bg: 'rgba(44,160,111,0.12)', dot: '#2ca06f' };
+
+    // Rejected / declined
+    if (
+      ['REJECTED','REJECT','DECLINED','DENIED','FAILED'].includes(upper) ||
+      lower.includes('từ chối') || lower.includes('reject')
+    ) {
+      return { label: 'Đã từ chối', color: '#d64545', bg: 'rgba(214,69,69,0.12)', dot: '#d64545' } as const;
+    }
+
+    // Cancelled
+    if (
+      ['CANCELLED','CANCELED','CANCEL'].includes(upper) ||
+      lower.includes('huỷ') || lower.includes('hủy')
+    ) {
+      return { label: 'Đã huỷ', color: '#d9534f', bg: 'rgba(217,83,79,0.12)', dot: '#d9534f' } as const;
+    }
+
+    // Confirmed / success
+    if (
+      ['CONFIRMED','CONFIRMER','APPROVED','SUCCESS'].includes(upper) ||
+      lower.includes('xác nhận')
+    ) {
+      return { label: 'Đã xác nhận', color: '#2ca06f', bg: 'rgba(44,160,111,0.12)', dot: '#2ca06f' } as const;
+    }
+
+    // Fallback
+    return { label: raw.trim() ? raw : 'Trạng thái', color: '#6a6a6a', bg: 'rgba(106,106,106,0.12)', dot: '#6a6a6a' } as const;
   }, [detail?.status]);
 
   const bookingCode = useMemo(() => String(detail?.bookingId || bookingId || ''), [detail?.bookingId, bookingId]);

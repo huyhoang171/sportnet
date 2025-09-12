@@ -1,34 +1,19 @@
 import { Ionicons as Icon } from '@expo/vector-icons';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
 import { Link, Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   ActivityIndicator,
-  Alert,
-  Image,
   ImageBackground,
-  Modal,
   Platform,
   SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet, Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { cacheService } from '@/services/cache.service';
-import { 
-  getSportFieldReviews, 
-  createSportFieldReview, 
-  getSportFieldAverageRating,
-  hasUserReviewedSportField,
-  SportFieldReviewData,
-  CreateReviewData
-} from '@/services/api.service';
-import { API_BASE_URL } from '../../services/api.service';
-
-
+import { getOwnerPhoneByFieldId } from '../../services/api';
 
 // --- PHẦN 1: KHÔI PHỤC DỮ LIỆU MẪU CHO CÁC TAB ---
 const AMENITIES: { name: string; icon: React.ComponentProps<typeof Icon>['name'] }[] = [
@@ -39,6 +24,11 @@ const AMENITIES: { name: string; icon: React.ComponentProps<typeof Icon>['name']
   { name: 'Điều hòa', icon: 'snow-outline' },
   { name: 'WiFi miễn phí', icon: 'wifi-outline' },
 ];
+const REVIEWS = [
+  { id: '1', user: 'Nguyễn Văn A', initials: 'NV', time: '2 ngày trước', rating: 5, text: 'Sân rất đẹp, thoáng mát. Nhân viên phục vụ nhiệt tình. Sẽ quay lại!' },
+  { id: '2', user: 'Trần Thị B', initials: 'TT', time: '1 tuần trước', rating: 4, text: 'Vị trí thuận tiện, dễ tìm. Giá cả hợp lý cho chất lượng sân.' },
+  { id: '3', user: 'Lê Minh C', initials: 'LM', time: '2 tuần trước', rating: 5, text: 'Trang thiết bị hiện đại, sân sạch sẽ. Highly recommended!' },
+];
 
 const PHOTOS = [
   'https://images.unsplash.com/photo-1560007236-39a8afd14d3a?q=80&w=2070&auto=format&fit=crop',
@@ -46,128 +36,6 @@ const PHOTOS = [
   'https://images.unsplash.com/photo-1551952237-954a01c67568?q=80&w=2070&auto=format&fit=crop',
   'https://images.unsplash.com/photo-1596328492210-3d_f49b1efc8?q=80&w=1974&auto=format&fit=crop',
 ];
-
-// Write Review Modal Component
-const WriteReviewModal = ({ 
-  visible, 
-  onClose, 
-  onSubmit, 
-  loading 
-}: { 
-  visible: boolean; 
-  onClose: () => void; 
-  onSubmit: (rating: number, comment: string) => void;
-  loading: boolean;
-}) => {
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState('');
-
-  const handleSubmit = () => {
-    if (rating > 0) {
-      onSubmit(rating, comment.trim());
-    }
-  };
-
-  const resetForm = () => {
-    setRating(5);
-    setComment('');
-  };
-
-  useEffect(() => {
-    if (!visible) {
-      resetForm();
-    }
-  }, [visible]);
-
-  return (
-    <Modal visible={visible} animationType="slide" presentationStyle="formSheet">
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#f5f5f5' }}>
-        <View style={{ flex: 1 }}>
-          {/* Header */}
-          <View style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: 16,
-            backgroundColor: 'white',
-            borderBottomWidth: 1,
-            borderBottomColor: '#e0e0e0'
-          }}>
-            <TouchableOpacity onPress={onClose}>
-              <Text style={{ color: '#6BBE92', fontSize: 16 }}>Hủy</Text>
-            </TouchableOpacity>
-            <Text style={{ fontSize: 18, fontWeight: 'bold' }}>Viết đánh giá</Text>
-            <TouchableOpacity onPress={handleSubmit} disabled={loading}>
-              <Text style={{ 
-                color: loading ? '#ccc' : '#6BBE92', 
-                fontSize: 16, 
-                fontWeight: 'bold' 
-              }}>
-                {loading ? 'Đang gửi...' : 'Gửi'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Content */}
-          <ScrollView style={{ flex: 1, padding: 16 }}>
-            <View style={{ backgroundColor: 'white', borderRadius: 12, padding: 16, marginBottom: 16 }}>
-              <Text style={{ fontSize: 16, fontWeight: 'bold', marginBottom: 16, color: '#333' }}>
-                Đánh giá của bạn
-              </Text>
-              
-              {/* Rating Stars */}
-              <View style={{ alignItems: 'center', marginBottom: 24 }}>
-                <View style={{ flexDirection: 'row', marginBottom: 8 }}>
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <TouchableOpacity key={star} onPress={() => setRating(star)}>
-                      <Icon
-                        name={star <= rating ? 'star' : 'star-outline'}
-                        size={32}
-                        color={star <= rating ? '#FFD700' : '#ddd'}
-                        style={{ marginHorizontal: 4 }}
-                      />
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                <Text style={{ color: '#666' }}>
-                  {rating === 1 ? 'Rất tệ' : 
-                   rating === 2 ? 'Tệ' :
-                   rating === 3 ? 'Bình thường' :
-                   rating === 4 ? 'Tốt' : 'Rất tốt'}
-                </Text>
-              </View>
-
-              {/* Comment Input */}
-              <Text style={{ fontSize: 14, fontWeight: '600', marginBottom: 8, color: '#333' }}>
-                Chia sẻ trải nghiệm của bạn (tùy chọn)
-              </Text>
-              <TextInput
-                style={{
-                  borderWidth: 1,
-                  borderColor: '#e0e0e0',
-                  borderRadius: 8,
-                  padding: 12,
-                  height: 120,
-                  textAlignVertical: 'top',
-                  fontSize: 14
-                }}
-                placeholder="Viết đánh giá chi tiết về sân thể thao..."
-                placeholderTextColor="#999"
-                value={comment}
-                onChangeText={setComment}
-                multiline
-                maxLength={500}
-              />
-              <Text style={{ textAlign: 'right', color: '#999', fontSize: 12, marginTop: 4 }}>
-                {comment.length}/500
-              </Text>
-            </View>
-          </ScrollView>
-        </View>
-      </SafeAreaView>
-    </Modal>
-  );
-};
 
 // Map of local images per sport. We require a handful of images from each folder
 // so we can pick one at random at runtime (dynamic require isn't supported by Metro).
@@ -220,7 +88,7 @@ type CourtItem = {
   weekendPrice: number;
 };
 
-const InfoTab = ({ venue }: { venue: VenueParams }) => {
+const InfoTab = ({ venue, ownerPhone }: { venue: VenueParams; ownerPhone: string | null }) => {
   const [showPriceTable, setShowPriceTable] = useState(false);
 
   const formatPrice = (price: string) => `${(parseInt(price) / 1000).toFixed(0)}.000đ`;
@@ -233,8 +101,15 @@ const InfoTab = ({ venue }: { venue: VenueParams }) => {
     >
       <View style={styles.infoSection}><Icon name="location-outline" size={24} color="#6BBE92" /><View style={styles.infoTextContainer}><Text style={styles.infoLabel}>Địa chỉ</Text><Text style={styles.infoText}>{venue.address}</Text></View></View>
       <View style={styles.infoSection}><Icon name="time-outline" size={24} color="#6BBE92" /><View style={styles.infoTextContainer}><Text style={styles.infoLabel}>Giờ hoạt động</Text><Text style={styles.infoText}>{venue.open} (Hàng ngày)</Text></View></View>
-      <View style={styles.infoSection}><Icon name="call-outline" size={24} color="#6BBE92" /><View style={styles.infoTextContainer}><Text style={styles.infoLabel}>Liên hệ</Text><Text style={styles.infoText}>{venue.phone}</Text></View></View>
-
+      
+      {/* THAY ĐỔI 4: Hiển thị SĐT chủ sân đã lấy từ API */}
+      <View style={styles.infoSection}>
+        <Icon name="call-outline" size={24} color="#6BBE92" />
+        <View style={styles.infoTextContainer}>
+          <Text style={styles.infoLabel}>Liên hệ (Chủ sân)</Text>
+          <Text style={styles.infoText}>{ownerPhone || 'Không có'}</Text>
+        </View>
+      </View>
       <TouchableOpacity style={styles.priceButton} onPress={() => setShowPriceTable(!showPriceTable)}>
         <Text style={styles.priceButtonText}>{showPriceTable ? 'Ẩn bảng giá' : 'Xem bảng giá'}</Text>
       </TouchableOpacity>
@@ -340,186 +215,55 @@ const PhotosTab = () => {
   );
 };
 
-const ReviewsTab = ({ 
-  venue, 
-  reviews, 
-  averageRating, 
-  totalReviews, 
-  onWriteReview, 
-  canWriteReview, 
-  loadingReviews 
-}: { 
-  venue: VenueParams;
-  reviews: SportFieldReviewData[];
-  averageRating: number;
-  totalReviews: number;
-  onWriteReview: () => void;
-  canWriteReview: boolean;
-  loadingReviews: boolean;
-}) => {
-  
-  const formatTimeAgo = (dateString: string) => {
-    try {
-      const date = new Date(dateString);
-      const now = new Date();
-      const diffMs = now.getTime() - date.getTime();
-      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-      const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-      const diffMinutes = Math.floor(diffMs / (1000 * 60));
-
-      if (diffDays > 30) {
-        return date.toLocaleDateString('vi-VN');
-      } else if (diffDays > 0) {
-        return `${diffDays} ngày trước`;
-      } else if (diffHours > 0) {
-        return `${diffHours} giờ trước`;
-      } else if (diffMinutes > 0) {
-        return `${diffMinutes} phút trước`;
-      } else {
-        return 'Vừa xong';
-      }
-    } catch {
-      return 'Không xác định';
-    }
-  };
-
-  const getInitials = (fullname: string) => {
-    return fullname
-      .split(' ')
-      .map(word => word.charAt(0))
-      .slice(0, 2)
-      .join('')
-      .toUpperCase();
-  };
-
-  return (
-    <ScrollView
-      style={styles.tabContentContainer}
-      contentContainerStyle={{ flexGrow: 1 }}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.reviewSummary}>
-        <View>
-          <Text style={styles.ratingValue}>{averageRating > 0 ? averageRating.toFixed(1) : 'N/A'}</Text>
-          <View style={{ flexDirection: 'row' }}>
-            {[...Array(5)].map((_, i) => (
-              <Icon
-                key={i}
-                name={i < Math.round(averageRating) ? 'star' : 'star-outline'}
-                size={16}
-                color="#FFD700"
-              />
-            ))}
-          </View>
-          <Text style={styles.reviewCount}>
-            {totalReviews > 0 ? `Từ ${totalReviews} đánh giá` : 'Chưa có đánh giá'}
-          </Text>
-        </View>
-        <TouchableOpacity 
-          style={[
-            styles.writeReviewButton,
-            { opacity: canWriteReview ? 1 : 0.5 }
-          ]}
-          onPress={onWriteReview}
-          disabled={!canWriteReview}
-        >
-          <Text style={styles.writeReviewButtonText}>
-            {canWriteReview ? 'Viết đánh giá' : 'Đã đánh giá'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {loadingReviews ? (
-        <View style={{ padding: 20, alignItems: 'center' }}>
-          <ActivityIndicator size="small" color="#6BBE92" />
-          <Text style={{ marginTop: 8, color: '#666' }}>Đang tải đánh giá...</Text>
-        </View>
-      ) : reviews.length === 0 ? (
-        <View style={{ 
-          padding: 40, 
-          alignItems: 'center',
-          backgroundColor: 'white',
-          borderRadius: 12,
-          marginBottom: 20
-        }}>
-          <Icon name="star-outline" size={48} color="#ddd" />
-          <Text style={{ 
-            marginTop: 16, 
-            fontSize: 16, 
-            color: '#666',
-            textAlign: 'center' 
-          }}>
-            Chưa có đánh giá nào
-          </Text>
-          <Text style={{ 
-            marginTop: 4, 
-            fontSize: 14, 
-            color: '#999',
-            textAlign: 'center' 
-          }}>
-            Hãy là người đầu tiên đánh giá sân này!
-          </Text>
-        </View>
-      ) : (
-        <View style={{ marginBottom: Platform.OS === 'android' ? 35 : 0 }}>
-          {reviews.map(review => (
-            <View key={review.id} style={styles.reviewCard}>
-              <View style={styles.reviewHeader}>
-                <View style={styles.reviewAvatar}>
-                  {review.user.avatar ? (
-                    <Image
-                      source={{ uri: `${API_BASE_URL}${review.user.avatar}` }}
-                      style={styles.reviewAvatarImage}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <View style={[styles.reviewAvatarImage, styles.defaultReviewAvatarContainer]}>
-                      <Text style={styles.reviewAvatarText}>
-                        {getInitials(review.user.fullname)}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.reviewUser}>{review.user.fullname}</Text>
-                  <View style={{ flexDirection: 'row' }}>
-                    {[...Array(5)].map((_, i) => (
-                      <Icon 
-                        key={i} 
-                        name={i < review.rating ? "star" : "star-outline"} 
-                        size={14} 
-                        color="#FFD700" 
-                      />
-                    ))}
-                  </View>
-                </View>
-                <Text style={styles.reviewTime}>{formatTimeAgo(review.createdAt)}</Text>
-              </View>
-              {review.comment && (
-                <Text style={styles.reviewText}>{review.comment}</Text>
-              )}
-            </View>
+const ReviewsTab = ({ venue }: { venue: VenueParams }) => (
+  <ScrollView
+    style={styles.tabContentContainer}
+    contentContainerStyle={{ flexGrow: 1 }}
+    showsVerticalScrollIndicator={false}
+  >
+    <View style={styles.reviewSummary}>
+      <View>
+        {/* SỬA LỖI: Thêm giá trị mặc định '0' cho rating */}
+        <Text style={styles.ratingValue}>{venue.rating || 'N/A'}</Text>
+        <View style={{ flexDirection: 'row' }}>
+          {[...Array(5)].map((_, i) => (
+            <Icon
+              key={i}
+              name={i < Math.round(parseFloat(venue.rating || '4')) ? 'star' : 'star-outline'}
+              size={16}
+              color="#FFD700"
+            />
           ))}
         </View>
-      )}
-    </ScrollView>
-  );
-};
+        <Text style={styles.reviewCount}>Từ {REVIEWS.length} đánh giá</Text>
+      </View>
+      <TouchableOpacity style={styles.writeReviewButton}><Text style={styles.writeReviewButtonText}>Viết đánh giá</Text></TouchableOpacity>
+    </View>
+    <View style={{ marginBottom: Platform.OS === 'android' ? 35 : 0 }}>
+      {REVIEWS.map(item => (
+        <View key={item.id} style={styles.reviewCard}>
+          <View style={styles.reviewHeader}>
+            <View style={styles.reviewAvatar}><Text style={styles.reviewAvatarText}>{item.initials}</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.reviewUser}>{item.user}</Text>
+              <View style={{ flexDirection: 'row' }}>{[...Array(5)].map((_, i) => <Icon key={i} name={i < item.rating ? "star" : "star-outline"} size={14} color="#FFD700" />)}</View>
+            </View>
+            <Text style={styles.reviewTime}>{item.time}</Text>
+          </View>
+          <Text style={styles.reviewText}>{item.text}</Text>
+        </View>
+      ))}
+    </View>
+
+  </ScrollView>
+);
 const Tab = createMaterialTopTabNavigator();
 
 export default function VenueDetailScreen() {
   const venueParams = useLocalSearchParams<VenueParams>();
   const router = useRouter();
+  const [ownerPhone, setOwnerPhone] = useState<string | null>('Đang tải...');
 
-  // Review states
-  const [reviews, setReviews] = useState<SportFieldReviewData[]>([]);
-  const [averageRating, setAverageRating] = useState(0);
-  const [totalReviews, setTotalReviews] = useState(0);
-  const [loadingReviews, setLoadingReviews] = useState(false);
-  const [canWriteReview, setCanWriteReview] = useState(true);
-  const [showWriteReview, setShowWriteReview] = useState(false);
-  const [submittingReview, setSubmittingReview] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
 
   // Cập nhật logic parse JSON cho courts
   const courts: CourtItem[] = useMemo(() => {
@@ -531,100 +275,18 @@ export default function VenueDetailScreen() {
     }
   }, [venueParams.courts]);
 
-  // Load current user
-  useEffect(() => {
-    const loadCurrentUser = async () => {
-      try {
-        const userData = await cacheService.getUserData();
-        const userId = userData?.id || (userData as any)?.userid || (userData as any)?.userId;
-        setCurrentUserId(userId ? Number(userId) : null);
-      } catch (error) {
-        console.error('Error loading current user:', error);
+    useEffect(() => {
+    // Định nghĩa một hàm async bên trong để gọi API
+    const fetchOwnerPhone = async () => {
+      if (venueParams.id) {
+        const phone = await getOwnerPhoneByFieldId(Number(venueParams.id));
+        setOwnerPhone(phone); // Cập nhật state với SĐT lấy được
       }
     };
-    loadCurrentUser();
-  }, []);
 
-  // Load reviews and rating data
-  const loadReviewData = useCallback(async () => {
-    if (!venueParams.id) return;
-    
-    setLoadingReviews(true);
-    try {
-      const sportFieldId = Number(venueParams.id);
-      
-      // Load reviews and rating in parallel
-      const [reviewsData, ratingData] = await Promise.all([
-        getSportFieldReviews(sportFieldId),
-        getSportFieldAverageRating(sportFieldId)
-      ]);
+    fetchOwnerPhone(); // Gọi hàm
+  }, [venueParams.id]); // Dependency array: chỉ chạy lại khi venueParams.id thay đổi
 
-      setReviews(reviewsData);
-      setAverageRating(ratingData.averageRating);
-      setTotalReviews(ratingData.totalReviews);
-
-      // Check if current user can write review
-      if (currentUserId) {
-        const hasReviewed = await hasUserReviewedSportField(currentUserId, sportFieldId);
-        setCanWriteReview(!hasReviewed);
-      }
-    } catch (error) {
-      console.error('Error loading review data:', error);
-    } finally {
-      setLoadingReviews(false);
-    }
-  }, [venueParams.id, currentUserId]);
-
-  // Load review data when component mounts or user changes
-  useEffect(() => {
-    if (currentUserId !== null) {
-      loadReviewData();
-    }
-  }, [currentUserId, loadReviewData]);
-
-  // Handle write review
-  const handleWriteReview = () => {
-    if (!currentUserId) {
-      Alert.alert('Đăng nhập', 'Bạn cần đăng nhập để viết đánh giá.');
-      return;
-    }
-    setShowWriteReview(true);
-  };
-
-  // Handle submit review
-  const handleSubmitReview = async (rating: number, comment: string) => {
-    if (!currentUserId || !venueParams.id) {
-      Alert.alert('Lỗi', 'Không thể gửi đánh giá. Vui lòng thử lại.');
-      return;
-    }
-
-    setSubmittingReview(true);
-    try {
-      const reviewData: CreateReviewData = {
-        userId: currentUserId,
-        sportFieldId: Number(venueParams.id),
-        rating,
-        comment: comment || undefined
-      };
-
-      const result = await createSportFieldReview(reviewData);
-      
-      if (result.success) {
-        Alert.alert('Thành công', 'Đánh giá của bạn đã được gửi!');
-        setShowWriteReview(false);
-        setCanWriteReview(false);
-        // Reload review data
-        await loadReviewData();
-      } else {
-        Alert.alert('Lỗi', result.message || 'Không thể gửi đánh giá.');
-      }
-    } catch (error) {
-      console.error('Error submitting review:', error);
-      Alert.alert('Lỗi', 'Đã xảy ra lỗi khi gửi đánh giá.');
-    } finally {
-      setSubmittingReview(false);
-    }
-  };
 
   if (!venueParams || !venueParams.id) {
     return <SafeAreaView style={styles.loadingContainer}><ActivityIndicator color="#6BBE92" /></SafeAreaView>;
@@ -663,7 +325,7 @@ export default function VenueDetailScreen() {
               <View style={styles.headerLogo}><Text style={styles.headerLogoText}>{venueParams.name.substring(0, 2).toUpperCase()}</Text></View>
               <View>
                 <Text style={styles.headerTitle}>{venueParams.name}</Text>
-                <View style={styles.headerRating}><Icon name="star" size={16} color="#FFD700" /><Text style={styles.headerRatingText}>{averageRating > 0 ? averageRating.toFixed(1) : 'N/A'}  •  {venueParams.distance}</Text></View>
+                <View style={styles.headerRating}><Icon name="star" size={16} color="#FFD700" /><Text style={styles.headerRatingText}>{venueParams.rating}  •  {venueParams.distance}</Text></View>
               </View>
             </View>
             {/* Sửa lại Link để truyền đúng dữ liệu cho màn hình booking */}
@@ -691,31 +353,16 @@ export default function VenueDetailScreen() {
               tabBarLabelStyle: { fontSize: 14, fontWeight: 'bold', textTransform: 'none' },
               tabBarStyle: { backgroundColor: '#FFF' },
             }}
-          ><Tab.Screen name="Thông tin" children={() => <InfoTab venue={venueParams} />} />
+          ><Tab.Screen 
+              name="Thông tin" 
+              children={() => <InfoTab venue={venueParams} ownerPhone={ownerPhone} />} 
+            />
             <Tab.Screen name="Sơ đồ" children={() => <LayoutTab courts={courts} />} />
             <Tab.Screen name="Ảnh" component={PhotosTab} />
-            <Tab.Screen name="Đánh giá" children={() => (
-              <ReviewsTab 
-                venue={venueParams}
-                reviews={reviews}
-                averageRating={averageRating}
-                totalReviews={totalReviews}
-                onWriteReview={handleWriteReview}
-                canWriteReview={canWriteReview}
-                loadingReviews={loadingReviews}
-              />
-            )} />
+            <Tab.Screen name="Đánh giá" children={() => <ReviewsTab venue={venueParams} />} />
           </Tab.Navigator>
         </View>
       </View>
-
-      {/* Write Review Modal */}
-      <WriteReviewModal
-        visible={showWriteReview}
-        onClose={() => setShowWriteReview(false)}
-        onSubmit={handleSubmitReview}
-        loading={submittingReview}
-      />
     </SafeAreaView>
   );
 }
@@ -844,9 +491,7 @@ const styles = StyleSheet.create({
   reviewCard: { backgroundColor: '#FFF', padding: 15, borderRadius: 12, marginBottom: 10 },
   reviewHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   reviewAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#6BBE92', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
-  reviewAvatarImage: { width: 40, height: 40, borderRadius: 20 },
-  defaultReviewAvatarContainer: { backgroundColor: '#6BBE92', justifyContent: 'center', alignItems: 'center' },
-  reviewAvatarText: { color: '#FFF', fontWeight: 'bold', fontSize: 14 },
+  reviewAvatarText: { color: '#FFF', fontWeight: 'bold' },
   reviewUser: { fontWeight: 'bold', color: '#333' },
   reviewTime: { color: '#888', fontSize: 12 },
   reviewText: { color: '#555', lineHeight: 20 },
