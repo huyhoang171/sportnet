@@ -23,7 +23,7 @@ import {
 import { WebView } from 'react-native-webview';
 import SharePostModal from '../../../components/SharePostModal';
 import UserProfileScreen from '../../../components/UserProfileScreen';
-import { getUserProfileSimple } from '../../../services/api.service';
+import { API_BASE_URL, getUserProfileSimple } from '../../../services/api.service';
 import * as apivideo from '../../../services/apivideo';
 import cacheService from '../../../services/cache.service';
 import CommentUI, { Comment } from './CommentUI';
@@ -56,6 +56,7 @@ export default function VideoScreen() {
     getVideoHTML,
     onWebViewMessage,
     reloadFromStart,
+  setFirstVideo,
     comments,
     commentsLoading,
     openComments,
@@ -551,15 +552,71 @@ export default function VideoScreen() {
       const ext = String(name).split('.').pop()?.toLowerCase() || 'mp4';
       const mime = ext === 'mov' ? 'video/quicktime' : (ext === 'mp4' ? 'video/mp4' : 'video/mp4');
 
-      await apivideo.uploadVideo({
+      const uploaded = await apivideo.uploadVideo({
         userId: uid,
         title,
         content,
         mode,
         file: { uri: selectedVideoUri, name: name, type: mime },
       });
+      try {
+        // If API returned the created post payload, map and set it as first video
+        if (uploaded) {
+          const mapped = (apivideo as any).mapApiToVideoItemAsync ? await (apivideo as any).mapApiToVideoItemAsync(uploaded) : null;
+          if (mapped && (mapped as any).id) {
+            // Enrich with current user's name and avatar because upload response lacks them
+            try {
+              const fallbackName = (user as any)?.fullname || (user as any)?.username || 'Bạn';
+              const fallbackAvatarRaw = (user as any)?.avatar as string | undefined;
+              const fallbackAvatar = fallbackAvatarRaw
+                ? (fallbackAvatarRaw.startsWith('http') ? fallbackAvatarRaw : (API_BASE_URL + fallbackAvatarRaw))
+                : undefined;
+              (mapped as any).user = {
+                ...(mapped as any).user,
+                id: (mapped as any).user?.id ?? uid,
+                name: (mapped as any).user?.name || fallbackName,
+                avatar: (mapped as any).user?.avatar || fallbackAvatar,
+              };
+            } catch(_) {}
+            // use hook helper to set this as the first video and select it
+            // setFirstVideo is exposed by useVideoLogic
+            // @ts-ignore
+            setFirstVideo && setFirstVideo(mapped as any);
+          } else {
+            // Fallback: try fetching my profile videos and select the first
+            try {
+              const myProfile = await (apivideo as any).getUserProfile?.(uid);
+              const firstVideo = myProfile?.videos && myProfile.videos.length > 0 ? myProfile.videos[0] : null;
+              if (firstVideo) {
+                // @ts-ignore
+                setFirstVideo && setFirstVideo(firstVideo);
+              } else {
+                await reloadFromStart();
+              }
+            } catch (pfErr) {
+              await reloadFromStart();
+            }
+          }
+        } else {
+          // Try profile fallback when nothing returned
+          try {
+            const myProfile = await (apivideo as any).getUserProfile?.(uid);
+            const firstVideo = myProfile?.videos && myProfile.videos.length > 0 ? myProfile.videos[0] : null;
+            if (firstVideo) {
+              // @ts-ignore
+              setFirstVideo && setFirstVideo(firstVideo);
+            } else {
+              await reloadFromStart();
+            }
+          } catch (pfErr) {
+            await reloadFromStart();
+          }
+        }
+      } catch (mapErr) {
+        console.warn('post-upload mapping failed', mapErr);
+      }
       Alert.alert('Thành công', 'Đăng video thành công.');
-      resetVideoForm(); // ✅ Reset form sau khi tạo thành công
+      resetVideoForm();
       closeUpload();
     } catch (e: any) {
       Alert.alert('Lỗi', 'Tải lên thất bại. Vui lòng thử lại.');
@@ -896,7 +953,7 @@ export default function VideoScreen() {
   const renderVideoPlayer = () => (
     <View style={styles.videoContainer}>
       <WebView
-        key={`video-${currentVideoIndex}`}
+        key={`video-${currentVideoIndex}-${(effectiveVideo as any)?.id ?? ''}`}
         ref={webViewRef}
         source={{ html: videoHTML }}
         style={styles.videoPlayer}

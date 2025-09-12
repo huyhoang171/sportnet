@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { VideoItem } from '../app/(tabs)/video/data';
 import { API_BASE_URL } from './api.service';
+import cacheService from './cache.service';
 
 
 
@@ -522,4 +523,42 @@ export async function uploadVideo(options: {
     console.warn('uploadVideo error', e);
     throw e;
   }
+}
+
+// Map an API video payload into VideoItem
+export async function mapApiToVideoItemAsync(payload: any): Promise<VideoItem> {
+  const videoUrl = payload.Video ? ensureAbsolute(payload.Video) : (payload.videoUrl ? ensureAbsolute(payload.videoUrl) : '');
+  const avatarUrlFromPayload = payload.Avatar ? ensureAbsolute(payload.Avatar) : (payload.account?.Avatar ? ensureAbsolute(payload.account.Avatar) : '');
+  const thumbRaw = payload.Thumbnail ?? payload.thumbnail ?? payload.Thumb ?? payload.thumb ?? payload.Image ?? payload.image ?? payload.Cover ?? payload.cover ?? payload.Poster ?? payload.poster ?? null;
+  const thumbUrl = thumbRaw ? ensureAbsolute(String(thumbRaw)) : '';
+
+  // Try to get current user info if uploader info missing
+  let enrichedName: string | undefined;
+  let enrichedAvatar: string | undefined;
+  try {
+    if (!payload.Fullname && !payload.fullname && !payload.account?.Fullname && !payload.account?.User_name) {
+      const me = await cacheService.getUserData();
+      enrichedName = me?.fullname || me?.username || undefined;
+      if (me?.avatar) {
+        enrichedAvatar = String(me.avatar).startsWith('http') ? me.avatar : API_BASE_URL + String(me.avatar);
+      }
+    }
+  } catch { /* ignore */ }
+
+  return {
+    id: String(payload.Id ?? payload.id ?? ''),
+    user: ({
+      name: payload.Fullname ?? payload.fullname ?? payload.account?.Fullname ?? payload.account?.User_name ?? enrichedName ?? 'Người dùng',
+      avatar: avatarUrlFromPayload || enrichedAvatar,
+      id: payload.User_id ?? payload.Id_account ?? payload.IdAccount ?? payload.account?.Id ?? payload.account?.Id_account ?? undefined,
+      verified: true,
+    } as any),
+    description: payload.Title ?? payload.title ?? payload.Content ?? payload.content ?? '',
+    hashtag: payload.Content ?? payload.content ?? undefined,
+    likes: String(payload.Heart_count ?? payload.heart_count ?? 0),
+    comments: String(payload.Comment_count ?? payload.comment_count ?? 0),
+    shares: String(payload.Shares ?? payload.shares ?? 0),
+    videoUrl,
+    thumbnail: thumbUrl || avatarUrlFromPayload || undefined,
+  };
 }

@@ -1,8 +1,8 @@
 import React from 'react';
 import { Animated, Image, PanResponder } from 'react-native';
+import { API_BASE_URL } from '../../../services/api.service';
 import * as apivideo from '../../../services/apivideo';
 import cacheService from '../../../services/cache.service';
-import {API_BASE_URL} from '../../../services/api.service'
 
 // Import the VideoItem type from the local data file
 import { VideoItem } from './data';
@@ -705,6 +705,25 @@ export function useVideoLogic() {
     for (let i = 0; i < count; i++) await fetchAndAppendRandom();
   };
 
+  // Insert a provided video as the first item and select it
+  const setFirstVideo = (video: VideoItem) => {
+    try {
+      if (!video) return;
+      const vid = String((video as any).id ?? '');
+      if (vid) {
+        fetchedIdsRef.current.add(vid);
+      }
+      setVideos(prev => {
+        const filtered = prev.filter(v => String((v as any).id) !== vid);
+        return [video, ...filtered];
+      });
+      setCurrentVideoIndex(0);
+      setIsPlaying(false);
+    } catch (e) {
+      console.warn('setFirstVideo failed', e);
+    }
+  };
+
   const resolveAssetUri = (src: any) => {
     if (!src) return '';
     if (typeof src === 'number') {
@@ -821,6 +840,7 @@ export function useVideoLogic() {
     videos,
     preloadMore,
     fetchAndAppendRandom,
+  setFirstVideo,
     comments,
     commentsVisible,
     commentsLoading,
