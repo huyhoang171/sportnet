@@ -4,15 +4,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Platform, RefreshControl, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, Platform, RefreshControl, SafeAreaView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export default function OwnerDashboardScreen() {
   const [fields, setFields] = useState<OwnerField[]>([]);
   const [bookingsCount, setBookingsCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-
-  const topInset = useMemo(() => (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0) + 10, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -55,19 +53,41 @@ export default function OwnerDashboardScreen() {
   }, [loadData]);
 
   return (
-    <View style={styles.container}>
-      <LinearGradient colors={["#6bbe92", "#7ed08f"]}
-        style={[styles.header, {
-          paddingTop: Platform.OS === 'android' ? topInset + 8: 28,
-          paddingBottom: Platform.OS === 'android' ? 16 : 16,
-        }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={styles.headerTitle}>Quản lý sân</Text>
-          <TouchableOpacity onPress={() => router.push('/owner/qr' as any)} style={{ paddingVertical: 6, paddingHorizontal: 10, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 8, flexDirection: 'row', alignItems: 'center' }}>
-            <Ionicons name="qr-code-outline" size={18} color="#fff" style={{ marginRight: 6 }} />
-            <Text style={{ color: '#fff', fontWeight: '600' }}>Quản lý ảnh thanh toán</Text>
-          </TouchableOpacity>
-        </View>
+    <SafeAreaView style={styles.container}>
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        style={{ 
+          height: Platform.OS === 'android' ? 0 : 20, 
+          justifyContent: "center" 
+        }}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+      >
+        <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+      </LinearGradient>
+
+      {/* Header */}
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{
+          paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 20 : 4,
+          paddingBottom:  Platform.OS === 'android' ?  20 : 20,
+          paddingHorizontal: 16,
+          paddingVertical: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: '#e5e5e5',
+        }}
+      >
+        <Text style={[styles.headerTitle, { color: '#ffffffff' }]}>Quản lý sân</Text>
+        <TouchableOpacity onPress={() => router.push('/owner/qr' as any)} style={{ paddingVertical: 6, paddingHorizontal: 10, backgroundColor: '#6bbe92', borderRadius: 8, flexDirection: 'row', alignItems: 'center' }}>
+          <Ionicons name="qr-code-outline" size={18} color="#fff" style={{ marginRight: 6 }} />
+          <Text style={{ color: '#fff', fontWeight: '600' }}>Quản lý ảnh thanh toán</Text>
+        </TouchableOpacity>
       </LinearGradient>
 
       <FlatList
@@ -144,7 +164,7 @@ export default function OwnerDashboardScreen() {
         ) : null}
         contentContainerStyle={{ paddingBottom: 24 }}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 

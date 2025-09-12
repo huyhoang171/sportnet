@@ -5,7 +5,7 @@ import { format } from 'date-fns';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Platform, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 type StatusKey = 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'CONFIRMER';
 
@@ -22,7 +22,6 @@ export default function OwnerBookingDetailScreen() {
   const bookingId = Number(id);
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<Awaited<ReturnType<typeof getOwnerBookingDetail>> | null>(null);
-  const topInset = useMemo(() => (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0) + 10, []);
 
   const load = useCallback(async () => {
     if (!bookingId) return;
@@ -95,17 +94,39 @@ export default function OwnerBookingDetailScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#f4f7f5' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#f4f7f5' }}>
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        style={{ 
+          height: Platform.OS === 'android' ? 0 : 20, 
+          justifyContent: "center" 
+        }}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+      >
+        <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+      </LinearGradient>
+
       {/* Header */}
-      <LinearGradient colors={["#6bbe92", "#7ed08f"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        style={[styles.header, {
-          paddingTop: Platform.OS === 'android' ? topInset + 8 : 28,
-          paddingBottom: Platform.OS === 'android' ? 16 : 16,
-        }]}>
-        <TouchableOpacity onPress={() => router.replace('/owner/bookings' as any)} style={styles.headerBtn}>
-          <Ionicons name="arrow-back" size={20} color="#fff" />
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{
+          paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+          paddingHorizontal: 16,
+          paddingVertical: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: '#e5e5e5',
+        }}
+      >
+        <TouchableOpacity onPress={() => router.replace('/owner/bookings' as any)} style={{ padding: 8 }}>
+          <Ionicons name="arrow-back" size={20} color="#ffffffff" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Chi tiết đặt lịch</Text>
+        <Text style={{ color: '#ffffffff', fontWeight: '700', fontSize: 18 }}>Chi tiết đặt lịch</Text>
         <View style={{ width: 32 }} />
       </LinearGradient>
 
@@ -229,7 +250,7 @@ export default function OwnerBookingDetailScreen() {
           </View>
         </ScrollView>
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -298,26 +319,6 @@ function InfoRow({ label, value, rightPill, strong, multiline, valueColor, custo
 }
 
 const styles = StyleSheet.create({
-  header: {
-    paddingTop: 14,
-    paddingBottom: 12,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomLeftRadius: 14,
-    borderBottomRightRadius: 14,
-  },
-  headerBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.25)'
-  },
-  headerTitle: { color: '#fff', fontWeight: '700' },
-
   card: {
     backgroundColor: '#fff',
     borderRadius: 12,
