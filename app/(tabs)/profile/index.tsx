@@ -13,7 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, RefreshControl, SafeAreaView, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import * as apivideo from '../../../services/apivideo';
 
 export default function ProfileScreen() {
@@ -798,7 +798,102 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: topInset + 4, backgroundColor: isDark ? '#101214' : '#f4f7f5' }]}>
+    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#101214' : '#f4f7f5' }]}>
+      <LinearGradient
+        colors={['#ffffff', '#ffffff']}
+        style={{ 
+          height: Platform.OS === 'android' ? 0 : 20, 
+          justifyContent: "center" 
+        }}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+      >
+        <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+      </LinearGradient>
+
+      {/* Header */}
+      <LinearGradient
+        colors={['#ffffff', '#ffffff']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={{
+          paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+          paddingHorizontal: 16,
+          paddingVertical: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: '#e5e5e5',
+        }}
+      >
+        {/* Logo và tên */}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{
+            width: 40,
+            height: 40,
+            borderRadius: 8,
+            backgroundColor: '#f0f0f0',
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 12,
+            overflow: 'hidden',
+          }}>
+            <Image 
+              source={require('../../../assets/images/logo2.jpg')}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 8,
+              }}
+              resizeMode="cover"
+            />
+          </View>
+          <Text style={{
+            color: '#1f2d2a',
+            fontSize: 20,
+            fontWeight: '700',
+            letterSpacing: 1,
+          }}>
+            SPORTNET
+          </Text>
+        </View>
+
+        {/* Icons với notification badges */}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <TouchableOpacity
+            onPress={() => setIsNotificationModalOpen(true)}
+            style={{ position: 'relative', marginRight: 16 }}
+          >
+            <Ionicons name="notifications-outline" size={24} color="#1f2d2a" />
+            <NotificationBadge
+              style={{
+                position: 'absolute',
+                top: -1,
+                right: -1,
+                backgroundColor: 'red',
+                borderRadius: 8,
+                minWidth: 16,
+                height: 16,
+                justifyContent: 'center',
+                alignItems: 'center',
+                paddingHorizontal: 3,
+              }}
+              textStyle={{
+                color: 'white',
+                fontSize: 9,
+                fontWeight: '600',
+                textAlign: 'center',
+                lineHeight: 14,
+              }}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setIsMenuOpen(true)}>
+            <Ionicons name="menu-outline" size={26} color="#1f2d2a" />
+          </TouchableOpacity>
+        </View>
+      </LinearGradient>
+
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -814,55 +909,6 @@ export default function ProfileScreen() {
           }
         }} />}
       >
-        {/* Top bar */}
-        <View style={[styles.topBar, { paddingTop: Platform.OS === 'android' ? 8 : 12 }]}>
-          <View style={styles.brandWrap}>
-            <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.brandBadgeGradient}>
-              <Image
-                source={require('../../../assets/images/logo2.jpg')}
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 6,
-                }}
-                resizeMode="cover"
-              />
-            </LinearGradient>
-            <Text style={styles.brandText}>SportNet</Text>
-          </View>
-          <View style={styles.topBarActions}>
-            <TouchableOpacity
-              onPress={() => setIsNotificationModalOpen(true)}
-              style={{ position: 'relative', marginRight: 18, padding: 4 }} // ✅ Tăng margin và thêm padding
-            >
-              <Ionicons name="notifications-outline" size={24} color="#1f2d2a" /> {/* ✅ Tăng từ 20 lên 24 */}
-              <NotificationBadge
-                style={{
-                  position: 'absolute',
-                  top: -1,
-                  right: -1,
-                  backgroundColor: 'red',
-                  borderRadius: 8,      // 🔴 Badge tròn màu đỏ
-                  minWidth: 16,        // Kích thước nhỏ
-                  height: 16,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  paddingHorizontal: 3,
-                }}
-                textStyle={{
-                  color: 'white',
-                  fontSize: 9,        // Font size nhỏ
-                  fontWeight: '600',
-                  textAlign: 'center',
-                  lineHeight: 14,
-                }} // ✅ Tăng từ 10 lên 11
-              />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setIsMenuOpen(true)} style={{ padding: 4 }}> {/* ✅ Thêm padding */}
-              <Ionicons name="menu-outline" size={26} color="#1f2d2a" /> {/* ✅ Tăng từ 22 lên 26 */}
-            </TouchableOpacity>
-          </View>
-        </View>
         {/* Header card */}
         <LinearGradient colors={themePalette.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.headerCard}>
           <View style={styles.headerRow}>
@@ -1202,7 +1248,7 @@ export default function ProfileScreen() {
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
             <View style={styles.settingsSection}>
               <Text style={styles.sectionTitle}>Cài đặt tài khoản</Text>
-              <Text style={styles.sectionSub}>Quản lý thông tin cá nhân và bảo mật</Text>
+              <Text style={styles.sectionSub}>jthông tin cá nhân và bảo mật</Text>
             </View>
             {[
               { icon: 'person-circle-outline', color: '#20b584', bg: 'rgba(32,181,132,0.12)', title: 'Cập nhật thông tin', sub: 'Chỉnh sửa thông tin cá nhân, ảnh đại diện', onPress: openEditProfile },
@@ -1690,7 +1736,7 @@ export default function ProfileScreen() {
           showUserInfo={true}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -1941,6 +1987,7 @@ const styles = StyleSheet.create({
   menuOverlay: {
     ...StyleSheet.absoluteFillObject,
     flexDirection: 'row',
+    paddingTop: Platform.OS === 'android' ? 0 : 46
   },
   deleteBtn: {
     width: 34,

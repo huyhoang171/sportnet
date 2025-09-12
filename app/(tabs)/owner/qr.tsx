@@ -6,7 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function OwnerQrPaymentScreen() {
   const [currentQr, setCurrentQr] = useState<string | undefined>(undefined);
@@ -21,7 +21,6 @@ export default function OwnerQrPaymentScreen() {
   const [savingVietqr, setSavingVietqr] = useState<boolean>(false);
   const [bankPickerVisible, setBankPickerVisible] = useState<boolean>(false);
   const [kbVisible, setKbVisible] = useState<boolean>(false);
-  const topInset = useMemo(() => (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0) + 10, []);
   const bottomPad = kbVisible ? 0 : 0;
   const scrollRef = useRef<ScrollView>(null);
 
@@ -151,26 +150,45 @@ export default function OwnerQrPaymentScreen() {
   }, [autoPay, bankCode, accountNumber, accountName, addinfoPrefix]);
 
   return (
-    <View style={styles.container}>
-      <LinearGradient colors={["#6bbe92", "#7ed08f"]}
+    <SafeAreaView style={styles.container}>
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        style={{ 
+          height: Platform.OS === 'android' ? 0 : 20, 
+          justifyContent: "center" 
+        }}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+      >
+        <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+      </LinearGradient>
+
+      {/* Header */}
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
         style={{
-          paddingTop: Platform.OS === 'android' ? topInset : 26,
-          paddingBottom: Platform.OS === 'android' ? 12 : 14,
-          paddingHorizontal: 12,
+          paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+          paddingHorizontal: 16,
+          paddingVertical: 16,
           flexDirection: 'row',
-          alignItems: 'center'
-        }}>
-        <TouchableOpacity onPress={() => router.replace('/(tabs)/owner' as any)} style={{ padding: 8, marginRight: 4 }}>
-          <Ionicons name="arrow-back" size={22} color="#fff" />
+          alignItems: 'center',
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: '#e5e5e5',
+        }}
+      >
+        <TouchableOpacity onPress={() => router.replace('/(tabs)/owner' as any)} style={{ padding: 8, marginRight: 12 }}>
+          <Ionicons name="arrow-back" size={22} color="#ffffffff" />
         </TouchableOpacity>
-        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>Quản lý ảnh thanh toán</Text>
+        <Text style={{ color: '#ffffffff', fontSize: 18, fontWeight: '700' }}>Quản lý ảnh thanh toán</Text>
       </LinearGradient>
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         enabled
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? topInset + 28 : 0}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
       >
         <ScrollView
           ref={scrollRef}
@@ -302,7 +320,7 @@ export default function OwnerQrPaymentScreen() {
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
