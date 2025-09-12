@@ -4,7 +4,7 @@ import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý asse
 import * as FileSystem from 'expo-file-system';
 import { cacheService } from './cache.service';
 
-export const API_BASE_URL = 'http://192.168.1.13:3000'; // For Android emulator
+export const API_BASE_URL = 'http://192.168.1.20:3000'; // For Android emulator
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
@@ -290,7 +290,7 @@ export const uploadPostImagesBase64 = async (postId: number, imageUris: string[]
           
           // Convert image to base64
           const base64 = await FileSystem.readAsStringAsync(imageUri, {
-            encoding: FileSystem.EncodingType.Base64,
+            encoding: 'base64' as const,
           });
           
           const fileName = `device_image_${postId}_${Date.now()}_${index + 1}.jpg`;
@@ -470,7 +470,7 @@ export const uploadSampleImagesToPost = async (postId: number, sampleImagePaths:
         // Đọc ảnh từ localUri và convert thành base64
         const base64 = await FileSystem.readAsStringAsync(
           asset.localUri,
-          { encoding: FileSystem.EncodingType.Base64 }
+          { encoding: 'base64' as const }
         );
         
         // Tạo tên file mã hóa để tránh trùng lặp

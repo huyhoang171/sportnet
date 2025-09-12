@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as FileSystem from 'expo-file-system';
 import { Image } from 'expo-image'; // ✅ Sử dụng expo-image cho hiệu suất tốt hơn
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,7 +16,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { createPost, uploadPostImagesBase64, uploadSampleImagesToPost } from '../services/api.service';
+import { createPost, uploadPostImages, uploadSampleImagesToPost } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
 import { OptimizedImage, optimizeImageForMultipleUse } from '../utils/imageOptimizer'; // ✅ Import image optimizer
 
@@ -274,6 +275,22 @@ export default function CreateTextPostScreen({
     return true;
   };
 
+  // Đảm bảo URI là file:// (copy content:// sang cache nếu cần)
+  const ensureFileUri = useCallback(async (uri: string): Promise<string> => {
+    try {
+      if (uri.startsWith('file://')) return uri;
+      // Copy vào cache để có file:// path
+      const FS = FileSystem as unknown as { cacheDirectory?: string; documentDirectory?: string };
+      const cacheDir = FS.cacheDirectory || FS.documentDirectory || '';
+      const out = `${cacheDir}img_${Date.now()}_${Math.random().toString(36).slice(2)}.jpg`;
+      await FileSystem.copyAsync({ from: uri, to: out });
+      return out;
+    } catch (e) {
+      console.warn('ensureFileUri failed, fallback to original uri', e);
+      return uri;
+    }
+  }, []);
+
   // ✅ 2. Function chọn ảnh với resize và nén tự động
   const pickImageFromDevice = useCallback(async () => {
     // Kiểm tra giới hạn số ảnh trước khi chọn
@@ -290,7 +307,7 @@ export default function CreateTextPostScreen({
     try {
       const remainingSlots = MAX_IMAGES - deviceImages.length;
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: 'images', // ✅ Sử dụng lowercase string
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsMultipleSelection: true,
         quality: 0.2, // ✅ Giảm chất lượng picker xuống 0.2 để tăng tốc
         selectionLimit: remainingSlots, // Giới hạn theo slots còn lại
@@ -396,13 +413,29 @@ export default function CreateTextPostScreen({
       const deviceImageUris: string[] = [];
       const sampleImagePaths: string[] = [];
       
-      selectedImages.forEach(imageId => {
+      for (const imageId of selectedImages) {
         const deviceImage = deviceImages.find(img => img.id === imageId);
         if (deviceImage) {
-          // ✅ SỬ DỤNG ẢNH ĐÃ NÉN từ optimized object
-          const optimizedUri = deviceImage.optimized?.upload || deviceImage.uri;
-          deviceImageUris.push(optimizedUri);
-          console.log(`Using optimized image: ${deviceImage.optimized?.fileSizeKB || 'unknown'}KB`);
+          // ✅ Đảm bảo luôn có file:// URI từ optimized; nếu chưa có thì tối ưu ngay trước khi upload
+          try {
+            let optimizedUri = deviceImage.optimized?.upload;
+            if (!optimizedUri) {
+              const optimizedNow = await optimizeImageForMultipleUse(deviceImage.uri, {
+                thumbnailWidth: THUMBNAIL_WIDTH,
+                uploadWidth: UPLOAD_WIDTH,
+                thumbnailQuality: THUMBNAIL_QUALITY,
+                uploadQuality: UPLOAD_QUALITY,
+              });
+              optimizedUri = optimizedNow.upload;
+            }
+            const finalUri = await ensureFileUri(optimizedUri || deviceImage.uri);
+            deviceImageUris.push(finalUri);
+            console.log('Queued device image for upload:', finalUri);
+          } catch (e) {
+            console.warn('Failed to optimize before upload, fallback to original URI', e);
+            const finalUri = await ensureFileUri(deviceImage.uri);
+            deviceImageUris.push(finalUri);
+          }
         } else {
           const sampleImage = sampleImages.find(img => img.id === imageId);
           if (sampleImage) {
@@ -410,15 +443,15 @@ export default function CreateTextPostScreen({
             sampleImagePaths.push(`assets/images/${sampleImage.path}`);
           }
         }
-      });
+      }
       
       // ✅ Upload song song thay vì tuần tự
       const uploadPromises = [];
       
-      // Upload ảnh từ thiết bị (đã được nén)
+      // Upload ảnh từ thiết bị (multipart/form-data để tránh payload JSON lớn)
       if (deviceImageUris.length > 0) {
-        console.log('Uploading compressed device images in background:', deviceImageUris);
-        uploadPromises.push(uploadPostImagesBase64(postId, deviceImageUris));
+        console.log('Uploading device images (multipart) in background:', deviceImageUris);
+        uploadPromises.push(uploadPostImages(postId, deviceImageUris));
       }
       
       // ✅ THAY ĐỔI: Upload ảnh mẫu lên server thay vì chỉ lưu đường dẫn

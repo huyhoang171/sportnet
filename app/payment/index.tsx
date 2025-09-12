@@ -1,7 +1,7 @@
 import { Ionicons as Icon } from '@expo/vector-icons';
 import axios from 'axios';
+import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
-import * as MediaLibrary from 'expo-media-library';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Image, Linking, Platform, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -20,7 +20,8 @@ export default function PaymentScreen() {
     const viewShotRef = useRef<ViewShot>(null);
     const [phone, setPhone] = useState<string | null>(null);
     const [paymentProof, setPaymentProof] = useState<string | null>(null);
-    const [status, requestPermission] = MediaLibrary.usePermissions();
+    // Lazily request Media Library permission only when needed to avoid Expo Go manifest mismatch
+    const [hasMediaPermission, setHasMediaPermission] = useState<boolean | null>(null);
     const [qrUrl, setQrUrl] = useState<string | null>(null);
     const [vietqr, setVietqr] = useState<{ imageUrl: string; quickLink: string } | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false); // 2. THÊM STATE LOADING
@@ -106,15 +107,30 @@ export default function PaymentScreen() {
 
     // Hàm lưu mã QR vào thư viện
     const saveQrCode = async () => {
-        if (status?.status !== 'granted') {
-            const { status: newStatus } = await requestPermission();
-            if (newStatus !== 'granted') {
-                Alert.alert('Quyền truy cập bị từ chối', 'Vui lòng cấp quyền truy cập thư viện ảnh để lưu mã QR.');
+        try {
+            // In Expo Go on Android, requesting MediaLibrary permissions may include AUDIO which isn't declared.
+            // Provide a graceful fallback instead of crashing.
+            if (Platform.OS === 'android' && Constants.appOwnership === 'expo') {
+                Alert.alert(
+                    'Không thể lưu vào Thư viện trong Expo Go',
+                    'Vui lòng chụp màn hình mã QR hoặc mở ảnh VietQR để lưu thủ công. Để lưu trực tiếp, hãy build ứng dụng (dev client).'
+                );
                 return;
             }
-        }
 
-        try {
+            // Lazy import to avoid initializing native module until necessary
+            const MediaLibrary: typeof import('expo-media-library') = await import('expo-media-library');
+
+            if (hasMediaPermission !== true) {
+                const perm = await MediaLibrary.requestPermissionsAsync();
+                const granted = perm.status === 'granted';
+                setHasMediaPermission(granted);
+                if (!granted) {
+                    Alert.alert('Quyền truy cập bị từ chối', 'Vui lòng cấp quyền truy cập thư viện ảnh để lưu mã QR.');
+                    return;
+                }
+            }
+
             if (viewShotRef.current && typeof viewShotRef.current.capture === 'function') {
                 const uri = await viewShotRef.current.capture();
                 const asset = await MediaLibrary.createAssetAsync(uri);
@@ -123,8 +139,17 @@ export default function PaymentScreen() {
             } else {
                 Alert.alert('Lỗi', 'Không thể truy cập mã QR. Vui lòng thử lại.');
             }
-        } catch (error) {
-            console.error(error);
+        } catch (error: any) {
+            const msg = typeof error?.message === 'string' ? error.message : String(error);
+            // Handle Android 13+ AUDIO permission mismatch gracefully
+            if (/AUDIO permission/i.test(msg)) {
+                Alert.alert(
+                    'Thiếu quyền AUDIO trong Expo Go',
+                    'Expo Go không khai báo quyền READ_MEDIA_AUDIO. Vui lòng chụp màn hình để lưu hoặc build ứng dụng/dev client để lưu trực tiếp.'
+                );
+                return;
+            }
+            console.error('saveQrCode error', error);
             Alert.alert('Lỗi', 'Không thể lưu mã QR. Vui lòng thử lại.');
         }
     };
