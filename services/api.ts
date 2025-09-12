@@ -268,3 +268,17 @@ export const getBookingHistory = (userId: number) => {
 };
 
 // LƯU Ý: Đã xóa các hàm upload không cần thiết và MOCK_SPORT_FIELDS.
+
+export const getOwnerPhoneByFieldId = async (sportFieldId: number): Promise<string | null> => {
+  try {
+    const response = await apiClient.get(`/sport-fields/${sportFieldId}/owner-phone`);
+    // Dựa vào controller của bạn, API trả về { success: true, phone: "..." }
+    if (response.data && response.data.success) {
+      return response.data.phone;
+    }
+    return null;
+  } catch (error) {
+    console.error('Lỗi khi lấy SĐT chủ sân:', error);
+    return null;
+  }
+};

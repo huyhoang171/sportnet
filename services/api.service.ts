@@ -2,9 +2,10 @@
 import axios from 'axios';
 import { Asset } from 'expo-asset'; // ✅ Import expo-asset để xử lý assets
 import * as FileSystem from 'expo-file-system';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { cacheService } from './cache.service';
 
-export const API_BASE_URL = 'http://192.168.1.13:3000'; // For Android emulator
+export const API_BASE_URL = 'http://backend-sportsnet-production.up.railway.app'; // For Android emulator
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
 
@@ -290,7 +291,7 @@ export const uploadPostImagesBase64 = async (postId: number, imageUris: string[]
           
           // Convert image to base64
           const base64 = await FileSystem.readAsStringAsync(imageUri, {
-            encoding: FileSystem.EncodingType.Base64,
+            encoding: 'base64',
           });
           
           const fileName = `device_image_${postId}_${Date.now()}_${index + 1}.jpg`;
@@ -357,57 +358,56 @@ export const uploadPostImages = async (postId: number, imageUris: string[]): Pro
       data: []
     };
   }
-  
-  const formData = new FormData();
-  
-  for (let i = 0; i < imageUris.length; i++) {
-    const imageUri = imageUris[i];
-    
-    // Chỉ xử lý ảnh từ thiết bị
-    if (imageUri.startsWith('file://') || imageUri.startsWith('content://')) {
-      const fileName = `device_image_${postId}_${Date.now()}_${i + 1}.jpg`;
-      
-      // Trong React Native, cách append file vào FormData
-      formData.append('images', {
-        uri: imageUri,
-        name: fileName,
-        type: 'image/jpeg',
-      } as any);
-      
-      console.log(`Added device image ${i + 1}:`, { uri: imageUri, fileName });
-    }
-  }
-  
-  console.log('Uploading FormData with axios...');
-  
+
   try {
-    // Sử dụng axios thay vì fetch
-    const response = await api.post(`/post/upload-images/${postId}`, formData, {
+    console.log('🚀 Uploading device images using fetch...');
+    
+    const formData = new FormData();
+    
+    for (let i = 0; i < imageUris.length; i++) {
+      const imageUri = imageUris[i];
+      
+      // Chỉ xử lý ảnh từ thiết bị
+      if (imageUri.startsWith('file://') || imageUri.startsWith('content://')) {
+        const fileName = `device_image_${postId}_${Date.now()}_${i + 1}.jpg`;
+        
+        formData.append('images', {
+          uri: imageUri,
+          name: fileName,
+          type: 'image/jpeg',
+        } as any);
+        
+        console.log(`Added device image ${i + 1}:`, { uri: imageUri, fileName });
+      }
+    }
+    
+    console.log('Sending request to server...');
+    
+    // Sử dụng fetch giống như uploadAvatar
+    const res = await fetch(`${API_BASE_URL}/post/upload-images/${postId}`, {
+      method: 'POST',
       headers: {
         'Content-Type': 'multipart/form-data',
+        'Accept': 'application/json',
       },
-      timeout: 45000, // ✅ Giảm timeout từ 20s lên 45s cho upload multiple files
-      maxContentLength: 100 * 1024 * 1024, // ✅ 100MB cho multiple images  
-      maxBodyLength: 100 * 1024 * 1024, // ✅ 100MB cho multiple images
+      body: formData,
     });
     
-    console.log('Upload successful:', response.data);
-    return response.data;
+    const responseText = await res.text();
+    console.log('Server response:', responseText);
+    
+    if (!res.ok) {
+      console.error('Upload failed with status:', res.status, res.statusText);
+      throw new Error(responseText || 'Upload images failed');
+    }
+    
+    const result = JSON.parse(responseText);
+    console.log('Upload successful:', result);
+    return result;
+    
   } catch (error: any) {
     console.error('Upload error:', error);
-    if (error.response) {
-      // Server responded with error status
-      console.error('Server error response:', error.response.data);
-      throw new Error(error.response.data?.message || 'Upload failed');
-    } else if (error.request) {
-      // Request was made but no response
-      console.error('No response received:', error.request);
-      throw new Error('No response from server');
-    } else {
-      // Something else happened
-      console.error('Request setup error:', error.message);
-      throw new Error(error.message);
-    }
+    throw new Error(error.message || 'Upload failed');
   }
 };
 
@@ -467,11 +467,21 @@ export const uploadSampleImagesToPost = async (postId: number, sampleImagePaths:
           throw new Error(`Failed to load asset: ${fileName}`);
         }
         
-        // Đọc ảnh từ localUri và convert thành base64
-        const base64 = await FileSystem.readAsStringAsync(
+        // Đọc ảnh từ localUri và convert thành base64 using expo-image-manipulator
+        const manipulatedSampleImage = await ImageManipulator.manipulateAsync(
           asset.localUri,
-          { encoding: FileSystem.EncodingType.Base64 }
+          [{ resize: { width: 1024 } }], // Resize to reduce file size
+          { 
+            compress: 0.8, // Compress to 80% quality
+            format: ImageManipulator.SaveFormat.JPEG,
+            base64: true // Get base64 directly
+          }
         );
+        
+        const base64 = manipulatedSampleImage.base64;
+        if (!base64) {
+          throw new Error(`Failed to convert sample image to base64: ${fileName}`);
+        }
         
         // Tạo tên file mã hóa để tránh trùng lặp
         const timestamp = Date.now();
@@ -500,25 +510,33 @@ export const uploadSampleImagesToPost = async (postId: number, sampleImagePaths:
       throw new Error('No sample images were successfully processed');
     }
     
-    console.log(`Uploading ${sampleImagesData.length} sample images to server...`);
+    console.log(`🚀 Uploading ${sampleImagesData.length} sample images to server...`);
     
-    // ✅ Upload sample images qua base64 endpoint
-    const response = await api.post(`/post/upload-sample-images-base64/${postId}`, {
-      images: sampleImagesData
-    }, {
-      timeout: 45000,
-      maxContentLength: 50 * 1024 * 1024,
-      maxBodyLength: 50 * 1024 * 1024,
+    // ✅ Upload sample images qua base64 endpoint với fetch
+    const res = await fetch(`${API_BASE_URL}/post/upload-sample-images-base64/${postId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify({
+        images: sampleImagesData
+      }),
     });
     
-    console.log('Sample images upload successful:', response.data);
-    return response.data;
+    const responseText = await res.text();
+    console.log('Sample images server response:', responseText);
+    
+    if (!res.ok) {
+      console.error('Sample images upload failed with status:', res.status, res.statusText);
+      throw new Error(responseText || 'Upload sample images failed');
+    }
+    
+    const result = JSON.parse(responseText);
+    console.log('Sample images upload successful:', result);
+    return result;
   } catch (error: any) {
     console.error('Sample images upload error:', error);
-    if (error.response) {
-      console.error('Server error response:', error.response.data);
-      throw new Error(error.response.data?.message || 'Upload sample images failed');
-    }
     throw new Error(error.message || 'Upload sample images failed');
   }
 };
@@ -2137,6 +2155,59 @@ export const updateOwnerBookingStatus = async (
   }
 };
 
+function pad2(n: number): string { return n < 10 ? `0${n}` : String(n); }
+
+/**
+ * Normalize an incoming time value (various possible formats) to 'HH:mm' in VN timezone (UTC+7),
+ * without depending on device timezone. If the value already looks like 'HH:mm', it's returned.
+ */
+function normalizeTimeVN(value: any): string {
+  const s = String(value ?? '').trim();
+  if (!s) return '';
+  // 1) Already 'HH:mm' or 'HH:mm:ss'
+  const mPlain = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (mPlain) return `${pad2(Number(mPlain[1]))}:${mPlain[2]}`;
+
+  // 2) ISO (with or without timezone): prefer literal HH:mm extraction to avoid offset jumps
+  const mIso = s.match(/T(\d{2}):(\d{2})/);
+  if (mIso) return `${mIso[1]}:${mIso[2]}`;
+
+  // 3) ISO with timezone (Z or ±hh:mm) fallback to UTC+7 conversion
+  if (/[Zz]|[+-]\d{2}:\d{2}$/.test(s)) {
+    const t = Date.parse(s);
+    if (!isNaN(t)) {
+      const d = new Date(t + 0 * 60 * 60 * 1000);
+      return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+    }
+  }
+
+  // 4) Fallback: extract any HH:mm fragment
+  const mAny = s.match(/(\d{1,2}):(\d{2})/);
+  if (mAny) return `${pad2(Number(mAny[1]))}:${mAny[2]}`;
+  return s;
+}
+
+/**
+ * Derive 'YYYY-MM-DD' date in VN timezone from a start time string. Falls back to provided default.
+ */
+function deriveDateFromStartVN(start: any, fallback?: any): string {
+  const s = String(start ?? '').trim();
+  if (!s) return String(fallback ?? '');
+  // ISO with timezone
+  if (/[Zz]|[+-]\d{2}:\d{2}$/.test(s)) {
+    const t = Date.parse(s);
+    if (!isNaN(t)) {
+      const d = new Date(t + 0 * 60 * 60 * 1000);
+      return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+    }
+  }
+  // ISO without timezone: take the date part literally
+  const mIso = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (mIso) return mIso[1];
+  // Fallback to provided value
+  return String(fallback ?? '');
+}
+
 // Get detailed booking info for an owner by bookingId
 export const getOwnerBookingDetail = async (
   bookingId: number,
@@ -2207,11 +2278,10 @@ export const getOwnerBookingDetail = async (
         ? (d.slots ?? d.Slots ?? d.details ?? d.bookingDetails).map((s: any) => ({
             date: String(
               s.date ?? s.Date ??
-              // derive date from start time if not provided
-              ((s.startTime ?? s.StartTime) ? new Date(s.startTime ?? s.StartTime).toISOString().slice(0,10) : (d.date ?? d.Date ?? ''))
+              deriveDateFromStartVN(s.startTime ?? s.StartTime, d.date ?? d.Date ?? '')
             ),
-            startTime: String(s.startTime ?? s.StartTime ?? s.start_time ?? ''),
-            endTime: String(s.endTime ?? s.EndTime ?? s.end_time ?? ''),
+            startTime: normalizeTimeVN(s.startTime ?? s.StartTime ?? s.start_time ?? ''),
+            endTime: normalizeTimeVN(s.endTime ?? s.EndTime ?? s.end_time ?? ''),
             courtName: (s.courtName ?? s.CourtName ?? s.court_name ?? (s.court ? s.court.name : undefined) ?? null) as string | null,
           }))
         : [],
@@ -2261,9 +2331,9 @@ export const getBookingDetailByUser = async (
       ),
       slots: Array.isArray(d.slots)
         ? d.slots.map((s: any) => ({
-            date: String(s.date ?? s.Date ?? ''),
-            startTime: String(s.startTime ?? s.StartTime ?? ''),
-            endTime: String(s.endTime ?? s.EndTime ?? ''),
+            date: String(s.date ?? s.Date ?? deriveDateFromStartVN(s.startTime ?? s.StartTime, d.date ?? d.Date ?? '')),
+            startTime: normalizeTimeVN(s.startTime ?? s.StartTime ?? ''),
+            endTime: normalizeTimeVN(s.endTime ?? s.EndTime ?? ''),
             courtName: (s.courtName ?? s.CourtName ?? s.court_name ?? (s.court ? s.court.name : undefined) ?? null) as string | null,
           }))
         : [],
