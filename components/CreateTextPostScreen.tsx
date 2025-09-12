@@ -18,6 +18,7 @@ import {
 import { createPost, uploadPostImages, uploadSampleImagesToPost } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
 import { OptimizedImage, optimizeImageForMultipleUse } from '../utils/imageOptimizer';
+import { ensureMultipleImagesDownloaded, needsICloudDownload } from '../utils/iCloudImageHandler';
 
 // ✅ 4. Component con tối ưu để render device image với expo-image
 const DeviceImageItem = memo(({
@@ -128,6 +129,12 @@ export default function CreateTextPostScreen({
   const [userData, setUserData] = useState<any>(null);
   const [showLocationDropdown, setShowLocationDropdown] = useState(false);
   const [isProcessingImages, setIsProcessingImages] = useState(false);
+  const [isDownloadingFromiCloud, setIsDownloadingFromiCloud] = useState(false);
+  const [iCloudProgress, setiCloudProgress] = useState<{ 
+    overall: number; 
+    current: string; 
+    index: number; 
+  }>({ overall: 0, current: '', index: 0 });
 
   useEffect(() => {
     const loadUserData = async () => {
@@ -332,7 +339,7 @@ export default function CreateTextPostScreen({
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: 'images',
         allowsMultipleSelection: true,
-        quality: 0.2,
+        quality: 1, // Đặt quality = 1 để đảm bảo ảnh gốc được tải về
         selectionLimit: remainingSlots,
         allowsEditing: false,
         exif: false,
@@ -350,8 +357,61 @@ export default function CreateTextPostScreen({
         const newImageIds = tempImages.map(img => img.id);
         setSelectedImages(prev => [...prev, ...newImageIds]);
 
+        // Kiểm tra và tải ảnh từ iCloud nếu cần
+        const imageUris = tempImages.map(img => img.uri);
+        const needsiCloudDownload = imageUris.some(uri => needsICloudDownload(uri));
+        
+        let downloadedUris = imageUris;
+        
+        if (needsiCloudDownload) {
+          console.log('🔍 Detected iCloud images, starting download...');
+          setIsDownloadingFromiCloud(true);
+          
+          try {
+            downloadedUris = await ensureMultipleImagesDownloaded(
+              imageUris,
+              (overallProgress, currentIndex, currentUri) => {
+                setiCloudProgress({
+                  overall: overallProgress,
+                  current: currentUri,
+                  index: currentIndex
+                });
+              }
+            );
+            console.log('✅ iCloud download completed');
+            
+            // Hiển thị thông báo thành công
+            Alert.alert(
+              'Thành công', 
+              'Đã tải ảnh từ iCloud thành công!',
+              [{ text: 'OK' }]
+            );
+          } catch (error) {
+            console.warn('⚠️ iCloud download failed, using original URIs:', error);
+            
+            // Hiển thị cảnh báo cho user
+            Alert.alert(
+              'Cảnh báo',
+              'Một số ảnh chưa được tải từ iCloud về thiết bị. Ảnh có thể không hiển thị đúng hoặc không thể upload.\n\nGợi ý: Vui lòng mở ứng dụng Ảnh (Photos), chạm vào các ảnh bạn muốn sử dụng để tải về thiết bị, sau đó thử lại.',
+              [
+                { text: 'Thử lại', onPress: () => pickImageFromDevice() },
+                { text: 'Tiếp tục', style: 'default' }
+              ]
+            );
+          } finally {
+            setIsDownloadingFromiCloud(false);
+            setiCloudProgress({ overall: 0, current: '', index: 0 });
+          }
+        }
+
+        // Cập nhật lại URIs sau khi download từ iCloud
+        const updatedTempImages = tempImages.map((img, index) => ({
+          ...img,
+          uri: downloadedUris[index] || img.uri
+        }));
+
         const processedImages = await Promise.all(
-          tempImages.map(async (img) => {
+          updatedTempImages.map(async (img) => {
             try {
               const optimized = await optimizeImageWithProgress(img.uri, img.id);
               return {
@@ -638,25 +698,57 @@ export default function CreateTextPostScreen({
             <Text style={styles.sectionTitle}>Thêm hình ảnh</Text>
           </View>
           <View style={styles.imageSourceContainer}>
-            <TouchableOpacity style={styles.imageSourceButton} onPress={pickImageFromDevice}>
+            <TouchableOpacity 
+              style={[
+                styles.imageSourceButton,
+                (isProcessingImages || isDownloadingFromiCloud) && styles.imageSourceButtonDisabled
+              ]} 
+              onPress={pickImageFromDevice}
+              disabled={isProcessingImages || isDownloadingFromiCloud}
+            >
               <Ionicons name="images-outline" size={24} color="#4CAF50" />
               <Text style={styles.imageSourceText}>Chọn từ thiết bị</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.imageSourceButton} onPress={takePhoto}>
+            <TouchableOpacity 
+              style={[
+                styles.imageSourceButton,
+                (isProcessingImages || isDownloadingFromiCloud) && styles.imageSourceButtonDisabled
+              ]} 
+              onPress={takePhoto}
+              disabled={isProcessingImages || isDownloadingFromiCloud}
+            >
               <Ionicons name="camera-outline" size={24} color="#4CAF50" />
               <Text style={styles.imageSourceText}>Chụp ảnh</Text>
             </TouchableOpacity>
           </View>
+          {isDownloadingFromiCloud && (
+            <View style={styles.iCloudDownloadInfo}>
+              <Ionicons name="cloud-download-outline" size={20} color="#2196F3" />
+              <View style={styles.iCloudDownloadText}>
+                <Text style={styles.iCloudDownloadTitle}>
+                  Đang tải ảnh từ iCloud ({iCloudProgress.index + 1}/{deviceImages.length})
+                </Text>
+                <Text style={styles.iCloudDownloadProgress}>
+                  {Math.round(iCloudProgress.overall)}% hoàn thành
+                </Text>
+              </View>
+            </View>
+          )}
           {deviceImages.length > 0 && (
             <View style={styles.deviceImagesSection}>
               <View style={styles.imageHeaderContainer}>
                 <Text style={styles.subSectionTitle}>
                   Ảnh từ thiết bị ({deviceImages.length}/{MAX_IMAGES})
                 </Text>
-                {isProcessingImages && (
+                {(isProcessingImages || isDownloadingFromiCloud) && (
                   <View style={styles.processingIndicator}>
                     <ActivityIndicator size="small" color="#4CAF50" />
-                    <Text style={styles.processingText}>Đang xử lý...</Text>
+                    <Text style={styles.processingText}>
+                      {isDownloadingFromiCloud 
+                        ? `Đang tải từ iCloud... ${Math.round(iCloudProgress.overall)}%`
+                        : 'Đang xử lý...'
+                      }
+                    </Text>
                   </View>
                 )}
               </View>
@@ -1188,5 +1280,30 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#4CAF50',
     marginLeft: 4,
+  },
+  imageSourceButtonDisabled: {
+    opacity: 0.5,
+  },
+  iCloudDownloadInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#e3f2fd',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+  },
+  iCloudDownloadText: {
+    flex: 1,
+    marginLeft: 8,
+  },
+  iCloudDownloadTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1976d2',
+  },
+  iCloudDownloadProgress: {
+    fontSize: 12,
+    color: '#1976d2',
+    marginTop: 2,
   },
 });
