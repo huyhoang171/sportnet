@@ -34,8 +34,8 @@ export default function OwnerBookingDetailScreen() {
         router.replace('/(tabs)/profile');
         return;
       }
-  const ownerId = Number((user as any)?.Id || (user as any)?.id || user?.id);
-  const d = await getOwnerBookingDetail(bookingId, ownerId);
+      const ownerId = Number((user as any)?.Id || (user as any)?.id || user?.id);
+      const d = await getOwnerBookingDetail(bookingId, ownerId);
       setDetail(d);
     } finally {
       setLoading(false);
@@ -97,7 +97,11 @@ export default function OwnerBookingDetailScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#f4f7f5' }}>
       {/* Header */}
-      <LinearGradient colors={["#6bbe92", "#7ed08f"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.header, { paddingTop: topInset }]}>
+      <LinearGradient colors={["#6bbe92", "#7ed08f"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        style={[styles.header, {
+          paddingTop: Platform.OS === 'android' ? topInset + 8 : 28,
+          paddingBottom: Platform.OS === 'android' ? 16 : 16,
+        }]}>
         <TouchableOpacity onPress={() => router.replace('/owner/bookings' as any)} style={styles.headerBtn}>
           <Ionicons name="arrow-back" size={20} color="#fff" />
         </TouchableOpacity>
@@ -200,7 +204,7 @@ export default function OwnerBookingDetailScreen() {
                     console.warn('[PaymentProof][Owner] failed to load:', detail.paymentProof, e?.nativeEvent?.error);
                   }}
                 />
-                
+
               </View>
             ) : null}
           </View>
@@ -238,7 +242,7 @@ function formatDisplayDate(input?: string) {
     // Fallback for yyyy-MM-dd
     const m = input.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (m) return `${m[3]}/${m[2]}/${m[1]}`;
-  } catch {}
+  } catch { }
   return input;
 }
 
@@ -259,7 +263,7 @@ function formatDisplayTime(input?: string) {
   try {
     const d = new Date(input);
     if (!isNaN(d.getTime())) return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-  } catch {}
+  } catch { }
   return input;
 }
 

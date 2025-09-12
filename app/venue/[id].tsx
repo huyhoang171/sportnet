@@ -13,7 +13,18 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { cacheService } from '@/services/cache.service';
+import { 
+  getSportFieldReviews, 
+  createSportFieldReview, 
+  getSportFieldAverageRating,
+  hasUserReviewedSportField,
+  SportFieldReviewData,
+  CreateReviewData
+} from '@/services/api.service';
+import { API_BASE_URL } from '../../services/api.service';
 import { getOwnerPhoneByFieldId } from '../../services/api';
+
 
 // --- PHẦN 1: KHÔI PHỤC DỮ LIỆU MẪU CHO CÁC TAB ---
 const AMENITIES: { name: string; icon: React.ComponentProps<typeof Icon>['name'] }[] = [
@@ -101,15 +112,14 @@ const InfoTab = ({ venue, ownerPhone }: { venue: VenueParams; ownerPhone: string
     >
       <View style={styles.infoSection}><Icon name="location-outline" size={24} color="#6BBE92" /><View style={styles.infoTextContainer}><Text style={styles.infoLabel}>Địa chỉ</Text><Text style={styles.infoText}>{venue.address}</Text></View></View>
       <View style={styles.infoSection}><Icon name="time-outline" size={24} color="#6BBE92" /><View style={styles.infoTextContainer}><Text style={styles.infoLabel}>Giờ hoạt động</Text><Text style={styles.infoText}>{venue.open} (Hàng ngày)</Text></View></View>
-      
-      {/* THAY ĐỔI 4: Hiển thị SĐT chủ sân đã lấy từ API */}
-      <View style={styles.infoSection}>
+     <View style={styles.infoSection}>
         <Icon name="call-outline" size={24} color="#6BBE92" />
         <View style={styles.infoTextContainer}>
           <Text style={styles.infoLabel}>Liên hệ (Chủ sân)</Text>
           <Text style={styles.infoText}>{ownerPhone || 'Không có'}</Text>
         </View>
       </View>
+
       <TouchableOpacity style={styles.priceButton} onPress={() => setShowPriceTable(!showPriceTable)}>
         <Text style={styles.priceButtonText}>{showPriceTable ? 'Ẩn bảng giá' : 'Xem bảng giá'}</Text>
       </TouchableOpacity>
@@ -262,8 +272,16 @@ const Tab = createMaterialTopTabNavigator();
 export default function VenueDetailScreen() {
   const venueParams = useLocalSearchParams<VenueParams>();
   const router = useRouter();
-  const [ownerPhone, setOwnerPhone] = useState<string | null>('Đang tải...');
-
+   const [ownerPhone, setOwnerPhone] = useState<string | null>('Đang tải...');
+  // Review states
+  const [reviews, setReviews] = useState<SportFieldReviewData[]>([]);
+  const [averageRating, setAverageRating] = useState(0);
+  const [totalReviews, setTotalReviews] = useState(0);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+  const [canWriteReview, setCanWriteReview] = useState(true);
+  const [showWriteReview, setShowWriteReview] = useState(false);
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
 
   // Cập nhật logic parse JSON cho courts
   const courts: CourtItem[] = useMemo(() => {
@@ -275,7 +293,100 @@ export default function VenueDetailScreen() {
     }
   }, [venueParams.courts]);
 
-    useEffect(() => {
+  // Load current user
+  useEffect(() => {
+    const loadCurrentUser = async () => {
+      try {
+        const userData = await cacheService.getUserData();
+        const userId = userData?.id || (userData as any)?.userid || (userData as any)?.userId;
+        setCurrentUserId(userId ? Number(userId) : null);
+      } catch (error) {
+        console.error('Error loading current user:', error);
+      }
+    };
+    loadCurrentUser();
+  }, []);
+
+  // Load reviews and rating data
+  const loadReviewData = useCallback(async () => {
+    if (!venueParams.id) return;
+    
+    setLoadingReviews(true);
+    try {
+      const sportFieldId = Number(venueParams.id);
+      
+      // Load reviews and rating in parallel
+      const [reviewsData, ratingData] = await Promise.all([
+        getSportFieldReviews(sportFieldId),
+        getSportFieldAverageRating(sportFieldId)
+      ]);
+
+      setReviews(reviewsData);
+      setAverageRating(ratingData.averageRating);
+      setTotalReviews(ratingData.totalReviews);
+
+      // Check if current user can write review
+      if (currentUserId) {
+        const hasReviewed = await hasUserReviewedSportField(currentUserId, sportFieldId);
+        setCanWriteReview(!hasReviewed);
+      }
+    } catch (error) {
+      console.error('Error loading review data:', error);
+    } finally {
+      setLoadingReviews(false);
+    }
+  }, [venueParams.id, currentUserId]);
+
+  // Load review data when component mounts or user changes
+  useEffect(() => {
+    if (currentUserId !== null) {
+      loadReviewData();
+    }
+  }, [currentUserId, loadReviewData]);
+
+  // Handle write review
+  const handleWriteReview = () => {
+    if (!currentUserId) {
+      Alert.alert('Đăng nhập', 'Bạn cần đăng nhập để viết đánh giá.');
+      return;
+    }
+    setShowWriteReview(true);
+  };
+
+  // Handle submit review
+  const handleSubmitReview = async (rating: number, comment: string) => {
+    if (!currentUserId || !venueParams.id) {
+      Alert.alert('Lỗi', 'Không thể gửi đánh giá. Vui lòng thử lại.');
+      return;
+    }
+
+    setSubmittingReview(true);
+    try {
+      const reviewData: CreateReviewData = {
+        userId: currentUserId,
+        sportFieldId: Number(venueParams.id),
+        rating,
+        comment: comment || undefined
+      };
+
+      const result = await createSportFieldReview(reviewData);
+      
+      if (result.success) {
+        setShowWriteReview(false);
+        setCanWriteReview(false);
+        // Reload review data
+        await loadReviewData();
+      } else {
+        Alert.alert('Lỗi', result.message || 'Không thể gửi đánh giá.');
+      }
+    } catch (error) {
+      console.error('Error submitting review:', error);
+      Alert.alert('Lỗi', 'Đã xảy ra lỗi khi gửi đánh giá.');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+  useEffect(() => {
     // Định nghĩa một hàm async bên trong để gọi API
     const fetchOwnerPhone = async () => {
       if (venueParams.id) {
@@ -285,8 +396,7 @@ export default function VenueDetailScreen() {
     };
 
     fetchOwnerPhone(); // Gọi hàm
-  }, [venueParams.id]); // Dependency array: chỉ chạy lại khi venueParams.id thay đổi
-
+  }, [venueParams.id]);
 
   if (!venueParams || !venueParams.id) {
     return <SafeAreaView style={styles.loadingContainer}><ActivityIndicator color="#6BBE92" /></SafeAreaView>;

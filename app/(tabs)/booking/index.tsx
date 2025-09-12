@@ -57,9 +57,16 @@ const SPORT_IMAGES = {
 // --- BƯỚC 1: KHÔI PHỤC LẠI DATA CỨNG CHO CÁC BỘ LỌC CHƯA CÓ API ---
 // Trong thực tế, các danh sách này cũng nên được lấy từ API
 const LOCATIONS: { [key: string]: string[] } = {
-  'Hà Nội': ['Tất cả', 'Ba Đình', 'Cầu Giấy', 'Hoàn Kiếm', 'Đống Đa', 'Hai Bà Trưng'],
-  'Đà Nẵng': ['Tất cả', 'Hải Châu', 'Thanh Khê', 'Ngũ Hành Sơn', 'Sơn Trà', 'Liên Chiểu'],
-  'TP. Hồ Chí Minh': ['Tất cả', 'Quận 1', 'Quận 3', 'Quận 7', 'TP. Thủ Đức', 'Bình Thạnh'],
+  'Hà Nội': ['Tất cả', 'Ba Đình', 'Cầu Giấy',  'Hai Bà Trưng', 'Hoàn Kiếm', 'Đống Đa'],
+  'Đà Nẵng': ['Tất cả', 'Hải Châu', 'Thanh Khê', 'Ngũ Hành Sơn', 'Sơn Trà', 'Liên Chiểu', 'Cẩm Lệ'],
+  'TP. Hồ Chí Minh': ['Tất cả', 'Quận 1','Quận 7' ,'TP. Thủ Đức','Tân Bình', 'Bình Thạnh',  'Quận 10', 'Gò Vấp'],
+  'Bình Dương': ['Tất cả', 'Thủ Dầu Một', 'Dĩ An', 'Thuận An', 'Tân Uyên', 'Bến Cát'],
+  'Đồng Nai': ['Tất cả', 'Biên Hòa', 'Long Thành', 'Nhơn Trạch', 'Trảng Bom', 'Xuân Lộc'],
+  'Khánh Hòa': ['Tất cả', 'Nha Trang', 'Cam Ranh', 'Ninh Hòa', 'Vạn Ninh', 'Diên Khánh'],
+  'Bà Rịa - Vũng Tàu': ['Tất cả', 'Vũng Tàu', 'Bà Rịa', 'Phú Mỹ', 'Côn Đảo', 'Long Điền'],
+  'Cần Thơ': ['Tất cả', 'Ninh Kiều', 'Bình Thủy', 'Cái Răng', 'Ô Môn', 'Thốt Nốt'],
+  'Hải Phòng': ['Tất cả', 'Hồng Bàng', 'Ngô Quyền', 'Lê Chân', 'Hải An', 'Kiến An'],
+  'Quảng Ninh': ['Tất cả', 'Hạ Long', 'Móng Cái', 'Cẩm Phả', 'Uông Bí', 'Đông Triều']
 };
 const SPORTS = ['Tất cả', 'Pickleball', 'Bóng đá', 'Cầu lông', 'Tennis'];
 const TIME_OPTIONS = ['6h-12h', '13h-17h', '18h-24h'];

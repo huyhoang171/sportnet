@@ -204,6 +204,19 @@ export default function VideoScreen() {
   const [showUserProfile, setShowUserProfile] = useState(false);
   const [selectedUser, setSelectedUser] = useState<any>(null);
 
+  // ✅ Function để reset toàn bộ form tạo video
+  const resetVideoForm = () => {
+    setPostDescription('');
+    setCustomTag('');
+    setSelectedTags([]);
+    setSelectedPrivacy('public');
+    setSelectedVideoId(null);
+    setSelectedVideoName(null);
+    setSelectedVideoUri(null);
+    setSelectedUsers([]);
+    console.log('📝 Form tạo video đã được reset');
+  };
+
   // load logged-in user id so we can hide follow button for own posts
   useEffect(() => {
     (async () => {
@@ -215,6 +228,13 @@ export default function VideoScreen() {
       }
     })();
   }, []);
+
+  // ✅ Reset form khi modal upload được mở
+  useEffect(() => {
+    if (uploadVisible) {
+      resetVideoForm();
+    }
+  }, [uploadVisible]);
 
   const handlePickVideo = async () => {
     // When picking a video on iOS, try to ensure the picked file is an .mp4
@@ -272,8 +292,37 @@ export default function VideoScreen() {
       }
     };
 
+    // ✅ Test function để kiểm tra permissions trước khi mở picker
+    const testIOSPermissions = async () => {
+      if (Platform.OS === 'ios') {
+        try {
+          console.log('Testing iOS permissions...');
+          const currentPerm = await ImagePicker.getMediaLibraryPermissionsAsync();
+          console.log('Current ImagePicker permission:', currentPerm);
+          
+          // Test MediaLibrary permissions nếu có
+          try {
+            const MediaLibrary = require('expo-media-library');
+            const mediaPerm = await MediaLibrary.getPermissionsAsync();
+            console.log('Current MediaLibrary permission:', mediaPerm);
+          } catch (e) {
+            console.log('MediaLibrary not available:', e);
+          }
+          
+          return currentPerm.status === 'granted';
+        } catch (e) {
+          console.warn('Permission test failed:', e);
+          return false;
+        }
+      }
+      return true;
+    };
+
     setIsPicking(true);
     try {
+      // ✅ Test permissions trước cho iOS
+      await testIOSPermissions();
+      
       // clear current selection briefly to ensure picker can be opened again
       // (helps on iOS where reopening picker immediately can fail)
       setSelectedVideoId(null);
@@ -281,15 +330,44 @@ export default function VideoScreen() {
       setSelectedVideoName(null);
       // small delay to allow UI state to settle before opening native picker
       await new Promise(res => setTimeout(res, 200));
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Quyền truy cập', 'Ứng dụng cần quyền truy cập thư viện để chọn video.');
-        return;
+      
+      // ✅ Cải thiện xử lý permissions cho iOS
+      let permissionStatus = await ImagePicker.getMediaLibraryPermissionsAsync();
+      console.log('Current permission status:', permissionStatus);
+      
+      if (permissionStatus.status !== 'granted') {
+        // ✅ Yêu cầu quyền với legacy support cho iOS
+        permissionStatus = await ImagePicker.requestMediaLibraryPermissionsAsync(false);
+        console.log('New permission status:', permissionStatus);
+        
+        if (permissionStatus.status === 'denied') {
+          Alert.alert(
+            'Cần cấp quyền', 
+            'Vui lòng vào Cài đặt > Quyền riêng tư > Ảnh và cho phép ứng dụng truy cập ảnh/video của bạn',
+            [
+              { text: 'Hủy', style: 'cancel' },
+              { text: 'Mở Cài đặt', onPress: () => ImagePicker.requestMediaLibraryPermissionsAsync() }
+            ]
+          );
+          return;
+        }
+        
+        if (permissionStatus.status !== 'granted') {
+          Alert.alert('Quyền truy cập', 'Ứng dụng cần quyền truy cập thư viện để chọn video.');
+          return;
+        }
       }
+      
+      // ✅ Cấu hình picker tối ưu cho iOS
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Videos,
         allowsEditing: false,
         quality: 1,
+        // ✅ Thêm cấu hình đặc biệt cho iOS
+        ...(Platform.OS === 'ios' && {
+          presentationStyle: ImagePicker.UIImagePickerPresentationStyle.AUTOMATIC,
+          videoExportPreset: ImagePicker.VideoExportPreset.MediumQuality,
+        }),
       });
       if (result.canceled) return;
       const asset = result.assets && result.assets[0];
@@ -318,9 +396,19 @@ export default function VideoScreen() {
 
           // request permission to access media library (sometimes required to download)
           try {
-            // requestPermissionsAsync returns { status }
-            // eslint-disable-next-line @typescript-eslint/no-unused-vars
-            const perm = await MediaLibrary.requestPermissionsAsync();
+            // ✅ Cải thiện xử lý MediaLibrary permissions
+            const existingPerm = await MediaLibrary.getPermissionsAsync();
+            console.log('MediaLibrary existing permission:', existingPerm);
+            
+            if (existingPerm.status !== 'granted') {
+              // requestPermissionsAsync returns { status }
+              const newPerm = await MediaLibrary.requestPermissionsAsync(false);
+              console.log('MediaLibrary new permission:', newPerm);
+              
+              if (newPerm.status !== 'granted') {
+                console.warn('MediaLibrary permission denied, trying anyway...');
+              }
+            }
           } catch (permErr) {
             // continue even if permission request fails; getAssetInfoAsync may still work
             console.warn('media-library permission request failed', permErr);
@@ -396,12 +484,37 @@ export default function VideoScreen() {
       const err: any = e;
       // log full error to developer console for debugging
       console.warn('handlePickVideo error', err);
+      
+      // ✅ Xử lý riêng lỗi PHPhotosErrorDomain cho iOS
+      if (Platform.OS === 'ios' && err?.message?.includes('PHPhotosErrorDomain')) {
+        const errorCode = err.message.match(/error (\d+)/)?.[1];
+        if (errorCode === '3164') {
+          Alert.alert(
+            'Lỗi truy cập ảnh', 
+            'Không thể truy cập video này. Vui lòng:\n• Kiểm tra video có trong thư viện Photos\n• Tải video về thiết bị từ iCloud nếu cần\n• Thử chọn video khác',
+            [
+              { text: 'OK', style: 'default' },
+              { text: 'Thử lại', onPress: () => handlePickVideo() }
+            ]
+          );
+          return;
+        }
+      }
+      
       // prepare a safe message to show in the alert
       let errMsg = 'Unknown error';
       if (typeof err === 'string') errMsg = err;
       else if (err && typeof err === 'object') errMsg = err.message ?? JSON.stringify(err);
       else errMsg = String(err);
-      Alert.alert('Lỗi', `Không thể mở thư viện thiết bị.\n${errMsg}`);
+      
+      Alert.alert(
+        'Lỗi', 
+        `Không thể mở thư viện thiết bị.\n${errMsg}`,
+        [
+          { text: 'OK', style: 'default' },
+          { text: 'Thử lại', onPress: () => handlePickVideo() }
+        ]
+      );
     }
     finally {
       setIsPicking(false);
@@ -446,6 +559,7 @@ export default function VideoScreen() {
         file: { uri: selectedVideoUri, name: name, type: mime },
       });
       Alert.alert('Thành công', 'Đăng video thành công.');
+      resetVideoForm(); // ✅ Reset form sau khi tạo thành công
       closeUpload();
     } catch (e: any) {
       Alert.alert('Lỗi', 'Tải lên thất bại. Vui lòng thử lại.');
@@ -836,9 +950,20 @@ export default function VideoScreen() {
           <View style={styles.createSheet}>
             <View style={styles.createHeader}>
               <Text style={styles.createTitle}>Tạo Video</Text>
-              <Pressable onPress={closeUpload} style={styles.closeButton}>
-                <Ionicons name="close" size={24} color="#000" />
-              </Pressable>
+              <View style={styles.headerActions}>
+                {/* ✅ Nút reset form */}
+                <Pressable 
+                  onPress={resetVideoForm} 
+                  style={styles.resetButton}
+                  disabled={isUploading}
+                >
+                  <Ionicons name="refresh" size={20} color="#6b7280" />
+                  <Text style={styles.resetText}>Reset</Text>
+                </Pressable>
+                <Pressable onPress={closeUpload} style={styles.closeButton}>
+                  <Ionicons name="close" size={24} color="#000" />
+                </Pressable>
+              </View>
             </View>
             <ScrollView contentContainerStyle={styles.createContent} showsVerticalScrollIndicator={false}>
               {/* Mô tả */}
@@ -866,6 +991,12 @@ export default function VideoScreen() {
                     <Text style={styles.videoPickTitle}>{selectedVideoName ?? 'Chọn video từ thiết bị'}</Text>
                   </View>
                 </Pressable>
+                {/* ✅ Thêm hướng dẫn cho iOS */}
+                {/* {Platform.OS === 'ios' && (
+                  <Text style={styles.iosHint}>
+                    💡 Lưu ý: Nếu gặp lỗi, hãy đảm bảo video đã được tải về thiết bị từ iCloud Photos
+                  </Text>
+                )} */}
               </View>
 
               {/* Môn thể thao & Tags */}
@@ -2121,5 +2252,34 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#6b7280',
     marginLeft: 56, // align subtitle with other option text
+  },
+  // ✅ Style cho iOS hint
+  iosHint: {
+    fontSize: 12,
+    color: '#6b7280',
+    fontStyle: 'italic',
+    marginTop: 8,
+    paddingHorizontal: 4,
+    lineHeight: 16,
+  },
+  // ✅ Styles cho header actions và reset button
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  resetButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    gap: 4,
+  },
+  resetText: {
+    fontSize: 12,
+    color: '#6b7280',
+    fontWeight: '600',
   },
 });
