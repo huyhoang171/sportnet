@@ -20,7 +20,6 @@ export default function PaymentScreen() {
     const viewShotRef = useRef<ViewShot>(null);
     const [phone, setPhone] = useState<string | null>(null);
     const [paymentProof, setPaymentProof] = useState<string | null>(null);
-    const [status, requestPermission] = MediaLibrary.usePermissions();
     const [qrUrl, setQrUrl] = useState<string | null>(null);
     const [vietqr, setVietqr] = useState<{ imageUrl: string; quickLink: string } | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false); // 2. THÊM STATE LOADING
@@ -106,19 +105,33 @@ export default function PaymentScreen() {
 
     // Hàm lưu mã QR vào thư viện
     const saveQrCode = async () => {
-        if (status?.status !== 'granted') {
-            const { status: newStatus } = await requestPermission();
-            if (newStatus !== 'granted') {
-                Alert.alert('Quyền truy cập bị từ chối', 'Vui lòng cấp quyền truy cập thư viện ảnh để lưu mã QR.');
-                return;
+        // Check granular permissions only when needed, avoid hook on mount
+        try {
+            const perm = await MediaLibrary.getPermissionsAsync(false, ['photo']);
+            if (perm.status !== 'granted') {
+                const req = await MediaLibrary.requestPermissionsAsync(false, ['photo']);
+                if (req.status !== 'granted') {
+                    Alert.alert('Quyền truy cập bị từ chối', 'Vui lòng cấp quyền truy cập thư viện ảnh để lưu mã QR.');
+                    return;
+                }
             }
+        } catch (permErr) {
+            console.warn('MediaLibrary permission error', permErr);
+            // Continue; some platforms allow saveToLibraryAsync without prior grant
         }
 
         try {
             if (viewShotRef.current && typeof viewShotRef.current.capture === 'function') {
                 const uri = await viewShotRef.current.capture();
-                const asset = await MediaLibrary.createAssetAsync(uri);
-                await MediaLibrary.createAlbumAsync('SportNet QR', asset, false);
+                // Prefer saveToLibraryAsync which requires add-only permission on iOS
+                // and avoids extra album migration dialogs on Android
+                try {
+                    await MediaLibrary.saveToLibraryAsync(uri);
+                } catch (_) {
+                    // Fallback to creating an asset and adding to album if needed
+                    const asset = await MediaLibrary.createAssetAsync(uri);
+                    await MediaLibrary.createAlbumAsync('SportNet QR', asset, false);
+                }
                 Alert.alert('Thành công', 'Đã lưu mã QR vào thư viện ảnh của bạn.');
             } else {
                 Alert.alert('Lỗi', 'Không thể truy cập mã QR. Vui lòng thử lại.');

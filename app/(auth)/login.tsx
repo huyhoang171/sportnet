@@ -7,9 +7,9 @@ import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Image,
   Animated,
   Dimensions,
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -134,6 +134,7 @@ const LoginScreen = () => {
             fullname: response.fullname || '',
             role: response.role || '',
             avatar: response.avatar || '',
+            story: (response as any)?.story || '',
             phone: response.phone || '',
             qrPayment: (response as any)?.qr_payment || '',
             isLoggedIn: true,

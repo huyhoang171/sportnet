@@ -5,7 +5,7 @@ import PostCard from '@/components/PostCard';
 import PostDetailScreen from '@/components/PostDetailScreen';
 import VideoDetailScreen from '@/components/VideoDetailScreen';
 import { useAppTheme } from '@/contexts/AppThemeContext';
-import { checkUserLikedPost, getBookingsByUser, getnumberfollow, getPostsByUserId, likePost, unlikePost, updateFullname, updatePassword, updatePhone, updateStory, uploadAvatar } from '@/services/api.service';
+import { checkUserLikedPost, getBookingsByUser, getnumberfollow, getPostsByUserId, updateFullname, updatePassword, updatePhone, updateStory, uploadAvatar } from '@/services/api.service';
 import { cacheService, UserSettings } from '@/services/cache.service';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -13,7 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import * as VideoThumbnails from 'expo-video-thumbnails';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import * as apivideo from '../../../services/apivideo';
 
 export default function ProfileScreen() {
@@ -513,7 +513,14 @@ export default function ProfileScreen() {
         const userData = await cacheService.getUserData();
         if (userData) {
           setProfileName(userData.fullname || '');
-          setProfileStory(userData.story || '');
+          // Accept multiple possible keys from backend/cache for the bio field
+          const storyValue = (userData as any).story
+            || (userData as any).Story
+            || (userData as any).bio
+            || (userData as any).introduce
+            || (userData as any).description
+            || '';
+          setProfileStory(storyValue);
           setAvatarUri(userData.avatar || null);
           setProfilePhone(userData.phone || '');
           // cache my user id for later comparisons (e.g., hide follow on own video)
@@ -947,6 +954,7 @@ export default function ProfileScreen() {
                     <PostCard
                       id={postId}
                       userId={account.Id ?? account.Id_account ?? account.Id}
+                      currentUserId={account.Id ?? account.Id_account ?? account.Id}
                       userAvatar={account.Avatar}
                       userName={account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng'}
                       postTime={formatTimeAgo(String(p.Time ?? p.time ?? p.CreateAt ?? p.createAt ?? p.createdAt ?? ''))}
@@ -1307,7 +1315,16 @@ export default function ProfileScreen() {
               <Text style={styles.saveBtnText}>Lưu</Text>
             </TouchableOpacity>
           </LinearGradient>
-          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : (topInset + 64)}
+          >
+          <ScrollView
+            contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          >
             <View style={styles.editAvatarRow}>
               <View style={styles.editAvatarWrap}>
                 {editAvatarUri ? (
@@ -1355,9 +1372,11 @@ export default function ProfileScreen() {
                 style={[styles.textField, { height: 110, textAlignVertical: 'top' }]}
                 multiline
                 numberOfLines={5}
+                blurOnSubmit={false}
               />
             </View>
           </ScrollView>
+          </KeyboardAvoidingView>
         </View>
       )}
 
@@ -1377,7 +1396,16 @@ export default function ProfileScreen() {
               <Text style={styles.saveBtnText}>Lưu</Text>
             </TouchableOpacity>
           </LinearGradient>
-          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : (topInset + 64)}
+          >
+          <ScrollView
+            contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          >
             <View style={styles.inputBlock}>
               <Text style={styles.inputLabel}>Mật khẩu hiện tại</Text>
               <TextInput
@@ -1412,6 +1440,7 @@ export default function ProfileScreen() {
               />
             </View>
           </ScrollView>
+          </KeyboardAvoidingView>
         </View>
       )}
 
