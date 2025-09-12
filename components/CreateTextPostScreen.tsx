@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image'; // ✅ Sử dụng expo-image cho hiệu suất tốt hơn
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
@@ -17,14 +17,14 @@ import {
 } from 'react-native';
 import { createPost, uploadPostImages, uploadSampleImagesToPost } from '../services/api.service';
 import { cacheService } from '../services/cache.service';
-import { OptimizedImage, optimizeImageForMultipleUse } from '../utils/imageOptimizer'; // ✅ Import image optimizer
+import { OptimizedImage, optimizeImageForMultipleUse } from '../utils/imageOptimizer';
 
 // ✅ 4. Component con tối ưu để render device image với expo-image
-const DeviceImageItem = memo(({ 
-  image, 
-  isSelected, 
-  onToggle, 
-  onRemove 
+const DeviceImageItem = memo(({
+  image,
+  isSelected,
+  onToggle,
+  onRemove
 }: {
   image: DeviceImage;
   isSelected: boolean;
@@ -46,22 +46,22 @@ const DeviceImageItem = memo(({
           <Text style={styles.loadingText}>Đang xử lý...</Text>
         </View>
       ) : (
-        <Image 
-          source={{ uri: image.optimized?.thumbnail || image.uri }} 
+        <Image
+          source={{ uri: image.optimized?.thumbnail || image.uri }}
           style={styles.image}
           contentFit="cover"
-          transition={200} // ✅ Smooth transition
+          transition={200}
           placeholder={{ uri: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==' }}
-          recyclingKey={image.id} // ✅ Để recycle memory hiệu quả
+          recyclingKey={image.id}
         />
       )}
-      
+
       {isSelected && (
         <View style={styles.selectedOverlay}>
           <Ionicons name="checkmark-circle" size={24} color="white" />
         </View>
       )}
-      
+
       <TouchableOpacity
         style={styles.removeImageButton}
         onPress={onRemove}
@@ -90,8 +90,8 @@ interface DeviceImage {
   id: string;
   uri: string;
   type: 'device';
-  optimized?: OptimizedImage; // ✅ Sử dụng OptimizedImage thay vì các field riêng lẻ
-  isLoading?: boolean; // ✅ Loading state
+  optimized?: OptimizedImage;
+  isLoading?: boolean;
 }
 
 interface SampleImage {
@@ -101,18 +101,17 @@ interface SampleImage {
   type: 'sample';
 }
 
-export default function CreateTextPostScreen({ 
-  onClose, 
-  onPublish 
+export default function CreateTextPostScreen({
+  onClose,
+  onPublish
 }: CreateTextPostScreenProps) {
-  // ✅ Constants cho tối ưu hóa
-  const MAX_IMAGES = 10; // ✅ Tăng giới hạn từ 5 lên 10
-  const MAX_DEVICE_IMAGES = 5; // ✅ Giới hạn riêng cho device images
-  const THUMBNAIL_WIDTH = 500; // Chiều rộng thumbnail
-  const THUMBNAIL_QUALITY = 0.7; // Chất lượng thumbnail
-  const PREVIEW_QUALITY = 0.3; // Chất lượng preview
-  const UPLOAD_WIDTH = 800; // Chiều rộng tối ưu cho upload (giảm từ 1080)
-  const UPLOAD_QUALITY = 0.6; // Chất lượng upload tối ưu (giảm từ 0.8)
+  const MAX_IMAGES = 10;
+  const MAX_DEVICE_IMAGES = 5;
+  const THUMBNAIL_WIDTH = 500;
+  const THUMBNAIL_QUALITY = 0.7;
+  const PREVIEW_QUALITY = 0.3;
+  const UPLOAD_WIDTH = 800;
+  const UPLOAD_QUALITY = 0.6;
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -120,14 +119,17 @@ export default function CreateTextPostScreen({
   const [privacyMode, setPrivacyMode] = useState<'public' | 'friends' | 'private'>('public');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedTopic, setSelectedTopic] = useState('');
+  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
+  const [provinces, setProvinces] = useState<any[]>([]);
+  const [loadingProvinces, setLoadingProvinces] = useState(false);
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [deviceImages, setDeviceImages] = useState<DeviceImage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [userData, setUserData] = useState<any>(null);
-  const [isProcessingImages, setIsProcessingImages] = useState(false); // ✅ Loading state cho image processing
+  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
+  const [isProcessingImages, setIsProcessingImages] = useState(false);
 
   useEffect(() => {
-    // Lấy thông tin user từ cache
     const loadUserData = async () => {
       try {
         const user = await cacheService.getUserData();
@@ -139,7 +141,51 @@ export default function CreateTextPostScreen({
     loadUserData();
   }, []);
 
-  // ✅ 1. Function tối ưu hóa ảnh sử dụng utility mới
+  useEffect(() => {
+    loadProvinces();
+  }, []);
+
+  const loadProvinces = async () => {
+    if (provinces.length > 0) return;
+
+    setLoadingProvinces(true);
+    try {
+      const response = await fetch('https://provinces.open-api.vn/api/p/');
+      const data = await response.json();
+
+      if (data && Array.isArray(data)) {
+        const formattedProvinces = data.map((province: any) => ({
+          code: province.code,
+          name: cleanProvinceName(province.name),
+          originalName: province.name,
+        }));
+        setProvinces(formattedProvinces);
+      }
+    } catch (error) {
+      setProvinces([
+        { code: '79', name: 'Hồ Chí Minh', originalName: 'Thành phố Hồ Chí Minh' },
+        { code: '01', name: 'Hà Nội', originalName: 'Thành phố Hà Nội' },
+        { code: '48', name: 'Đà Nẵng', originalName: 'Thành phố Đà Nẵng' },
+        { code: '31', name: 'Hải Phòng', originalName: 'Thành phố Hải Phòng' },
+        { code: '92', name: 'Cần Thơ', originalName: 'Thành phố Cần Thơ' },
+        { code: '46', name: 'Huế', originalName: 'Tỉnh Thừa Thiên Huế' },
+      ]);
+    } finally {
+      setLoadingProvinces(false);
+    }
+  };
+
+  const cleanProvinceName = (name: string): string => {
+    return name
+      .replace(/^Thành phố\s+/i, '')
+      .replace(/^Tỉnh\s+/i, '')
+      .trim();
+  };
+
+  const toggleLocationSelection = (location: string) => {
+    setSelectedLocations([location]); // Luôn chỉ giữ 1 tỉnh được chọn
+  };
+
   const optimizeImageWithProgress = useCallback(async (uri: string, imageId: string): Promise<OptimizedImage> => {
     try {
       console.log(`Optimizing image ${imageId}...`);
@@ -149,17 +195,16 @@ export default function CreateTextPostScreen({
         thumbnailQuality: THUMBNAIL_QUALITY,
         uploadQuality: UPLOAD_QUALITY,
       });
-      
+
       console.log(`Image ${imageId} optimized:`, {
         originalSize: 'unknown',
         optimizedSize: `${optimized.fileSizeKB}KB`,
         dimensions: `${optimized.width}x${optimized.height}`
       });
-      
+
       return optimized;
     } catch (error) {
       console.error(`Error optimizing image ${imageId}:`, error);
-      // Fallback to basic optimization
       return {
         thumbnail: uri,
         preview: uri,
@@ -172,51 +217,50 @@ export default function CreateTextPostScreen({
     }
   }, [THUMBNAIL_WIDTH, THUMBNAIL_QUALITY, UPLOAD_WIDTH, UPLOAD_QUALITY]);
 
-  // ✅ Memoize sample images để tránh tính toán lại
   const sampleImages = useMemo(() => [
-    { 
+    {
       id: 'bongban',
       source: require('../assets/images/bongban.jpg'),
       path: 'bongban.jpg',
       type: 'sample' as const
     },
-    { 
+    {
       id: 'bongda',
       source: require('../assets/images/bongda.jpg'),
       path: 'bongda.jpg',
       type: 'sample' as const
     },
-    { 
+    {
       id: 'bongchuyen',
       source: require('../assets/images/bongchuyen.jpg'),
       path: 'bongchuyen.jpg',
       type: 'sample' as const
     },
-    { 
+    {
       id: 'bongro',
       source: require('../assets/images/bongro.jpg'),
       path: 'bongro.jpg',
       type: 'sample' as const
     },
-    { 
+    {
       id: 'caulong',
       source: require('../assets/images/caulong.jpg'),
       path: 'caulong.jpg',
       type: 'sample' as const
     },
-    { 
+    {
       id: 'bongro2',
       source: require('../assets/images/bongro2.jpg'),
       path: 'bongro2.jpg',
       type: 'sample' as const
     },
-    { 
+    {
       id: 'tennis',
       source: require('../assets/images/tennis.jpg'),
       path: 'tennis.jpg',
       type: 'sample' as const
     },
-    { 
+    {
       id: 'pickleball',
       source: require('../assets/images/pickleball.jpg'),
       path: 'pickleball.jpg',
@@ -235,18 +279,17 @@ export default function CreateTextPostScreen({
     'Pickleball', 'Bóng chuyền', 'Bóng bàn'
   ];
 
-  // ✅ Optimized toggle functions với useCallback
   const toggleTag = useCallback((tag: string) => {
-    setSelectedTags(prev => 
-      prev.includes(tag) 
+    setSelectedTags(prev =>
+      prev.includes(tag)
         ? prev.filter(t => t !== tag)
         : [...prev, tag]
     );
   }, []);
 
   const toggleImage = useCallback((imageId: string) => {
-    setSelectedImages(prev => 
-      prev.includes(imageId) 
+    setSelectedImages(prev =>
+      prev.includes(imageId)
         ? prev.filter(img => img !== imageId)
         : [...prev, imageId]
     );
@@ -257,12 +300,10 @@ export default function CreateTextPostScreen({
     setSelectedImages(prev => prev.filter(id => id !== imageId));
   }, []);
 
-  // ✅ 5. Memoize deviceImages để tránh re-render không cần thiết
   const memoizedDeviceImages = useMemo(() => deviceImages, [deviceImages]);
-  
-  // ✅ Memoize selected images count
-  const selectedDeviceImagesCount = useMemo(() => 
-    deviceImages.filter(img => selectedImages.includes(img.id)).length, 
+
+  const selectedDeviceImagesCount = useMemo(() =>
+    deviceImages.filter(img => selectedImages.includes(img.id)).length,
     [deviceImages, selectedImages]
   );
 
@@ -275,9 +316,7 @@ export default function CreateTextPostScreen({
     return true;
   };
 
-  // ✅ 2. Function chọn ảnh với resize và nén tự động
   const pickImageFromDevice = useCallback(async () => {
-    // ✅ Kiểm tra giới hạn device images riêng biệt
     if (deviceImages.length >= MAX_DEVICE_IMAGES) {
       Alert.alert('Giới hạn ảnh', `Bạn chỉ có thể chọn tối đa ${MAX_DEVICE_IMAGES} ảnh từ thiết bị`);
       return;
@@ -286,34 +325,31 @@ export default function CreateTextPostScreen({
     const hasPermission = await requestPermissions();
     if (!hasPermission) return;
 
-    setIsProcessingImages(true); // ✅ Hiển thị loading state
+    setIsProcessingImages(true);
 
     try {
       const remainingSlots = MAX_DEVICE_IMAGES - deviceImages.length;
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: 'images', // ✅ Sử dụng lowercase string
+        mediaTypes: 'images',
         allowsMultipleSelection: true,
-        quality: 0.2, // ✅ Giảm chất lượng picker xuống 0.2 để tăng tốc
-        selectionLimit: remainingSlots, // Giới hạn theo slots còn lại
+        quality: 0.2,
+        selectionLimit: remainingSlots,
         allowsEditing: false,
-        exif: false, // Không cần metadata
+        exif: false,
       });
 
       if (!result.canceled && result.assets) {
-        // ✅ Tạo images với loading state trước
         const tempImages: DeviceImage[] = result.assets.map((asset, index) => ({
           id: `device_${Date.now()}_${index}`,
           uri: asset.uri,
           type: 'device',
-          isLoading: true, // Đánh dấu đang xử lý
+          isLoading: true,
         }));
 
-        // ✅ Hiển thị ngay với loading state
         setDeviceImages(prev => [...prev, ...tempImages]);
         const newImageIds = tempImages.map(img => img.id);
         setSelectedImages(prev => [...prev, ...newImageIds]);
 
-        // ✅ Xử lý resize và nén trong background song song
         const processedImages = await Promise.all(
           tempImages.map(async (img) => {
             try {
@@ -342,8 +378,7 @@ export default function CreateTextPostScreen({
           })
         );
 
-        // ✅ Update với ảnh đã xử lý
-        setDeviceImages(prev => 
+        setDeviceImages(prev =>
           prev.map(img => {
             const processed = processedImages.find(p => p.id === img.id);
             return processed || img;
@@ -367,7 +402,7 @@ export default function CreateTextPostScreen({
 
     try {
       const result = await ImagePicker.launchCameraAsync({
-        quality: 0.2, // ✅ Giảm từ 0.3 xuống 0.2 để tăng tốc và giảm dung lượng
+        quality: 0.2,
         allowsEditing: true,
         aspect: [1, 1],
       });
@@ -388,42 +423,36 @@ export default function CreateTextPostScreen({
     }
   };
 
-  // ✅ Hàm upload ảnh trong background để không block UI
   const uploadImagesInBackground = async (postId: number) => {
     try {
       console.log('🚀 Starting background image upload for post:', postId);
-      
-      // Phân tách ảnh từ thiết bị và ảnh mẫu
+
       const deviceImageUris: string[] = [];
       const sampleImagePaths: string[] = [];
-      
+
       selectedImages.forEach(imageId => {
         const deviceImage = deviceImages.find(img => img.id === imageId);
         if (deviceImage) {
-          // ✅ SỬ DỤNG ẢNH ĐÃ NÉN từ optimized object
           const optimizedUri = deviceImage.optimized?.upload || deviceImage.uri;
           deviceImageUris.push(optimizedUri);
           console.log(`📷 Using optimized device image: ${deviceImage.optimized?.fileSizeKB || 'unknown'}KB`);
         } else {
           const sampleImage = sampleImages.find(img => img.id === imageId);
           if (sampleImage) {
-            // ✅ SỬA: Sử dụng đường dẫn assets đúng cho server
             sampleImagePaths.push(sampleImage.path);
             console.log(`🖼️ Adding sample image: ${sampleImage.path}`);
           }
         }
       });
-      
+
       console.log('📊 Upload summary:', {
         deviceImages: deviceImageUris.length,
         sampleImages: sampleImagePaths.length,
         totalSelected: selectedImages.length
       });
-      
-      // ✅ Upload song song thay vì tuần tự
+
       const uploadPromises = [];
-      
-      // Upload ảnh từ thiết bị (đã được nén)
+
       if (deviceImageUris.length > 0) {
         console.log('📤 Uploading device images:', deviceImageUris.length);
         uploadPromises.push(
@@ -436,8 +465,7 @@ export default function CreateTextPostScreen({
           })
         );
       }
-      
-      // ✅ Upload ảnh mẫu lên server
+
       if (sampleImagePaths.length > 0) {
         console.log('📤 Uploading sample images:', sampleImagePaths.length);
         uploadPromises.push(
@@ -450,8 +478,7 @@ export default function CreateTextPostScreen({
           })
         );
       }
-      
-      // Đợi tất cả upload hoàn thành
+
       if (uploadPromises.length > 0) {
         const results = await Promise.all(uploadPromises);
         console.log('🎉 All background image uploads completed successfully:', results);
@@ -460,7 +487,6 @@ export default function CreateTextPostScreen({
       }
     } catch (error) {
       console.error('💥 Background image upload failed:', error);
-      // Không hiển thị error cho user vì đã đăng bài thành công
     }
   };
 
@@ -477,14 +503,13 @@ export default function CreateTextPostScreen({
 
     setIsLoading(true);
     try {
-      // Tạo bài viết
       const postData = {
         userId: userData.id,
         type: selectedImages.length > 0 ? 'image' : 'text',
         title: title.trim(),
         content: content.trim() || title.trim(),
         mode: privacyMode,
-        address: location.trim(),
+        address: selectedLocations.join(', '), // Sử dụng selectedLocations thay vì location
         sports: selectedTags.length > 0 ? selectedTags[0] : undefined,
         topic: selectedTopic
       };
@@ -493,8 +518,6 @@ export default function CreateTextPostScreen({
       const response = await createPost(postData);
 
       if (response.success) {
-        // ✅ TĂNG TỐC: Hiển thị thông báo thành công ngay lập tức
-        // Upload ảnh sẽ chạy ngầm
         Alert.alert('Thành công', 'Đăng bài viết thành công!', [
           {
             text: 'OK',
@@ -507,11 +530,11 @@ export default function CreateTextPostScreen({
                 const sampleImage = sampleImages.find(img => img.id === imageId);
                 return sampleImage ? sampleImage.path : imageId;
               });
-              
+
               onPublish({
                 title: title.trim(),
                 content: content.trim(),
-                location: location.trim(),
+                location: selectedLocations.join(', '),
                 isPublic: privacyMode === 'public',
                 tags: selectedTags,
                 images: imagePaths,
@@ -521,9 +544,7 @@ export default function CreateTextPostScreen({
           }
         ]);
 
-        // ✅ Upload ảnh trong background (không blocking UI)
         if (selectedImages.length > 0 && response.data?.Id) {
-          // Không await - chạy background
           uploadImagesInBackground(response.data.Id);
         }
       } else {
@@ -540,8 +561,6 @@ export default function CreateTextPostScreen({
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar backgroundColor="transparent" translucent barStyle="light-content" />
-      
-      {/* Header */}
       <LinearGradient
         colors={["#6bbe92", "#7ed08f"]}
         start={{ x: 0, y: 0 }}
@@ -556,7 +575,6 @@ export default function CreateTextPostScreen({
       </LinearGradient>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Title Input */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Ionicons name="document-text-outline" size={20} color="#4CAF50" />
@@ -571,7 +589,6 @@ export default function CreateTextPostScreen({
           />
         </View>
 
-        {/* Content Input */}
         <View style={styles.section}>
           <Text style={styles.TitleContent}>Nội dung bài viết</Text>
           <TextInput
@@ -584,7 +601,6 @@ export default function CreateTextPostScreen({
           />
         </View>
 
-        {/* Topic Selection */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Ionicons name="checkmark-circle-outline" size={20} color="#4CAF50" />
@@ -600,10 +616,10 @@ export default function CreateTextPostScreen({
                 ]}
                 onPress={() => setSelectedTopic(topic.id)}
               >
-                <Ionicons 
-                  name={topic.icon as any} 
-                  size={24} 
-                  color={selectedTopic === topic.id ? "white" : "#4CAF50"} 
+                <Ionicons
+                  name={topic.icon as any}
+                  size={24}
+                  color={selectedTopic === topic.id ? "white" : "#4CAF50"}
                 />
                 <Text style={[
                   styles.topicText,
@@ -616,27 +632,21 @@ export default function CreateTextPostScreen({
           </View>
         </View>
 
-        {/* Image Selection */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Ionicons name="image-outline" size={20} color="#4CAF50" />
             <Text style={styles.sectionTitle}>Thêm hình ảnh</Text>
           </View>
-          
-          {/* Image Source Options */}
           <View style={styles.imageSourceContainer}>
             <TouchableOpacity style={styles.imageSourceButton} onPress={pickImageFromDevice}>
               <Ionicons name="images-outline" size={24} color="#4CAF50" />
               <Text style={styles.imageSourceText}>Chọn từ thiết bị</Text>
             </TouchableOpacity>
-            
             <TouchableOpacity style={styles.imageSourceButton} onPress={takePhoto}>
               <Ionicons name="camera-outline" size={24} color="#4CAF50" />
               <Text style={styles.imageSourceText}>Chụp ảnh</Text>
             </TouchableOpacity>
           </View>
-
-          {/* Device Images */}
           {deviceImages.length > 0 && (
             <View style={styles.deviceImagesSection}>
               <View style={styles.imageHeaderContainer}>
@@ -650,8 +660,6 @@ export default function CreateTextPostScreen({
                   </View>
                 )}
               </View>
-              
-              {/* ✅ 3. Thay FlatList bằng View + map để tránh nested VirtualizedList */}
               <View style={styles.imageGrid}>
                 {memoizedDeviceImages.map((item) => (
                   <DeviceImageItem
@@ -665,8 +673,6 @@ export default function CreateTextPostScreen({
               </View>
             </View>
           )}
-
-          {/* Sample Images */}
           <View style={styles.sampleImagesSection}>
             <Text style={styles.subSectionTitle}>Ảnh mẫu</Text>
             <View style={styles.imageGrid}>
@@ -691,21 +697,69 @@ export default function CreateTextPostScreen({
           </View>
         </View>
 
-        {/* Location */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Ionicons name="location-outline" size={20} color="#4CAF50" />
             <Text style={styles.sectionTitle}>Vị trí</Text>
           </View>
-          <TextInput
-            style={styles.locationInput}
-            placeholder="Thêm vị trí..."
-            value={location}
-            onChangeText={setLocation}
-          />
+          <View style={styles.dropdownContainer}>
+            <TouchableOpacity
+              style={styles.dropdownButton}
+              onPress={() => setShowLocationDropdown(!showLocationDropdown)}
+            >
+              <Text style={styles.dropdownButtonText}>
+                {selectedLocations.length === 0
+                  ? 'Chọn tỉnh thành'
+                  : selectedLocations[0]}
+              </Text>
+              <Ionicons
+                name={showLocationDropdown ? "chevron-up" : "chevron-down"}
+                size={20}
+                color="#8A2BE2"
+              />
+            </TouchableOpacity>
+            {showLocationDropdown && (
+              <View style={styles.dropdownList}>
+                <ScrollView
+                  style={{ maxHeight: 200 }}
+                  showsVerticalScrollIndicator={true}
+                  nestedScrollEnabled={true}
+                >
+                  {loadingProvinces ? (
+                    <View style={styles.imageLoadingContainer}>
+                      <ActivityIndicator size="small" color="#4CAF50" />
+                      <Text style={styles.loadingText}>Đang tải tỉnh thành...</Text>
+                    </View>
+                  ) : provinces.length > 0 ? (
+                    provinces.map((province, index) => (
+                      <TouchableOpacity
+                        key={`${province.code || index}`}
+                        style={[
+                          styles.dropdownItem,
+                          selectedLocations.includes(province.name) && styles.selectedDropdownItem
+                        ]}
+                        onPress={() => toggleLocationSelection(province.name)}
+                      >
+                        <Text style={[
+                          styles.dropdownItemText,
+                          selectedLocations.includes(province.name) && styles.selectedDropdownItemText
+                        ]}>
+                          {province.name}
+                        </Text>
+                        {selectedLocations.includes(province.name) && (
+                          <Ionicons name="checkmark" size={16} color="#8A2BE2" />
+                        )}
+                      </TouchableOpacity>
+                    ))
+                  ) : (
+                    <Text style={styles.dropdownItemText}>Không có dữ liệu tỉnh thành</Text>
+                  )}
+                </ScrollView>
+              </View>
+            )}
+          </View>
         </View>
 
-        {/* Tags */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.hashSymbol}>#</Text>
@@ -732,14 +786,12 @@ export default function CreateTextPostScreen({
           </View>
         </View>
 
-        {/* Privacy Settings */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Ionicons name="people-outline" size={20} color="#4CAF50" />
             <Text style={styles.sectionTitle}>Quyền riêng tư</Text>
           </View>
-          
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.privacyOption}
             onPress={() => setPrivacyMode('public')}
           >
@@ -749,8 +801,7 @@ export default function CreateTextPostScreen({
             </View>
             <View style={[styles.radio, privacyMode === 'public' && styles.radioSelected]} />
           </TouchableOpacity>
-
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.privacyOption}
             onPress={() => setPrivacyMode('friends')}
           >
@@ -760,8 +811,7 @@ export default function CreateTextPostScreen({
             </View>
             <View style={[styles.radio, privacyMode === 'friends' && styles.radioSelected]} />
           </TouchableOpacity>
-
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.privacyOption}
             onPress={() => setPrivacyMode('private')}
           >
@@ -773,11 +823,9 @@ export default function CreateTextPostScreen({
           </TouchableOpacity>
         </View>
 
-        {/* Spacer for button */}
         <View style={styles.spacer} />
       </ScrollView>
 
-      {/* Publish Button */}
       <View style={styles.publishContainer}>
         <TouchableOpacity onPress={handlePublish} disabled={isLoading} activeOpacity={0.8}>
           <LinearGradient
@@ -800,6 +848,63 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
+  },
+  dropdownContainer: {
+    marginTop: 12,
+  },
+  dropdownButton: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#8A2BE2',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    shadowColor: '#8A2BE2',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  dropdownButtonText: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#333333',
+  },
+  dropdownList: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 12,
+    marginTop: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  dropdownItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#f8fafc',
+  },
+  selectedDropdownItem: {
+    backgroundColor: '#f3e8ff',
+  },
+  dropdownItemText: {
+    fontSize: 15,
+    color: '#333333',
+    fontWeight: '400',
+  },
+  selectedDropdownItemText: {
+    color: '#8A2BE2',
+    fontWeight: '600',
   },
   header: {
     flexDirection: 'row',
@@ -869,14 +974,6 @@ const styles = StyleSheet.create({
     padding: 12,
     textAlignVertical: 'top',
     minHeight: 100,
-  },
-  locationInput: {
-    fontSize: 16,
-    color: '#333',
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    borderRadius: 8,
-    padding: 12,
   },
   imageGrid: {
     flexDirection: 'row',
@@ -988,11 +1085,6 @@ const styles = StyleSheet.create({
     color: '#333',
     marginBottom: 8,
   },
-  topicDescription: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 16,
-  },
   topicContainer: {
     gap: 12,
   },
@@ -1068,7 +1160,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     borderRadius: 10,
   },
-  // ✅ Styles cho loading states và tối ưu hóa
   imageLoadingContainer: {
     width: '100%',
     height: '100%',
@@ -1098,8 +1189,4 @@ const styles = StyleSheet.create({
     color: '#4CAF50',
     marginLeft: 4,
   },
-  // flatListRow: { // ✅ Removed vì không còn dùng FlatList
-  //   justifyContent: 'space-between',
-  //   paddingHorizontal: 4,
-  // },
 });
