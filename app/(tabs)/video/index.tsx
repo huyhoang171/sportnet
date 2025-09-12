@@ -465,15 +465,22 @@ export default function VideoScreen() {
       setSelectedVideoName(null);
       // small delay to allow UI state to settle before opening native picker
       await new Promise(res => setTimeout(res, 200));
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Quyền truy cập', 'Ứng dụng cần quyền truy cập thư viện để chọn video.');
-        return;
-      }
+      // On iOS 14+, PHPicker can select without full Photo permission. We still request permission
+      // but do not hard-block if status is 'limited'. Only block when 'denied'.
+      try {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (perm.status === 'denied') {
+          Alert.alert('Quyền truy cập', 'Ứng dụng cần quyền truy cập thư viện để chọn video.');
+          return;
+        }
+      } catch(_) { /* ignore, proceed to picker */ }
+
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Videos,
         allowsEditing: false,
         quality: 1,
+        selectionLimit: 1,
+        videoExportPreset: ImagePicker.VideoExportPreset.Passthrough,
       });
       if (result.canceled) return;
       const asset = result.assets && result.assets[0];

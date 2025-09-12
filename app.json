@@ -34,6 +34,21 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Ứng dụng cần quyền truy cập thư viện ảnh để chọn và tải video.",
+          "cameraPermission": "Ứng dụng cần dùng máy ảnh để quay video.",
+          "microphonePermission": "Ứng dụng cần quyền micro để ghi âm khi quay video."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Ứng dụng cần quyền truy cập thư viện ảnh để chọn và lưu video.",
+          "savePhotosPermission": "Ứng dụng cần quyền để lưu video vào thư viện của bạn."
+        }
       ]
     ],
     "experiments": {
