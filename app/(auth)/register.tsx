@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Image,
   Animated,
   Dimensions,
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -32,16 +32,12 @@ const RegisterScreen = () => {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  // Password fields removed: backend will generate temporary password and send via email
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
   const [usernameFocused, setUsernameFocused] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
   const [phoneFocused, setPhoneFocused] = useState(false);
-  const [passwordFocused, setPasswordFocused] = useState(false);
-  const [confirmPasswordFocused, setConfirmPasswordFocused] = useState(false);
+  // Removed password focus states
   const fadeAnim = useState(new Animated.Value(0))[0];
   const slideAnim = useState(new Animated.Value(30))[0];
   const [role, setRole] = useState<'user' | 'owner'>('user');
@@ -50,8 +46,7 @@ const RegisterScreen = () => {
   const usernameInputRef = useRef<TextInput>(null);
   const emailInputRef = useRef<TextInput>(null);
   const phoneInputRef = useRef<TextInput>(null);
-  const passwordInputRef = useRef<TextInput>(null);
-  const confirmPasswordInputRef = useRef<TextInput>(null);
+  // Removed password input refs
   const formContainerRef = useRef<View>(null);
   const router = useRouter();
   // ...existing code...
@@ -120,8 +115,8 @@ const RegisterScreen = () => {
   const [loading, setLoading] = useState(false);
 
   const handleRegister = async () => {
-    if (!username || !email || !phone || !password || !confirmPassword) {
-      alert('Vui lòng điền đầy đủ thông tin.');
+    if (!username || !email || !phone) {
+      alert('Vui lòng điền đầy đủ thông tin (không cần mật khẩu, mật khẩu tạm sẽ gửi email).');
       return;
     }
     // Basic phone validation (digits 9-12 for VN, adjust as needed)
@@ -130,14 +125,11 @@ const RegisterScreen = () => {
       alert('Số điện thoại không hợp lệ.');
       return;
     }
-    if (password !== confirmPassword) {
-      alert('Mật khẩu nhập lại không khớp.');
-      return;
-    }
+    // No password confirmation needed now
     setLoading(true);
     try {
-      console.log('Registering user:', { username, email, phone, password, role });
-      const res = await registerUser({ username, email, password, role, phone: digitsOnly });
+      console.log('Registering user:', { username, email, phone, role });
+      const res = await registerUser({ username, email, role, phone: digitsOnly });
       if (res.success) {
         alert('Đăng ký thành công! Vui lòng đăng nhập.');
         router.push('/(auth)/login');
@@ -409,93 +401,7 @@ const RegisterScreen = () => {
                 />
               </View>
 
-              {/* Password input */}
-              <View
-                style={[
-                  styles.inputContainer,
-                  passwordFocused && styles.inputContainerFocused,
-                ]}
-                onStartShouldSetResponder={() => true}
-              >
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={20}
-                  color={passwordFocused ? '#20b584' : '#666'}
-                  style={styles.inputIcon}
-                />
-                <TextInput
-                  ref={passwordInputRef}
-                  style={styles.input}
-                  placeholder="Mật khẩu"
-                  placeholderTextColor="#999"
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                  onFocus={() => {
-                    setPasswordFocused(true);
-                    console.log('Password input focused');
-
-                  }}
-                  onBlur={() => {
-                    setPasswordFocused(false);
-                    console.log('Password input blurred');
-                  }}
-                />
-                <TouchableOpacity
-                  style={styles.eyeIcon}
-                  onPress={() => setShowPassword(!showPassword)}
-                >
-                  <Ionicons
-                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={20}
-                    color="#666"
-                  />
-                </TouchableOpacity>
-              </View>
-
-              {/* Confirm Password input */}
-              <View
-                style={[
-                  styles.inputContainer,
-                  confirmPasswordFocused && styles.inputContainerFocused,
-                ]}
-                onStartShouldSetResponder={() => true}
-              >
-                <Ionicons
-                  name="lock-closed-outline"
-                  size={20}
-                  color={confirmPasswordFocused ? '#20b584' : '#666'}
-                  style={styles.inputIcon}
-                />
-                <TextInput
-                  ref={confirmPasswordInputRef}
-                  style={styles.input}
-                  placeholder="Nhập lại mật khẩu"
-                  placeholderTextColor="#999"
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  secureTextEntry={!showConfirmPassword}
-                  onFocus={() => {
-                    setConfirmPasswordFocused(true);
-                    console.log('Confirm Password input focused');
-
-                  }}
-                  onBlur={() => {
-                    setConfirmPasswordFocused(false);
-                    console.log('Confirm Password input blurred');
-                  }}
-                />
-                <TouchableOpacity
-                  style={styles.eyeIcon}
-                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                >
-                  <Ionicons
-                    name={showConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={20}
-                    color="#666"
-                  />
-                </TouchableOpacity>
-              </View>
+              {/* Password inputs removed: password will be emailed */}
 
               {/* Register button */}
               <TouchableOpacity

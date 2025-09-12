@@ -437,12 +437,17 @@ export default function HomeScreen() {
     const diffMs = now.getTime() - postTime.getTime();
     const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
     const diffDays = Math.floor(diffHours / 24);
-
+    const difjfMinutes = Math.floor(diffMs / (1000 * 60));
     if (diffDays > 0) {
       return `${diffDays} ngày trước`;
     } else if (diffHours > 0) {
       return `${diffHours} giờ trước`;
-    } else {
+      
+    } 
+    else if (difjfMinutes > 0) {
+      return `${difjfMinutes} phút trước`;
+    }
+    else {
       return 'Vừa xong';
     }
   };

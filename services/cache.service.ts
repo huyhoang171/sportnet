@@ -23,6 +23,7 @@ export interface UserData {
   story?: string;
   phone?: string;
   qrPayment?: string; // URL to QR payment image for OWNER
+  firstlogin?: boolean; // Flag to indicate user must change password on first login
 }
 
 export interface UserSettings {

@@ -7,7 +7,7 @@ import { cacheService } from './cache.service';
 
 export const API_BASE_URL = 'http://172.26.176.114:3000'; // For Android emulator
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
-// const API_BASE_URL = 'http://192.168.x.x:3000'; // For physical device (replace with your computer's IP)
+// For physical device (replace with your computer's IP)
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -73,6 +73,7 @@ export interface LoginResponse {
   avatar?: string;
   phone?: string;
   qr_payment?: string;
+  firstlogin?: boolean;
 }
 
 export const checkLogin = async (username: string, password: string): Promise<LoginResponse> => {
@@ -102,14 +103,19 @@ export const checkLogin = async (username: string, password: string): Promise<Lo
       story: data.story || '',
       phone: data.phone || '',
       qrPayment: data.qr_payment || '',
+      firstlogin: data.firstlogin || false,
       isLoggedIn: true,
     };
-    console.log('Rendering avatarUri:', data.avatar);
   }
   return data;
 };
 
-export const registerUser = async (data: { username: string; email: string; password: string ;role:string;phone : string}): Promise<{ success: boolean; message: string }> => {
+export const changePasswordFirstLogin = async (userId: number, oldPassword: string, newPassword: string): Promise<{ success: boolean; message: string }> => {
+  const response = await api.post(`/auth/change-password`, { userId, oldPassword, newPassword });
+  return response.data;
+};
+
+export const registerUser = async (data: { username: string; email: string;role:string;phone : string}): Promise<{ success: boolean; message: string }> => {
   const response = await api.post('/auth/register', data);
   return response.data;
 };

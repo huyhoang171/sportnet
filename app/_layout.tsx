@@ -32,14 +32,21 @@ function AppStack() {
     const checkAuthStatus = async () => {
       try {
         const isLoggedIn = await cacheService.isUserLoggedIn();
+        const user = await cacheService.getUserData();
+        const needsFirstLoginChange = isLoggedIn && user?.firstlogin === true;
         const inAuthGroup = segments[0] === '(auth)';
-        
-        if (isLoggedIn && inAuthGroup) {
-          // User is logged in but on auth screen, redirect to home
-          router.replace('/(tabs)/home');
+        const onFirstLoginScreen = segments.length > 1 && segments[1] === 'first-login-change-password';
+
+        if (needsFirstLoginChange) {
+          // Force stay on first-login screen until password changed
+            if (!onFirstLoginScreen) {
+              router.replace('/(auth)/first-login-change-password');
+            }
+        } else if (isLoggedIn && inAuthGroup && !onFirstLoginScreen) {
+            // Logged in and not needing first login change but still in auth group -> go home
+            router.replace('/(tabs)/home');
         } else if (!isLoggedIn && !inAuthGroup) {
-          // User is not logged in but on protected screen, redirect to login
-          router.replace('/(auth)/login');
+            router.replace('/(auth)/login');
         }
       } catch (error) {
         console.error('Error checking auth status:', error);
@@ -60,6 +67,7 @@ function AppStack() {
           <Stack.Screen name="(auth)/login" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)/forgot-password" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)/register" options={{ headerShown: false }} />
+          <Stack.Screen name="(auth)/first-login-change-password" options={{ headerShown: false }} />
           {/* Explicitly hide header for match detail route to avoid default white title bar */}
           <Stack.Screen name="match/[id]" options={{ headerShown: false }} />
           {/* Also handle the case when route is mounted under the (tabs) group */}
