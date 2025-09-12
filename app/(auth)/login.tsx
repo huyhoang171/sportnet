@@ -7,9 +7,9 @@ import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Image,
   Animated,
   Dimensions,
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -136,7 +136,9 @@ const LoginScreen = () => {
             avatar: response.avatar || '',
             phone: response.phone || '',
             qrPayment: (response as any)?.qr_payment || '',
+            // Always mark logged in so protected routes see session, but keep firstlogin flag to force password change screen
             isLoggedIn: true,
+            firstlogin: (response as any)?.firstlogin === true || (response as any)?.firstLogin === true || (response as any)?.first_login === true,
           });
 
           // Also persist credentials for prefill (used elsewhere)
@@ -146,8 +148,14 @@ const LoginScreen = () => {
           console.warn('Failed to persist login state:', e);
         }
 
-        // Replace navigation to avoid history/back issues while AppStack checks auth
-        router.replace('/(tabs)/home');
+        // Nếu là lần đăng nhập đầu (firstlogin = true) chuyển sang màn hình đổi mật khẩu
+        const firstLoginFlag = (response as any)?.firstlogin === true || (response as any)?.firstLogin === true || (response as any)?.first_login === true;
+        if (firstLoginFlag) {
+          router.replace('/(auth)/first-login-change-password');
+        } else {
+          // Replace navigation to avoid history/back issues while AppStack checks auth
+          router.replace('/(tabs)/home');
+        }
       } else {
         alert(response?.message || 'Đăng nhập thất bại');
       }

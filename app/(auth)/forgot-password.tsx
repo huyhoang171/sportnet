@@ -162,12 +162,7 @@ const ForgotPasswordScreen = () => {
                 },
               ]}
             >
-              <TouchableOpacity
-                style={styles.backButton}
-                
-              >
-                <Ionicons name="arrow-back" size={24} color="#333" />
-              </TouchableOpacity>
+              
               <Text style={styles.title}>Quên mật khẩu</Text>
               <Text style={styles.description}>
                 Nhập email của bạn để nhận mật khẩu mới.

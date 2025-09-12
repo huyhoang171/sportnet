@@ -5,7 +5,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, Platform, RefreshControl, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 const resolveStatus = (s: string) => {
   const upper = (s || '').replace(/\s+/g, '_').toUpperCase();
@@ -26,7 +26,6 @@ export default function OwnerBookingsScreen() {
   const [dateModalVisible, setDateModalVisible] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [customDate, setCustomDate] = useState<Date | null>(null);
-  const topInset = useMemo(() => (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0) + 10, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -111,24 +110,43 @@ export default function OwnerBookingsScreen() {
   }, [list, filterFieldName, filterDayKey, todayKey, tomorrowKey, customKey]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#fff' }}>
-      <LinearGradient colors={["#6bbe92", "#7ed08f"]}
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}>
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        style={{ 
+          height: Platform.OS === 'android' ? 0 : 20, 
+          justifyContent: "center" 
+        }}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+      >
+        <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+      </LinearGradient>
+
+      {/* Header */}
+      <LinearGradient
+        colors={['#6bbe92', '#7ed08f']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
         style={{
-          paddingTop: Platform.OS === 'android' ? topInset + 8 : 28,
-          paddingBottom: Platform.OS === 'android' ? 16 : 16,
-          paddingHorizontal: 12,
+          paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) + 14 : 0,
+          paddingHorizontal: 16,
+          paddingVertical: 16,
           flexDirection: 'row',
-          alignItems: 'center'
-        }}>
+          alignItems: 'center',
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: '#e5e5e5',
+        }}
+      >
         <TouchableOpacity
           onPress={() => {
             router.replace({ pathname: '/owner' as any });
           }}
-          style={{ padding: 8, marginRight: 4 }}
+          style={{ padding: 8, marginRight: 12 }}
         >
-          <Ionicons name="arrow-back" size={22} color="#fff" />
+          <Ionicons name="arrow-back" size={22} color="#ffffffff" />
         </TouchableOpacity>
-        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>Đặt lịch</Text>
+        <Text style={{ color: '#ffffffff', fontSize: 18, fontWeight: '700' }}>Đặt lịch</Text>
       </LinearGradient>
 
       {/* Filter bar */}
@@ -275,7 +293,7 @@ export default function OwnerBookingsScreen() {
           minimumDate={new Date(2020, 0, 1)}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 
