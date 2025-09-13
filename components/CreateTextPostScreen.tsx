@@ -349,85 +349,48 @@ export default function CreateTextPostScreen({
 
       if (!result.canceled && result.assets) {
         console.log('📷 Selected images from device:', result.assets.length);
-        
-        // ✅ Tạo temp images với trạng thái loading
-        const tempImages: DeviceImage[] = result.assets.map((asset, index) => ({
-          id: `device_${Date.now()}_${index}`,
-          uri: asset.uri,
-          type: 'device',
-          isLoading: true,
-        }));
 
-        setDeviceImages(prev => [...prev, ...tempImages]);
-        const newImageIds = tempImages.map(img => img.id);
+        // Xử lý từng ảnh: tải từ iCloud và optimize trước khi hiển thị
+        const processedImages: DeviceImage[] = [];
+        const newImageIds: string[] = [];
+
+        for (let index = 0; index < result.assets.length; index++) {
+          const asset = result.assets[index];
+          const imgId = `device_${Date.now()}_${index}`;
+          let finalUri = asset.uri;
+
+          // Nếu cần tải từ iCloud
+          if (needsICloudDownload(finalUri)) {
+            setICloudProgress(prev => ({ ...prev, [imgId]: 0 }));
+            finalUri = await ensureImageDownloaded(finalUri, (progress) => {
+              const progressPercent = progress * 100;
+              setICloudProgress(prev => ({ ...prev, [imgId]: progressPercent }));
+            });
+            setICloudProgress(prev => {
+              const newProgress = { ...prev };
+              delete newProgress[imgId];
+              return newProgress;
+            });
+          }
+
+          // Optimize ảnh
+          const optimized = await optimizeImageWithProgress(finalUri, imgId);
+
+          processedImages.push({
+            id: imgId,
+            uri: finalUri,
+            type: 'device',
+            optimized,
+            isLoading: false,
+          });
+          newImageIds.push(imgId);
+        }
+
+        // Sau khi xử lý xong toàn bộ ảnh, mới cập nhật state
+        setDeviceImages(prev => [...prev, ...processedImages]);
         setSelectedImages(prev => [...prev, ...newImageIds]);
 
-        // ✅ Xử lý từng ảnh với iCloud download và optimization
-        const processedImages = await Promise.all(
-          tempImages.map(async (img, index) => {
-            try {
-              console.log(`🔄 Processing image ${index + 1}/${tempImages.length}: ${img.id}`);
-              
-              // ✅ Kiểm tra và tải ảnh từ iCloud nếu cần
-              let finalUri = img.uri;
-              if (needsICloudDownload(img.uri)) {
-                console.log(`☁️ Image needs iCloud download: ${img.id}`);
-                
-                // ✅ Cập nhật progress cho từng ảnh
-                setICloudProgress(prev => ({ ...prev, [img.id]: 0 }));
-                
-                finalUri = await ensureImageDownloaded(img.uri, (progress) => {
-                  const progressPercent = progress * 100;
-                  console.log(`📥 iCloud download progress for ${img.id}: ${progressPercent.toFixed(1)}%`);
-                  setICloudProgress(prev => ({ ...prev, [img.id]: progressPercent }));
-                });
-                
-                console.log(`✅ iCloud download completed for ${img.id}: ${finalUri}`);
-                // ✅ Xóa progress sau khi hoàn thành
-                setICloudProgress(prev => {
-                  const newProgress = { ...prev };
-                  delete newProgress[img.id];
-                  return newProgress;
-                });
-              }
-
-              // ✅ Optimize ảnh đã được tải về
-              const optimized = await optimizeImageWithProgress(finalUri, img.id);
-              
-              return {
-                ...img,
-                uri: finalUri, // ✅ Cập nhật URI sau khi tải từ iCloud
-                optimized,
-                isLoading: false,
-              };
-            } catch (error) {
-              console.error(`❌ Error processing image ${img.id}:`, error);
-              return {
-                ...img,
-                optimized: {
-                  thumbnail: img.uri,
-                  preview: img.uri,
-                  upload: img.uri,
-                  original: img.uri,
-                  width: 0,
-                  height: 0,
-                  fileSizeKB: 0,
-                },
-                isLoading: false,
-              };
-            }
-          })
-        );
-
-        // ✅ Cập nhật state với ảnh đã xử lý
-        setDeviceImages(prev =>
-          prev.map(img => {
-            const processed = processedImages.find(p => p.id === img.id);
-            return processed || img;
-          })
-        );
-
-        console.log('🎉 All images processed successfully');
+        console.log('🎉 All images processed and displayed');
       }
     } catch (error) {
       console.error('❌ Error picking images:', error);

@@ -136,6 +136,7 @@ const LoginScreen = () => {
             avatar: response.avatar || '',
             phone: response.phone || '',
             qrPayment: (response as any)?.qr_payment || '',
+            story: (response as any)?.story || '',
             // Always mark logged in so protected routes see session, but keep firstlogin flag to force password change screen
             isLoggedIn: true,
             firstlogin: (response as any)?.firstlogin === true || (response as any)?.firstLogin === true || (response as any)?.first_login === true,

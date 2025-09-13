@@ -995,6 +995,7 @@ export default function ProfileScreen() {
                     <PostCard
                       id={postId}
                       userId={account.Id ?? account.Id_account ?? account.Id}
+                      currentUserId={account.Id ?? account.Id_account ?? account.Id}
                       userAvatar={account.Avatar}
                       userName={account.Fullname ?? account.User_name ?? account.UserName ?? 'Người dùng'}
                       postTime={formatTimeAgo(String(p.Time ?? p.time ?? p.CreateAt ?? p.createAt ?? p.createdAt ?? ''))}
