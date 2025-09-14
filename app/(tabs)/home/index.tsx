@@ -1,3 +1,4 @@
+import { ChatNotificationBadge } from '@/components/ChatNotificationBadge';
 import ChatThread from '@/components/ChatThread';
 import CreateTextPostScreen from '@/components/CreateTextPostScreen';
 import FilterModal, { FilterOptions } from '@/components/FilterModal';
@@ -8,12 +9,11 @@ import PostDetailScreen from '@/components/PostDetailScreen';
 import SearchResultsScreen from '@/components/SearchResultsScreen';
 import UserProfileScreen from '@/components/UserProfileScreen';
 import VideoDetailScreen from '@/components/VideoDetailScreen';
+import { useChatContext } from '@/contexts/ChatContext';
 import { useTabRefresh } from '@/contexts/TabRefreshContext';
-import { API_BASE_URL, ChatMessage, checkFollowStatus, checkUserLikedPost, FollowingItem, formatTimeAgoVi, getAllPosts, getBlockedUsers, getChatHistory, getfriends, getUserProfileSimple } from '@/services/api.service';
+import { API_BASE_URL, checkFollowStatus, checkUserLikedPost, FollowingItem, formatTimeAgoVi, getAllPosts, getBlockedUsers, getfriends, getUserProfileSimple } from '@/services/api.service';
 import { blockUser } from '@/services/apivideo';
 import { cacheService } from '@/services/cache.service';
-import { ConversationSummary, groupByPartner } from '@/services/chat.utils';
-import { websocketService } from '@/services/websocket.service';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -58,10 +58,18 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [showChatModal, setShowChatModal] = useState(false);
   const [showNotificationModal, setShowNotificationModal] = useState(false);
-  const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
-  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activePartner, setActivePartner] = useState<number | null>(null);
   const [meId, setMeId] = useState<number | null>(null);
+  
+  // ✅ Use ChatContext instead of local state
+  const { conversations, loadConversations, isConnected } = useChatContext();
+  
+  // ✅ Auto-refresh conversations when chat modal opens
+  useEffect(() => {
+    if (showChatModal) {
+      loadConversations().catch(console.warn);
+    }
+  }, [showChatModal, loadConversations]);
   const [followingList, setFollowingList] = useState<FollowingItem[]>([]);
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [isFiltered, setIsFiltered] = useState(false);
@@ -166,46 +174,26 @@ export default function HomeScreen() {
     return () => subscription?.remove();
   }, []);
 
-  // Fetch chat history and friends (mutual follows) as soon as Home mounts
+  // ✅ Initialize user data and friends list (ChatContext handles conversations)
   useEffect(() => {
     let mounted = true;
-    const loadInitialChat = async () => {
+    const loadInitialData = async () => {
       try {
         const me = await cacheService.getUserData();
         if (!me?.id) return;
         setMeId(me.id ?? null);
 
-        // connect socket in background if needed (non-blocking)
-        try {
-          if (!websocketService.isSocketConnected()) {
-            await websocketService.connect(me.id);
-          }
-        } catch (e) {
-          console.warn('Socket connect failed on mount', e);
-        }
-
-        const [hist, friends] = await Promise.all([
-          getChatHistory(me.id),
-          getfriends(me.id),
-        ]);
-
-        if (!mounted) return;
-
-        setChatHistory(hist || []);
-        setFollowingList(friends || []);
-
-        try {
-          const conv = groupByPartner(hist || [], me.id);
-          setConversations(conv);
-        } catch (e) {
-          console.warn('groupByPartner failed on mount', e);
+        // Load friends for horizontal scroll
+        const friends = await getfriends(me.id);
+        if (mounted) {
+          setFollowingList(friends || []);
         }
       } catch (e) {
-        console.warn('Failed to load initial chat data', e);
+        console.warn('Failed to load initial data', e);
       }
     };
 
-    loadInitialChat();
+    loadInitialData();
 
     return () => { mounted = false; };
   }, []);
@@ -953,60 +941,26 @@ export default function HomeScreen() {
                 if (!me?.id) return;
                 setMeId(me.id ?? null);
 
-                // Connect to WebSocket if not already connected
-                if (!websocketService.isSocketConnected()) {
-                  await websocketService.connect(me.id);
-                }
-                const [hist, friends] = await Promise.all([
-                  getChatHistory(me.id),
-                  getfriends(me.id),
-                ]);
-
-                setChatHistory(hist || []);
+                // ✅ Load conversations via ChatContext (removes duplication)
+                await loadConversations();
+                
+                // Load friends for horizontal scroll
+                const friends = await getfriends(me.id);
                 setFollowingList(friends || []);
-                // group into conversations for display
-                try {
-                  const conv = groupByPartner(hist || [], me.id);
-                  setConversations(conv);
-                } catch (e) {
-                  console.warn('groupByPartner failed', e);
-                }
               } catch (e) {
-                console.warn('Failed to load chat history', e);
+                console.warn('Failed to load chat data', e);
               }
             }}
           >
             <Ionicons name="chatbubble-outline" size={28} color="white" />
-            {/** show total unread count computed from conversations */}
-            {(() => {
-              const totalUnread = conversations.reduce((s, c) => s + (c.unreadCount || 0), 0);
-              if (totalUnread <= 0) return null;
-              return (
-                <View style={{
-                  position: 'absolute',
-                  top: -2,
-                  right: -2,
-                  backgroundColor: 'red',
-                  borderRadius: 8, // Giảm từ 20 về 8
-                  minWidth: 16,    // Giảm kích thước
-                  height: 16,      // Giảm kích thước
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  paddingHorizontal: 3, // Giảm padding
-                }}>
-                  <Text style={{
-                    color: 'white',
-                    fontSize: 9,      // Giảm từ 10 về 9
-                    fontWeight: '600',
-                    textAlign: 'center',
-                    lineHeight: 14,   // Giảm từ 16 về 14
-                    alignContent: 'center',
-                  }}>
-                    {totalUnread > 99 ? '99+' : totalUnread}
-                  </Text>
-                </View>
-              );
-            })()}
+            {/* ✅ Use new ChatNotificationBadge */}
+            <ChatNotificationBadge
+              style={{
+                position: 'absolute',
+                top: -2,
+                right: -2,
+              }}
+            />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -1282,16 +1236,12 @@ export default function HomeScreen() {
       <Modal visible={showChatModal} animationType="slide">
         <SafeAreaView style={{ flex: 1, backgroundColor: '#f5f5f5' }}>
           {activePartner ? (
+            // ✅ ChatThread now uses ChatContext - no need for onMarkedRead callback
             <ChatThread
               partnerId={activePartner}
               onClose={() => {
                 setActivePartner(null);
-                // Optionally disconnect WebSocket when closing chat
-                // websocketService.disconnect();
-              }}
-              onMarkedRead={(pid) => {
-                // Optimistically set unreadCount to 0 for this partner
-                setConversations(prev => prev.map(c => c.partnerId === pid ? { ...c, unreadCount: 0 } : c));
+                // Note: WebSocket stays connected for real-time updates
               }}
             />
           ) : (
@@ -1360,7 +1310,7 @@ export default function HomeScreen() {
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     {followingList.map((f, idx) => {
                       const id = f.Id;
-                      const name = f.User_name || 'Người dùng';
+                      const name = f.Fullname || 'Người dùng';
                       const avatar = f.Avatar || '';
                       return (
                         <TouchableOpacity
@@ -1428,7 +1378,7 @@ export default function HomeScreen() {
                 {conversations.map((conv, idx) => {
                   // Skip if message object is invalid
                   const partner = conv.partner as any;
-                  const name = partner?.User_name || partner?.UserName || partner?.username || `Người dùng`;
+                  const name = partner?.Fullname || partner?.fullname || partner?.User_name || partner?.UserName || partner?.username || `Người dùng`;
                   const avatar = partner?.Avatar || partner?.avatar || '';
                   const last = conv.lastMessage;
                   const timeText = last?.createdAt ? (() => { const d = new Date(String(last.createdAt)); return isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); })() : '';
@@ -1484,28 +1434,23 @@ export default function HomeScreen() {
                           <Text style={{ color: '#999', fontSize: 12 }}>{timeText || ''}</Text>
                         </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-                          <Text style={{ color: '#666', flex: 1, fontSize: 14 }} numberOfLines={1}>{last?.content}</Text>
-                          {conv.unreadCount > 0 && (
+                          <Text style={{ 
+                            color: conv.hasUnread ? '#000' : '#666', // ✅ Bold text if unread
+                            fontWeight: conv.hasUnread ? '600' : '400', // ✅ Bold weight if unread
+                            flex: 1, 
+                            fontSize: 14 
+                          }} numberOfLines={1}>
+                            {last?.content}
+                          </Text>
+                          {/* ✅ Show dot indicator instead of count */}
+                          {conv.hasUnread && (
                             <View style={{
                               marginLeft: 12,
                               backgroundColor: '#6bbe92',
-                              minWidth: 20,
-                              height: 20,
-                              borderRadius: 10,
-                              justifyContent: 'center',
-                              alignItems: 'center',
-                              paddingHorizontal: 6,
-                            }}>
-                              <Text style={{
-                                color: 'white',
-                                fontSize: 11,
-                                fontWeight: '600',
-                                textAlign: 'center',
-                                lineHeight: 16,
-                              }}>
-                                {conv.unreadCount}
-                              </Text>
-                            </View>
+                              width: 12,
+                              height: 12,
+                              borderRadius: 6,
+                            }} />
                           )}
                         </View>
                       </View>

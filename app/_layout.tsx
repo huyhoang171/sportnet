@@ -17,6 +17,7 @@ if (typeof console !== 'undefined') {
 }
 
 import { AppThemeProvider, useAppTheme } from '@/contexts/AppThemeContext';
+import { ChatProvider } from '@/contexts/ChatContext';
 import { NotificationProvider } from '@/contexts/NotificationContext';
 import { cacheService } from '@/services/cache.service';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -93,9 +94,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AppThemeProvider>
         <NotificationProvider>
-          <UserProvider>
-            <AppStack />
-          </UserProvider>
+          <ChatProvider>
+            <UserProvider>
+              <AppStack />
+            </UserProvider>
+          </ChatProvider>
         </NotificationProvider>
       </AppThemeProvider>
     </SafeAreaProvider>

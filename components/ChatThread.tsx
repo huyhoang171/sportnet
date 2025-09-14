@@ -1,4 +1,5 @@
-import { ChatMessage, formatTimeAgoVi, getConversation, getPostById, getUserInfo, updateMessageStatus } from '@/services/api.service';
+import { useChatContext } from '@/contexts/ChatContext';
+import { ChatMessage, formatTimeAgoVi, getConversation, getPostById, getUserInfo } from '@/services/api.service';
 import { cacheService } from '@/services/cache.service';
 import { websocketService } from '@/services/websocket.service';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,11 +25,10 @@ import VideoDetailScreen from './VideoDetailScreen'; // ✅ Import VideoDetailSc
 interface ChatThreadProps {
   partnerId: number;
   onClose: () => void;
-  // Notify parent that this conversation has been marked as read
-  onMarkedRead?: (partnerId: number) => void;
+  // Note: onMarkedRead is now handled by ChatContext automatically
 }
 
-export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThreadProps) {
+export default function ChatThread({ partnerId, onClose }: ChatThreadProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [partnerInfo, setPartnerInfo] = useState<any>(null);
@@ -44,6 +44,23 @@ export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThr
   const flatListRef = useRef<FlatList>(null);
   const messageIdCounter = useRef(0);
   const tempIdCounter = useRef(0);
+  
+  // ✅ Use ChatContext for conversation management
+  const { markConversationRead } = useChatContext();
+
+  // Custom close handler to ensure conversation is marked as read
+  const handleClose = async () => {
+    console.log('🔄 [ChatThread] HandleClose - marking conversation as read for partner:', partnerId);
+    if (meId) {
+      try {
+        await markConversationRead(partnerId);
+        console.log('✅ [ChatThread] Successfully marked conversation as read on close');
+      } catch (error) {
+        console.warn('❌ [ChatThread] Failed to mark conversation as read on close:', error);
+      }
+    }
+    onClose();
+  };
 
   useEffect(() => {
     loadPartnerInfo();
@@ -51,19 +68,20 @@ export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThr
     setupWebSocket();
     
     return () => {
+      console.log('🔄 [ChatThread] Cleanup - marking conversation as read for partner:', partnerId);
       // Cleanup WebSocket handlers
       websocketService.removeMessageHandler(handleNewMessage);
       websocketService.removeConversationHandler(handleConversation);
-      // Backstop: ensure marking read on exit
+      // ✅ Mark conversation as read on exit via ChatContext
       if (meId) {
-        try {
-          updateMessageStatus(meId, partnerId)
-            .then((ok) => { if (ok) onMarkedRead?.(partnerId); })
-            .catch(() => {});
-        } catch {}
+        markConversationRead(partnerId).then(() => {
+          console.log('✅ [ChatThread] Successfully marked conversation as read on exit');
+        }).catch(() => {
+          console.warn('❌ [ChatThread] Failed to mark conversation as read on exit');
+        });
       }
     };
-  }, [partnerId]);
+  }, [partnerId, meId, markConversationRead]);
 
   const loadPartnerInfo = async () => {
     try {
@@ -99,14 +117,11 @@ export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThr
         // Load conversation history
         await loadConversationHistory(userData.id);
 
-        // Mark messages as read on open and notify parent immediately
+        // ✅ Mark conversation as read on open via ChatContext
         try {
-          const ok = await updateMessageStatus(userData.id, partnerId);
-          if (ok) {
-            onMarkedRead?.(partnerId);
-          }
+          await markConversationRead(partnerId);
         } catch (e) {
-          // non-blocking
+          console.warn('Failed to mark conversation as read on open:', e);
         }
         setIsLoading(false);
       }
@@ -173,14 +188,16 @@ export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThr
           }, 100);
         }
       });
-      // If incoming to me while this thread is open, mark as read immediately
+      // ✅ If incoming message is for me while this thread is open, mark as read immediately
       try {
         if (meId && message.receiverId === meId) {
-          updateMessageStatus(meId, partnerId)
-            .then((ok) => { if (ok) onMarkedRead?.(partnerId); })
-            .catch(() => {});
+          markConversationRead(partnerId).catch(() => {
+            console.warn('Failed to mark conversation as read for incoming message');
+          });
         }
-      } catch {}
+      } catch (e) {
+        console.warn('Error handling incoming message read status:', e);
+      }
     }
   };
 
@@ -330,9 +347,9 @@ export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThr
         console.log('💬 Message avatar debug:', {
           senderId: item.senderId,
           senderAvatar: item.sender?.Avatar,
-          senderName: item.sender?.User_name,
+          senderName: item.sender?.Fullname,
           partnerAvatar: partnerInfo?.Avatar,
-          partnerName: partnerInfo?.User_name
+          partnerName: partnerInfo?.Fullname
         });
       }
       
@@ -358,7 +375,7 @@ export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThr
             {(() => {
               const rawAvatarUrl = item.sender?.Avatar || partnerInfo?.Avatar;
               const avatarUrl = rawAvatarUrl ? getFullUrl(rawAvatarUrl) : '';
-              const displayName = item.sender?.User_name || partnerInfo?.User_name || 'User';
+              const displayName = item.sender?.Fullname || partnerInfo?.Fullname || 'User';
               
               console.log('🖼️ Avatar processing:', {
                 raw: rawAvatarUrl,
@@ -491,7 +508,7 @@ export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThr
             paddingVertical: 12,
           }}
         >
-        <TouchableOpacity onPress={onClose} style={{ padding: 8, marginRight: 8 }}>
+        <TouchableOpacity onPress={handleClose} style={{ padding: 8, marginRight: 8 }}>
           <Ionicons name="arrow-back" size={24} color="white" />
         </TouchableOpacity>
         
@@ -512,7 +529,7 @@ export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThr
             console.log('🔧 Header avatar processing:', {
               raw: rawAvatarUrl,
               full: avatarUrl,
-              partnerName: partnerInfo?.User_name
+              partnerName: partnerInfo?.Fullname
             });
             
             if (avatarUrl && avatarUrl.trim() !== '') {
@@ -533,7 +550,7 @@ export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThr
             } else {
               return (
                 <Text style={{ color: '#6bbe92', fontWeight: '600', fontSize: 16 }}>
-                  {partnerInfo?.User_name?.charAt(0)?.toUpperCase() || 'U'}
+                  {partnerInfo?.Fullname?.charAt(0)?.toUpperCase() || 'U'}
                 </Text>
               );
             }
@@ -542,7 +559,7 @@ export default function ChatThread({ partnerId, onClose, onMarkedRead }: ChatThr
         
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 18, fontWeight: '600', color: 'white' }}>
-            {partnerInfo?.User_name || 'Người dùng'}
+            {partnerInfo?.Fullname || 'Người dùng'}
           </Text>
           <Text style={{ fontSize: 14, color: 'rgba(255,255,255,0.8)' }}>
             Đang hoạt động

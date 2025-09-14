@@ -5,7 +5,7 @@ import * as FileSystem from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { cacheService } from './cache.service';
 
-export const API_BASE_URL = 'http://192.168.1.14:3000'; // For Android emulator
+export const API_BASE_URL = 'http://192.168.1.3:3000'; // For Android emulator
 // const API_BASE_URL = 'http://localhost:3000'; // For iOS simulator
 // For physical device (replace with your computer's IP)
 
@@ -1377,8 +1377,8 @@ export interface ChatMessage {
   receiverId: number;
   createdAt: string;
   status?: boolean;
-  sender?: { Id: number; User_name: string; Avatar?: string };
-  receiver?: { Id: number; User_name: string; Avatar?: string };
+  sender?: { Id: number; Fullname: string; Avatar?: string };
+  receiver?: { Id: number; Fullname: string; Avatar?: string };
   // ✅ Add shared post support
   sharedPostId?: number;
   sharedPost?: {
@@ -1396,13 +1396,13 @@ export interface ChatMessage {
 
 export interface FollowingItem {
   Id: number;
-  User_name: string;
+  Fullname: string;
   Avatar?: string;
 }
 
 export interface UserInfo {
   Id: number;
-  User_name: string;
+  Fullname: string;
   Avatar?: string;
 }
 
@@ -1417,8 +1417,8 @@ export function normalizeRawMessage(raw: any): ChatMessage {
   const receiverId = Number(raw.Receiver_id ?? raw.receiverId ?? raw.receiver?.Id ?? raw.receiver?.id ?? 0);
   const content = raw.Content ?? raw.content ?? raw.Message ?? '';
   const createdAt = raw.CreateAt ?? raw.createdAt ?? raw.Create_at ?? raw.CreateAt ?? '';
-  const sender = raw.sender ? { Id: Number(raw.sender.Id ?? raw.sender.id ?? raw.senderId ?? 0), User_name: raw.sender.User_name ?? raw.sender.username ?? raw.sender.UserName ?? '', Avatar: raw.sender.Avatar ? API_BASE_URL + raw.sender.Avatar : (raw.sender.avatar ? API_BASE_URL + raw.sender.avatar : '') } : undefined;
-  const receiver = raw.receiver ? { Id: Number(raw.receiver.Id ?? raw.receiver.id ?? raw.receiverId ?? 0), User_name: raw.receiver.User_name ?? raw.receiver.username ?? raw.receiver.UserName ?? '', Avatar: raw.receiver.Avatar ? API_BASE_URL + raw.receiver.Avatar : (raw.receiver.avatar ? API_BASE_URL + raw.receiver.avatar : '') } : undefined;
+  const sender = raw.sender ? { Id: Number(raw.sender.Id ?? raw.sender.id ?? raw.senderId ?? 0), Fullname: raw.sender.Fullname ?? raw.sender.fullname ?? raw.sender.FullName ?? '', Avatar: raw.sender.Avatar ? API_BASE_URL + raw.sender.Avatar : (raw.sender.avatar ? API_BASE_URL + raw.sender.avatar : '') } : undefined;
+  const receiver = raw.receiver ? { Id: Number(raw.receiver.Id ?? raw.receiver.id ?? raw.receiverId ?? 0), Fullname: raw.receiver.Fullname ?? raw.receiver.fullname ?? raw.receiver.FullName ?? '', Avatar: raw.receiver.Avatar ? API_BASE_URL + raw.receiver.Avatar : (raw.receiver.avatar ? API_BASE_URL + raw.receiver.avatar : '') } : undefined;
   return {
     id,
     content,
@@ -1596,21 +1596,27 @@ export const getfriends = async (userId : number): Promise<UserInfo[] | null> =>
 
     const response = await api.get('/chat/friends', { params: { userId } });
     const data = response.data;
+    
+    console.log('🔍 [getfriends] Raw API response:', data);
 
-    // Expecting array of users { Id, User_name, Avatar }
+    // Expecting array of users { Id, Fullname, Avatar }
     const list = Array.isArray(data)
       ? data
       : (data && Array.isArray(data.data) ? data.data : []);
+    
+    console.log('🔍 [getfriends] Processed list:', list);
 
     const friends: UserInfo[] = list.map((user: any) => ({
       Id: Number(user.Id ?? user.id ?? 0),
-      User_name: user.User_name ?? user.username ?? user.UserName ?? '',
+      Fullname: user.Fullname ?? user.fullname ?? user.User_name ?? user.username ?? user.UserName ?? '',
       Avatar: user.Avatar
         ? (String(user.Avatar).startsWith('http')
             ? String(user.Avatar)
             : API_BASE_URL + String(user.Avatar))
         : undefined,
     }));
+    
+    console.log('✅ [getfriends] Final mapped friends:', friends);
 
     return friends;
   } catch (error) {
@@ -1661,6 +1667,89 @@ export const getnumberfollow = async (userId: number): Promise<UserFollow> => {
   } catch (error) {
     console.error('❌ [getnumberfollow] Failed to get following count:', error);
     return { numberfollower: 0, numberfollowing: 0 } as UserFollow;
+  }
+};
+
+// ✅ New Chat APIs for improved conversation management
+export interface ConversationSummary {
+  partnerId: number;
+  partner: {
+    Id: number;
+    Fullname: string;
+    Avatar?: string;
+  };
+  lastMessage: {
+    content: string;
+    createdAt: string;
+    senderId: number;
+  };
+  hasUnread: boolean;
+  lastActivity: string;
+}
+
+export interface UnreadConversationsResponse {
+  success: boolean;
+  data?: {
+    hasUnread: boolean;
+    conversationCount: number;
+  };
+}
+
+// Get count of unread conversations (not total unread messages)
+export const getUnreadConversationsCount = async (userId: number): Promise<UnreadConversationsResponse> => {
+  try {
+    console.log('📡 [getUnreadConversationsCount] Getting unread conversations for userId:', userId);
+    const response = await api.get('/chat/unread-conversations-count', { params: { userId } });
+    
+    console.log('📊 [getUnreadConversationsCount] Response:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('❌ [getUnreadConversationsCount] Failed:', error);
+    return { success: false, data: { hasUnread: false, conversationCount: 0 } };
+  }
+};
+
+// Mark a specific conversation as read
+export const markConversationAsRead = async (userId: number, partnerId: number): Promise<{ success: boolean; message?: string }> => {
+  try {
+    console.log('📡 [markConversationAsRead] Marking conversation as read:', { userId, partnerId });
+    const response = await api.post('/chat/mark-conversation-read', { userId, partnerId });
+    
+    console.log('✅ [markConversationAsRead] Success:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('❌ [markConversationAsRead] Failed:', error);
+    return { success: false, message: 'Failed to mark conversation as read' };
+  }
+};
+
+// Get conversations summary with unread status
+export const getConversationsSummary = async (userId: number): Promise<{ success: boolean; data?: ConversationSummary[] }> => {
+  try {
+    console.log('📡 [getConversationsSummary] Getting conversations summary for userId:', userId);
+    const response = await api.get('/chat/get-conversations-summary', { params: { userId } });
+    
+    console.log('🔍 [getConversationsSummary] Raw response:', response.data);
+    const data = response.data;
+    
+    // Process avatar URLs
+    if (data.success && data.data && Array.isArray(data.data)) {
+      data.data = data.data.map((conv: any) => ({
+        ...conv,
+        partner: conv.partner ? {
+          ...conv.partner,
+          Avatar: conv.partner.Avatar && !conv.partner.Avatar.startsWith('http') 
+            ? `${API_BASE_URL}${conv.partner.Avatar}` 
+            : conv.partner.Avatar
+        } : conv.partner
+      }));
+    }
+    
+    console.log('📊 [getConversationsSummary] Processed response:', data);
+    return data;
+  } catch (error) {
+    console.error('❌ [getConversationsSummary] Failed:', error);
+    return { success: false, data: [] };
   }
 };
 
